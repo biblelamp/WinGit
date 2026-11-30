@@ -37,6 +37,7 @@ public final class Main {
         AppSettings settings = AppSettings.load(AppPaths.settingsFile());
         Appearance appearance = settings.appearance();
         git.setSshKey(settings.sshKey());
+        git.setGitExecutable(settings.gitExecutable());
 
         SwingUtilities.invokeLater(() -> {
             Messages.setLanguage(appearance.language());

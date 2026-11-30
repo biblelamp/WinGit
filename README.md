@@ -27,8 +27,9 @@ myself while it grows.
 ### What it can do
 
 - **Repositories:** open, create, clone; a list of your repositories with the current branch
-  and a mark for uncommitted changes.
-- **Changes:** stage, unstage and discard whole files; a quick filter of the changed files.
+  and a mark for uncommitted changes; open a repository in Explorer or in a terminal.
+- **Changes:** stage, unstage and discard whole files; a quick filter of the changed files;
+  ignore new files (by name, extension or folder) without editing `.gitignore` by hand.
 - **Diff:** side-by-side view with syntax highlighting; changed words within a line are
   highlighted, a strip beside the diff marks every change of the file; jump between
   changes (F7 / Shift+F7) and search the text (Ctrl+F). A double-click on a file opens its
@@ -43,17 +44,23 @@ myself while it grows.
   bring them back, and shows every Git command it ran.
 - **Remote:** fetch (also automatically in the background, at an interval you choose), pull and
   push; asks for a user name and password (or token) when the server needs them and
-  never stores them itself (Git's credential helper can remember them).
-- **History:** commit graph with branch and tag labels. The History button (or a double-click
+  never stores them itself (Git's credential helper can remember them). When a push or pull
+  fails, WinGit says why in plain words and offers the fix: pull first and push again, or put
+  local changes aside, pull and bring them back.
+- **History:** commit graph with branch and tag labels; the main window shows the latest 50
+  commits, with a link to the whole history below them. The History button (or a double-click
   on a commit) opens the history window: the whole history of the current branch, shown at
   once even with 100k+ commits; the details, changed files and diff of each commit; a filter
   by message, author, commit id, branch or tag. A double-click on a branch there switches to it.
+- **Git user:** name and e-mail for commits, globally in Settings or per repository; before the
+  first commit without them, WinGit asks for them.
 - Changes made outside WinGit are picked up automatically.
 
 ### Status and plans
 
-- **Status:** early but working; I use it every day. Version 0.4.2 helps switch branches with
-  uncommitted changes and shows which commit a new branch starts from.
+- **Status:** early but working; I use it every day. Version 0.4.3 explains failed pushes and
+  pulls and fixes the usual cases in one click, asks for your name and e-mail before the first
+  commit, and adds small helpers: open in Explorer or a terminal, ignore new files.
   There are no tools for resolving merge conflicts yet.
 - **Next:** conflict handling, partial (hunk) staging, commit actions in the history
   (checkout, revert, cherry-pick, reset). The full plan is in

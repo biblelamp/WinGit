@@ -18,7 +18,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import cz.wingit.core.cli.GitCli;
+import cz.wingit.core.refs.StashedPull;
 import cz.wingit.core.remote.Credentials;
+import cz.wingit.core.remote.RemoteFailures;
 import cz.wingit.core.status.ChangeType;
 import cz.wingit.core.status.FileChange;
 
@@ -247,13 +249,97 @@ class CommitPushPullTest {
     }
 
     @Test
+    void pushAndPullSayWhenThereWasNothingToDo() throws Exception {
+        Path[] pair = serverWithTwoClones("idle");
+        assertThat(git.push(pair[0], null, line -> { })).isFalse();
+        assertThat(git.pull(pair[0], null, line -> { })).isFalse();
+
+        write(pair[1], "file.txt", "v2");
+        git.commit(pair[1], git.status(pair[1]).changes(), "v2");
+        assertThat(git.push(pair[1], null, line -> { })).isTrue();
+        assertThat(git.pull(pair[0], null, line -> { })).isTrue();
+    }
+
+    @Test
+    void pushBehindTheServerIsRecognized() throws Exception {
+        Path[] pair = serverWithTwoClones("behind");
+        write(pair[1], "other.txt", "theirs");
+        git.commit(pair[1], git.status(pair[1]).changes(), "theirs");
+        git.push(pair[1], null, line -> { });
+        write(pair[0], "mine.txt", "mine");
+        git.commit(pair[0], git.status(pair[0]).changes(), "mine");
+
+        assertThatThrownBy(() -> git.push(pair[0], null, line -> { }))
+                .isInstanceOfSatisfying(GitCommandException.class, e -> assertThat(RemoteFailures.find(e.stderr()))
+                        .map(RemoteFailures.RemoteFailure::kind).hasValue(RemoteFailures.Kind.PUSH_BEHIND));
+    }
+
+    @Test
+    void pullWithStashKeepsTheStashWhenChangesClash() throws Exception {
+        Path[] pair = serverWithTwoClones("stashpull");
+        write(pair[1], "file.txt", "v2\n");
+        git.commit(pair[1], git.status(pair[1]).changes(), "v2");
+        git.push(pair[1], null, line -> { });
+        write(pair[0], "file.txt", "local\n");
+
+        assertThatThrownBy(() -> git.pull(pair[0], null, line -> { }))
+                .isInstanceOfSatisfying(GitCommandException.class, e -> assertThat(RemoteFailures.find(e.stderr()))
+                        .hasValue(new RemoteFailures.RemoteFailure(RemoteFailures.Kind.LOCAL_CHANGES_IN_WAY,
+                                List.of("file.txt"), null)));
+
+        StashedPull result = git.pullWithStash(pair[0], null, line -> { }, false);
+
+        assertThat(result.outcome()).isEqualTo(StashedPull.Outcome.RESTORE_CONFLICTS);
+        assertThat(result.conflicts()).containsExactly("file.txt");
+        assertThat(headCommit(pair[0]).getShortMessage()).isEqualTo("v2");
+        assertThat(git.refs(pair[0]).stashes()).hasSize(1); // kept as a copy
+    }
+
+    @Test
+    void pullWithStashRestoresChangesThatDoNotClash() throws Exception {
+        Path[] pair = serverWithTwoClones("stashclean");
+        write(pair[1], "file.txt", "v2\n");
+        git.commit(pair[1], git.status(pair[1]).changes(), "v2");
+        git.push(pair[1], null, line -> { });
+        write(pair[0], "file.txt", "v2\n"); // the same change: in the way for Git, but no conflict
+        write(pair[0], "notes.txt", "new file");
+
+        StashedPull result = git.pullWithStash(pair[0], null, line -> { }, true);
+
+        assertThat(result.outcome()).isEqualTo(StashedPull.Outcome.RESTORED);
+        assertThat(pair[0].resolve("notes.txt")).hasContent("new file");
+        assertThat(headCommit(pair[0]).getShortMessage()).isEqualTo("v2");
+        assertThat(git.refs(pair[0]).stashes()).isEmpty();
+    }
+
+    @Test
+    void pullThatStopsWithConflictsSaysWhichFiles() throws Exception {
+        Path[] pair = serverWithTwoClones("conflict");
+        write(pair[1], "file.txt", "theirs\n");
+        git.commit(pair[1], git.status(pair[1]).changes(), "theirs");
+        git.push(pair[1], null, line -> { });
+        write(pair[0], "file.txt", "mine\n");
+        git.commit(pair[0], git.status(pair[0]).changes(), "mine");
+
+        assertThatThrownBy(() -> git.pull(pair[0], null, line -> { }))
+                .isInstanceOfSatisfying(GitMergeConflictException.class, e -> {
+                    assertThat(e.conflicts()).containsExactly("file.txt");
+                    assertThat(e.rebase()).isFalse();
+                });
+        assertThat(git.mergeInProgress(pair[0])).isTrue();
+    }
+
+    @Test
     void pullWithoutUpstreamFailsWithClearMessage() throws Exception {
         Path repo = createRepo("lonely");
         write(repo, "x.txt", "x");
         git.commit(repo, git.status(repo).changes(), "x");
 
         assertThatThrownBy(() -> git.pull(repo, null, line -> { }))
-                .isInstanceOf(GitException.class)
+                .isInstanceOfSatisfying(GitRemoteSetupException.class, e -> {
+                    assertThat(e.problem()).isEqualTo(GitRemoteSetupException.Problem.NO_UPSTREAM);
+                    assertThat(e.branch()).isEqualTo(git.currentBranch(repo).orElseThrow());
+                })
                 .hasMessageContaining("does not track a remote branch");
     }
 
@@ -264,8 +350,24 @@ class CommitPushPullTest {
         git.commit(repo, git.status(repo).changes(), "x");
 
         assertThatThrownBy(() -> git.push(repo, null, line -> { }))
-                .isInstanceOf(GitException.class)
+                .isInstanceOfSatisfying(GitRemoteSetupException.class,
+                        e -> assertThat(e.problem()).isEqualTo(GitRemoteSetupException.Problem.NO_REMOTE))
                 .hasMessageContaining("no remote");
+    }
+
+    /** A bare server with one commit and two clones of it, both with an identity: {first, second}. */
+    private Path[] serverWithTwoClones(String name) throws Exception {
+        Path remote = tempDir.resolve(name + ".git");
+        cli.run(tempDir, List.of("init", "--bare", "-q", remote.toString()));
+        Path first = createRepo(name + "-1");
+        cli.run(first, List.of("remote", "add", "origin", remote.toString()));
+        write(first, "file.txt", "v1\n");
+        git.commit(first, git.status(first).changes(), "v1");
+        git.push(first, null, line -> { });
+        Path second = tempDir.resolve(name + "-2");
+        git.clone(remote.toString(), second, line -> { });
+        configureIdentity(second);
+        return new Path[] {first, second};
     }
 
     private Path createRepo(String name) throws Exception {

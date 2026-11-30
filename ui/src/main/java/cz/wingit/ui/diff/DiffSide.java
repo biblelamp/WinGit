@@ -2,7 +2,10 @@ package cz.wingit.ui.diff;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.GraphicsEnvironment;
+import java.awt.Toolkit;
 import java.awt.Rectangle;
+import java.awt.event.KeyEvent;
 import java.awt.geom.Rectangle2D;
 import java.io.IOException;
 import java.io.InputStream;
@@ -11,7 +14,12 @@ import java.util.List;
 
 import javax.swing.BorderFactory;
 import javax.swing.JLabel;
+import javax.swing.JMenuItem;
 import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
+import javax.swing.KeyStroke;
+import javax.swing.event.PopupMenuEvent;
+import javax.swing.event.PopupMenuListener;
 import javax.swing.text.BadLocationException;
 import javax.swing.text.DefaultHighlighter;
 import javax.swing.text.Highlighter;
@@ -23,6 +31,7 @@ import org.fife.ui.rtextarea.RTextScrollPane;
 
 import cz.wingit.core.diff.DiffRow;
 import cz.wingit.core.diff.InlineDiff;
+import cz.wingit.ui.Messages;
 import cz.wingit.ui.Theme;
 
 /**
@@ -67,6 +76,10 @@ final class DiffSide extends JPanel {
     private final List<Object> matchHighlights = new ArrayList<>();
     /** Highlights of the changed words of changed lines on this side. */
     private final List<Object> wordHighlights = new ArrayList<>();
+    private final JMenuItem copyItem = new JMenuItem(Messages.get("diff.menu.copy"));
+    private final JMenuItem findItem = new JMenuItem(Messages.get("diff.menu.find"));
+    private final JPopupMenu.Separator findSeparator = new JPopupMenu.Separator();
+    private Runnable findAction;
 
     DiffSide(boolean leftSide) {
         super(new BorderLayout());
@@ -93,6 +106,7 @@ final class DiffSide extends JPanel {
                 return Math.max(2, Integer.toString(Math.max(1, maxLineNumber)).length());
             }
         });
+        area.setPopupMenu(createPopupMenu());
         caption.putClientProperty("FlatLaf.styleClass", "small");
         caption.setBorder(BorderFactory.createEmptyBorder(2, 6, 2, 6));
         add(caption, BorderLayout.NORTH);
@@ -108,6 +122,68 @@ final class DiffSide extends JPanel {
         } catch (IOException e) {
             // keep the default colors; the diff stays readable
         }
+    }
+
+    /**
+     * Our own context menu instead of RSyntaxTextArea's: that one follows the system language rather than
+     * WinGit's (and has no Czech), and offers editing and folding that a read-only diff does not need.
+     * The shortcuts are only shown here; the keys work through the text area and the diff pane.
+     */
+    private JPopupMenu createPopupMenu() {
+        // Ctrl (Cmd on macOS); there is no toolkit without a display (tests)
+        int menuMask = GraphicsEnvironment.isHeadless() ? KeyEvent.CTRL_DOWN_MASK
+                : Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx();
+        copyItem.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_C, menuMask));
+        copyItem.addActionListener(e -> area.copy());
+        JMenuItem selectAll = new JMenuItem(Messages.get("diff.menu.selectAll"));
+        selectAll.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_A, menuMask));
+        selectAll.addActionListener(e -> {
+            area.requestFocusInWindow();
+            area.selectAll();
+        });
+        findItem.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_F, menuMask));
+        findItem.addActionListener(e -> {
+            if (findAction != null) {
+                findAction.run();
+            }
+        });
+
+        JPopupMenu menu = new JPopupMenu();
+        menu.add(copyItem);
+        menu.add(selectAll);
+        menu.add(findSeparator);
+        menu.add(findItem);
+        menu.addPopupMenuListener(new PopupMenuListener() {
+            @Override
+            public void popupMenuWillBecomeVisible(PopupMenuEvent e) {
+                updatePopupMenu();
+            }
+
+            @Override
+            public void popupMenuWillBecomeInvisible(PopupMenuEvent e) {
+                // nothing to do
+            }
+
+            @Override
+            public void popupMenuCanceled(PopupMenuEvent e) {
+                // nothing to do
+            }
+        });
+        updatePopupMenu();
+        return menu;
+    }
+
+    /** Copy only with a selection; Find only when the pane offers a search. */
+    void updatePopupMenu() {
+        copyItem.setEnabled(area.getSelectionStart() != area.getSelectionEnd());
+        findItem.setVisible(findAction != null);
+        findSeparator.setVisible(findAction != null);
+    }
+
+    /** What the context menu's Find item does (opens the search bar); {@code null} hides the item. */
+    void setFindAction(Runnable action) {
+        findAction = action;
+        updatePopupMenu();
     }
 
     RTextScrollPane scrollPane() {

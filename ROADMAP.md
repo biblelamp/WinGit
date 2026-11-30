@@ -8,36 +8,70 @@ clarity for Git newcomers first, power-user features second.
 
 ## Current state
 
-- Repositories: open, create, clone, remove from the list.
+- Repositories: open, create, clone, remove from the list; open in Explorer (file manager)
+  or in a terminal (Git Bash, Windows Terminal or PowerShell).
 - Panes: files, branches, history with commit graph, diff.
-- Working tree: stage / unstage / discard whole files, commit.
+- Working tree: stage / unstage / discard whole files, commit. The Files list shows in its
+  title how many files it lists (after the filter), a "?" explains what it contains, an
+  empty list says "No changed files"; a file can be shown in Explorer; new files can be
+  ignored from the context menu (by name, extension or folder, added to `.gitignore`).
 - Commit dialog: an unfinished message is kept as a draft per repository and offered
-  again (cleared after the commit); the Git user (name and e-mail) of the commit is shown.
+  again (cleared after the commit); the Git user (name and e-mail) of the commit is shown;
+  a custom commit date can be set (remembered per repository).
 - Diff: jump to the next / previous change (F7 / Shift+F7), a new file opens at its
   first change; a double-click on a file opens its diff in a separate maximized window;
   search in the diff (Ctrl+F, F3 / Shift+F3); changed words within a line are highlighted,
-  a strip beside the diff marks all changes of the file.
-- History: a local branch and its remote branch on the same commit share one label;
-  long branch names are shortened.
+  a strip beside the diff marks all changes of the file; its context menu (copy, select all,
+  find) follows the language of WinGit.
+- History pane of the main window: a quick overview with the latest 50 commits, on purpose;
+  below them a hint links to the history window with the whole history. A double-click on a
+  commit opens the history window with that commit selected. A local branch and its remote
+  branch on the same commit share one label; long branch names are shortened. Context menu
+  of a commit: open it in the full history, new branch or tag from it, copy its id, short id
+  or message.
 - History window (the History toolbar button or a double-click on a commit): the whole history
   of the current branch, read in portions in the background, so even 100k+ commits show up
   at once; details, changed files and diff of the selected commit; a filter by message,
   author, hash, branch or tag; a double-click on a branch switches to it; the window
   remembers its size, position and pane sizes.
-- Remote: fetch (manual and background), pull, push, credential prompt.
-- Branches: create, rename, delete, switch; merge and abort merge.
-- Tags: create, rename, delete, push.
+- Remote: fetch (manual and background), pull, push, credential prompt; remotes are listed
+  with their address in the branches tree; commits not pulled yet are counted in the
+  repository list and shown in the history.
+- Branches: create (the dialog shows the commit the branch starts from), rename and delete,
+  also on the server; switch. A local branch shows the remote it tracks and the commits to
+  push or pull. Spaces in a pasted branch or tag name become "_".
+- Switching with uncommitted changes in the way: WinGit stashes them, switches and brings them
+  back; if that ends in a conflict, it can go back to the starting state. Every Git command
+  it ran is shown with its output.
+- Merge window: incoming commits and the number of changed files, a small picture of the
+  history after the merge, conflicts predicted in advance (with their files), fast-forward
+  or always a merge commit, a warning about uncommitted changes; abort merge.
+- Tags: create, rename (also on the server), delete, push.
 - Stash: save (optionally with new files), apply, apply and delete, delete.
 - File watcher with automatic refresh.
-- Settings dialog: language, theme, automatic fetch interval (or off); the Git user is
-  shown read-only.
+- Settings dialog (sections with titles): language, theme, automatic fetch interval (or off),
+  the Git program (git from PATH or a chosen git.exe, its version checked at once),
+  SSH private key, the global Git user (editable). Before the first commit without a Git user, WinGit asks
+  for one and saves it globally.
+- Repository Settings: the Git user for commits of the repository (editable), the origin
+  URL (change or add) with a hint how WinGit signs in (SSH key, or user name and token),
+  an own SSH key of the repository.
+- Clear explanations of SSH errors and failed sign-ins, with what to do.
+- Clear push and pull errors with a one-click fix: the server has new commits (pull, then
+  push again); local changes in the way of a pull (put aside, pull, bring back); pull
+  conflicts (abort the merge); a branch not on the server yet (push it); also a protected
+  branch, a missing remote or URL, a detached HEAD, nothing to push or pull.
+- Help menu: About window (WinGit, Java and Git versions, copy button), website, issue reporting.
 - User interface in English, Russian and Czech.
+- Distribution: GitHub Releases (Windows MSI and portable ZIP; Linux DEB, RPM and tar.gz),
+  Microsoft Store, Chocolatey; packaging for other channels is prepared in `packaging/`.
 
 Known gaps:
 
-- The history pane of the main window shows only the latest 50 commits (the history
-  window shows all of them).
-- No conflict resolution tools, although merge and pull can produce conflicts.
+- No conflict resolution tools, although merge and pull can produce conflicts (WinGit lists
+  the conflicted files and can abort a merge, but resolving them needs an editor).
+- A pull that rebases (`pull.rebase`) and stops with conflicts has to be continued or
+  aborted in a terminal.
 
 ## Phase 0 — Before the first beta build
 
@@ -45,33 +79,44 @@ Everything without which a newcomer gets stuck or loses work.
 
 1. ~~**Full history** — load commits incrementally, no 50-commit limit, virtualized
    rendering.~~ Done in the history window: commits are read in portions in the background
-   and shown as they come.
+   and shown as they come. The main window keeps a short overview of the latest 50 commits
+   with a link to the history window (no full loading there: it would duplicate the window).
 2. **Conflict handling** — list conflicted files; "use mine" / "use theirs" /
    "mark as resolved"; open in an external editor; a clear banner
-   "merge in progress: resolve conflicts or abort".
+   "merge in progress: resolve conflicts or abort". Already done: the merge window
+   predicts conflicts (with their files) before merging; a branch switch that ends in a
+   conflict can go back to the starting state; a merge or pull that stops with conflicts
+   lists the conflicted files and offers to abort.
 3. ~~**Stash** — save, apply, pop, drop.~~ Done.
 4. ~~**Amend last commit** — message and files; warn if already pushed.~~ Done: only for a commit
    not pushed yet (otherwise the option is off and says why).
 5. **Human-readable errors** — map raw git stderr to plain explanations
-   (e.g. "the remote branch has new commits, pull first").
-6. **Settings** — ~~theme~~, ~~auto-fetch interval~~ done; user name and email
-   are shown (in Settings and in the commit dialog) but not editable yet; still to do:
-   git executable, editing the user and checking it before the first commit.
+   (e.g. "the remote branch has new commits, pull first"). ~~SSH errors and failed
+   sign-ins~~, ~~push and pull errors~~ done (push behind the server: pull, then push in
+   one click; local changes in the way of a pull: put aside, pull, bring back; pull
+   conflicts, branch not on the server yet, protected branch, nothing to push or pull);
+   still to do: other errors of merge and switch.
+6. **Settings** — ~~theme~~, ~~auto-fetch interval~~, ~~SSH key~~ done; the Git user
+   is editable per repository (Repository Settings) and shown in the commit dialog;
+   ~~editing the global user~~, ~~checking the user before the first commit~~,
+   ~~git executable~~ done.
 
 ## Phase 1 — Next releases: core client functionality
 
 1. **Partial staging** — hunks and individual lines via `git apply --cached`.
 2. **Commit actions in history** — ~~show files and diff of a commit~~ done (history
-   window); still to do: checkout, revert, cherry-pick, reset (soft / mixed / hard) with
-   explicit warnings.
+   window); ~~context menu: open in the history window, new branch from the commit, copy
+   id / short id / message~~ done; next release: revert and reset (soft / mixed / hard) with
+   explicit warnings; later: checkout, cherry-pick.
 3. **History search and filter** — ~~by message, author, hash~~ done (also by branch or tag);
    still to do: by path.
 4. **File history and blame.**
 5. **Compare** — two commits, two branches, branch vs. working tree.
-6. **Remotes** — add / edit / remove; push with branch and upstream choice;
+6. **Remotes** — ~~change or add the origin URL~~ done (Repository Settings); still to
+   do: other remotes, remove; push with branch and upstream choice;
    `--force-with-lease` with confirmation.
-7. **Convenience** — add to `.gitignore` from the context menu, open in file
-   manager / terminal, copy hash, external diff/merge tool.
+7. **Convenience** — ~~add to `.gitignore` from the context menu~~, ~~open in file
+   manager / terminal~~ done; still to do: copy hash, external diff/merge tool.
 
 ## Phase 2 — Medium term
 
@@ -82,8 +127,11 @@ Everything without which a newcomer gets stuck or loses work.
 4. Submodules, Git LFS, worktrees.
 5. Commit signing (GPG / SSH), visible hook output.
 6. Repository groups, multiple open repositories (tabs), keyboard shortcuts.
-7. ~~Localization (Russian, Czech)~~ done; auto-update.
-8. macOS (DMG) builds in CI (Linux DEB/RPM builds are done).
+7. ~~Localization (Russian, Czech)~~ done; auto-update (the Microsoft Store and
+   Chocolatey already deliver updates; still to do: an update check for the MSI, ZIP and
+   Linux builds).
+8. macOS (DMG) builds in CI (Linux DEB/RPM builds are done); publish the packages prepared
+   in `packaging/` to their channels.
 
 ## Phase 3 — Long term
 

@@ -18,6 +18,7 @@ import java.util.concurrent.ExecutionException;
 import javax.swing.AbstractAction;
 import javax.swing.Action;
 import javax.swing.JComponent;
+import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
 import javax.swing.JTextField;
 import javax.swing.KeyStroke;
@@ -80,7 +81,9 @@ public final class FilesPane extends TitledPane {
         this.sorter = new TableRowSorter<>(model);
         configureTable();
         configureFilter();
+        sorter.addRowSorterListener(e -> updateTitle()); // the filter or the rows changed
         setHeaderTools(filter);
+        setHelp(Messages.get("files.help"));
         showRepository(Optional.empty());
     }
 
@@ -89,6 +92,7 @@ public final class FilesPane extends TitledPane {
         current = workTree.orElse(null);
         pendingSelection = null;
         model.setChanges(List.of());
+        updateTitle();
         if (current == null) {
             cancelLoader();
             table.setPlaceholder(Messages.get("files.placeholder.noRepository"));
@@ -175,6 +179,7 @@ public final class FilesPane extends TitledPane {
                 try {
                     RepositoryStatus status = get();
                     update(status.changes());
+                    updateTitle();
                     selectPending();
                     statusListeners.forEach(listener -> listener.accept(path, status));
                     table.setPlaceholder(Messages.get(status.isClean()
@@ -184,6 +189,7 @@ public final class FilesPane extends TitledPane {
                 } catch (ExecutionException e) {
                     Throwable cause = e.getCause() != null ? e.getCause() : e;
                     model.setChanges(List.of());
+                    updateTitle();
                     table.setPlaceholder(Messages.format("files.placeholder.error", cause.getMessage()));
                 }
                 if (refreshQueued) {
@@ -193,6 +199,13 @@ public final class FilesPane extends TitledPane {
             }
         };
         loader.execute();
+    }
+
+    /** "Files (3)": the number of files the list shows (after the filter); just "Files" while it shows none. */
+    private void updateTitle() {
+        int count = sorter.getViewRowCount();
+        setTitle(count == 0 ? Messages.get("files.title")
+                : Messages.format("files.titleCount", count));
     }
 
     private void update(List<FileChange> changes) {
@@ -261,18 +274,20 @@ public final class FilesPane extends TitledPane {
     }
 
     /**
-     * Context menu with {@code actions} ({@code null} = separator); a right-click on an unselected row
-     * selects it first. The Delete key runs {@code delete}.
+     * Context menu with {@code items}: actions, menu items (e.g. a submenu) and {@code null} for a separator;
+     * a right-click on an unselected row selects it first. The Delete key runs {@code delete}.
      */
-    public void installContextActions(Action delete, Action... actions) {
+    public void installContextActions(Action delete, Object... items) {
         table.getInputMap(JComponent.WHEN_FOCUSED).put(KeyStroke.getKeyStroke(KeyEvent.VK_DELETE, 0), "deleteFiles");
         table.getActionMap().put("deleteFiles", delete);
         JPopupMenu popup = new JPopupMenu();
-        for (Action action : actions) {
-            if (action == null) {
+        for (Object item : items) {
+            if (item == null) {
                 popup.addSeparator();
+            } else if (item instanceof JMenuItem menuItem) {
+                popup.add(menuItem);
             } else {
-                popup.add(action);
+                popup.add((Action) item);
             }
         }
         table.addMouseListener(new MouseAdapter() {

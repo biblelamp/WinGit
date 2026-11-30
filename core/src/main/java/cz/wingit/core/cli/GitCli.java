@@ -19,7 +19,7 @@ import cz.wingit.core.GitException;
  * Runs the native {@code git} executable.
  * <p>
  * Every call gets {@code core.quotepath=false} and {@code core.longpaths=true}; output is decoded
- * as UTF-8; stdin is closed (or receives the given input) and terminal prompts are disabled, so a missing credential fails
+ * as UTF-8; Git's messages are in English ({@code LC_MESSAGES=C}); stdin is closed (or receives the given input) and terminal prompts are disabled, so a missing credential fails
  * instead of hanging (Git Credential Manager still shows its own UI).
  * <p>
  * Output is buffered in memory, so this runner is meant for commands with small output
@@ -33,7 +33,8 @@ public final class GitCli {
 
     private static final long KILL_WAIT_SECONDS = 5;
 
-    private final String executable;
+    /** Changed by {@link #setExecutable}; commands already running keep the one they started with. */
+    private volatile String executable;
 
     /** Uses {@code git} from {@code PATH}. */
     public GitCli() {
@@ -42,6 +43,16 @@ public final class GitCli {
 
     public GitCli(String executable) {
         this.executable = executable;
+    }
+
+    /** Runs {@code executable} for the commands started from now on ({@code git}: the one on {@code PATH}). */
+    public void setExecutable(String executable) {
+        this.executable = executable;
+    }
+
+    /** The executable commands are run with, e.g. {@code git} or {@code C:\Git\cmd\git.exe}. */
+    public String executable() {
+        return executable;
     }
 
     public GitResult run(Path workDir, List<String> args) {
@@ -118,19 +129,24 @@ public final class GitCli {
     private GitResult execute(Path workDir, List<String> args, Consumer<String> progress,
                               Map<String, String> environment, String stdin) {
         List<String> command = new ArrayList<>();
-        command.add(executable);
+        String git = executable;
+        command.add(git);
         command.addAll(BASE_OPTIONS);
         command.addAll(args);
 
         ProcessBuilder builder = new ProcessBuilder(command).directory(workDir.toFile());
         builder.environment().put("GIT_TERMINAL_PROMPT", "0");
+        // Untranslated messages: WinGit recognizes Git's errors by their English text (a localized Git
+        // follows the Windows language). Only the messages: file names and contents are not affected.
+        builder.environment().put("LC_MESSAGES", "C");
+        builder.environment().remove("LANGUAGE");
         builder.environment().putAll(environment);
 
         Process process;
         try {
             process = builder.start();
         } catch (IOException e) {
-            throw new GitException("Cannot start Git ('" + executable + "'). Is Git installed and on PATH?", e);
+            throw new GitException("Cannot start Git ('" + git + "'). Is Git installed and on PATH?", e);
         }
         StreamPump stdout = new StreamPump("git-stdout", process.getInputStream(), null);
         StreamPump stderr = new StreamPump("git-stderr", process.getErrorStream(), progress);

@@ -48,18 +48,28 @@ final class NewBranchDialog extends JDialog {
     /**
      * The commit the new branch starts at.
      *
-     * @param commit the current commit
-     * @param branch the checked-out branch, or {@code null} when HEAD is detached
+     * @param commit the commit
+     * @param branch the checked-out branch, or {@code null} when HEAD is detached (only for the current commit)
+     * @param head   whether it is the current commit; otherwise one chosen in the history
      */
-    record Source(CommitInfo commit, String branch) {
+    record Source(CommitInfo commit, String branch, boolean head) {
+
+        /** The current commit. */
+        Source(CommitInfo commit, String branch) {
+            this(commit, branch, true);
+        }
+
+        /** A commit chosen in the history. */
+        static Source chosen(CommitInfo commit) {
+            return new Source(commit, null, false);
+        }
     }
 
     /** Longer commit messages are cut so the dialog keeps its width. */
     private static final int MESSAGE_LENGTH = 60;
 
     private final transient List<String> existing;
-    private final DialogHeader header = new DialogHeader(Messages.get("newBranch.header"),
-            Messages.get("newBranch.description"));
+    private final DialogHeader header;
     private final JTextField nameField = new JTextField(28);
     private final JButton createButton = new JButton(Messages.get("newBranch.create"));
     private final JButton createCheckoutButton = new JButton(Messages.get("newBranch.createAndCheckout"));
@@ -69,6 +79,8 @@ final class NewBranchDialog extends JDialog {
     NewBranchDialog(Window owner, Collection<String> existingBranches, Source source) {
         super(owner, Messages.get("newBranch.title"), ModalityType.APPLICATION_MODAL);
         this.existing = List.copyOf(existingBranches);
+        this.header = new DialogHeader(Messages.get(source != null && !source.head()
+                ? "newBranch.header.commit" : "newBranch.header"), Messages.get("newBranch.description"));
         setContentPane(createContent(source));
 
         PastedNameFilter.install(nameField); // a pasted title gets "_" instead of spaces
@@ -183,6 +195,9 @@ final class NewBranchDialog extends JDialog {
     static String detailsLine(Source source, CommitDates dates) {
         String author = source.commit().author();
         String when = dates.format(source.commit().authorTime());
+        if (!source.head()) {
+            return Messages.format("newBranch.from.commitDetails", author, when);
+        }
         return source.branch() == null
                 ? Messages.format("newBranch.from.detachedDetails", author, when)
                 : Messages.format("newBranch.from.details", author, when, source.branch());

@@ -35,8 +35,11 @@ import cz.wingit.ui.commit.CommitAction;
 import cz.wingit.ui.diff.DiffPane;
 import cz.wingit.ui.diff.DiffWindow;
 import cz.wingit.ui.files.FileAction;
+import cz.wingit.ui.files.IgnoreMenu;
+import cz.wingit.ui.files.ShowInFolderAction;
 import cz.wingit.ui.files.FilesPane;
 import cz.wingit.ui.history.HistoryPane;
+import cz.wingit.ui.history.CopyCommitAction;
 import cz.wingit.ui.log.LogAction;
 import cz.wingit.ui.log.LogWindow;
 import cz.wingit.ui.remote.AutoFetch;
@@ -46,6 +49,7 @@ import cz.wingit.ui.repositories.CloneAction;
 import cz.wingit.ui.repositories.CloseRepositoryAction;
 import cz.wingit.ui.repositories.RemoveRepositoryAction;
 import cz.wingit.ui.reposettings.RepositorySettingsAction;
+import cz.wingit.ui.repositories.OpenRepositoryAction;
 import cz.wingit.ui.repositories.RepositoriesPane;
 import cz.wingit.ui.settings.Appearance;
 import cz.wingit.ui.settings.FetchInterval;
@@ -137,10 +141,18 @@ public final class MainWindow extends JFrame {
         Action deleteStash = SelectedStashAction.delete(git, branchesPane, refresh);
         branchesPane.installStashActions(deleteStash, stash, applyStash, popStash);
         historyPane.installContextActions(
-                NewTagAction.onCommit(git, repositoriesPane, historyPane::selectedCommit, refresh));
+                LogAction.onCommit(git, repositoriesPane, this, historyPane::selectedCommit),
+                null,
+                NewBranchAction.onCommit(git, repositoriesPane, historyPane::selectedCommit, refresh),
+                NewTagAction.onCommit(git, repositoriesPane, historyPane::selectedCommit, refresh),
+                null,
+                CopyCommitAction.id(historyPane::selectedCommit),
+                CopyCommitAction.shortId(historyPane::selectedCommit),
+                CopyCommitAction.message(historyPane::selectedCommit, git, repositoriesPane::openedRepository));
         historyPane.addOpenListener(opened -> repositoriesPane.openedRepository()
                 .ifPresent(repo -> LogWindow.open(this, git, repo, Optional.of(opened.id()))));
         Action history = new LogAction(git, repositoriesPane, this);
+        historyPane.setShowAllAction(history);
         MainMenuBar menuBar = new MainMenuBar(
                 new AddRepositoryAction(git, repositoriesPane),
                 new CloneAction(git, repositoriesPane),
@@ -154,9 +166,15 @@ public final class MainWindow extends JFrame {
                 () -> globalSshKey.get());
         menuBar.addRepositorySettingsAction(repositorySettings);
         repositoriesPane.addContextAction(repositorySettings);
+        Action openFolder = OpenRepositoryAction.folder(repositoriesPane);
+        Action openTerminal = OpenRepositoryAction.terminal(repositoriesPane);
+        menuBar.addOpenActions(openFolder, openTerminal);
+        repositoriesPane.addContextAction(openFolder);
+        repositoriesPane.addContextAction(openTerminal, false);
         commitAction.setOpenRepositorySettings(repositorySettings::open); // the Git user icon of the commit dialog
         setJMenuBar(menuBar);
-        filesPane.installContextActions(deleteFiles, stage, unstage, null, discard, deleteFiles);
+        filesPane.installContextActions(deleteFiles, stage, unstage, null, discard, deleteFiles, null,
+                new IgnoreMenu(git, filesPane, refresh), new ShowInFolderAction(filesPane));
         // Other repositories are not watched; re-check them when the user comes back to the window.
         addWindowFocusListener(new WindowAdapter() {
             @Override
@@ -200,6 +218,7 @@ public final class MainWindow extends JFrame {
             save.accept(chosen);
             setFetchInterval(chosen.fetch());
             git.setSshKey(chosen.sshKey());
+            git.setGitExecutable(chosen.gitExecutable());
         };
         globalSshKey = () -> load.get().sshKey();
         SettingsAction settings = new SettingsAction(this, active, load, git, saveAndApply, restart);

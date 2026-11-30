@@ -100,19 +100,29 @@ public final class RemoteOperation {
      * @return {@code true} if the operation succeeded
      */
     public boolean run(Kind kind, Path workTree) {
-        return run(kind.title(), kind.errorTitle(), workTree, (credentials, progress) -> {
+        boolean[] changed = {true};
+        Attempt attempt = attempt(kind.title(), workTree, (credentials, progress) -> {
             switch (kind) {
                 case FETCH:
                     git.fetch(workTree, credentials, progress);
                     break;
                 case PUSH:
-                    git.push(workTree, credentials, progress);
+                    changed[0] = git.push(workTree, credentials, progress);
                     break;
                 default:
-                    git.pull(workTree, credentials, progress);
+                    changed[0] = git.pull(workTree, credentials, progress);
                     break;
             }
         });
+        if (attempt.error() != null) {
+            // explained, and where one click fixes it (pull first, put changes aside, ...) offered
+            return new RemoteProblems(this, git, parent, workTree).handle(kind, attempt.error());
+        }
+        if (attempt.succeeded() && !changed[0] && kind != Kind.FETCH) {
+            Dialogs.showInfo(parent, kind.title(),
+                    Messages.get(kind == Kind.PUSH ? "remote.push.nothing" : "remote.pull.nothing"));
+        }
+        return attempt.succeeded();
     }
 
     /**
@@ -122,6 +132,23 @@ public final class RemoteOperation {
      * @return {@code true} if the operation succeeded
      */
     public boolean run(String title, String errorTitle, Path workTree, Call call) {
+        Attempt attempt = attempt(title, workTree, call);
+        if (attempt.error() != null) {
+            Dialogs.showError(parent, errorTitle, attempt.error());
+        }
+        return attempt.succeeded();
+    }
+
+    /**
+     * How {@link #attempt} ended.
+     *
+     * @param error why it failed; {@code null} if it succeeded or the user cancelled
+     */
+    record Attempt(boolean succeeded, Throwable error) {
+    }
+
+    /** Runs {@code call} with progress, sign-in and retry, like {@link #run}, but leaves its error to the caller. */
+    Attempt attempt(String title, Path workTree, Call call) {
         Credentials credentials = null;
         boolean remember = false;
         String url = null;
@@ -132,20 +159,17 @@ public final class RemoteOperation {
                 String username = credentials != null ? credentials.username() : LoginDialog.usernameFromUrl(url);
                 Optional<LoginDialog.Result> entered = LoginDialog.show(parent, url, username, credentials != null);
                 if (entered.isEmpty()) {
-                    return false;
+                    return new Attempt(false, null);
                 }
                 credentials = entered.get().credentials();
                 remember = entered.get().remember();
                 continue;
             }
-            if (outcome.error() != null) {
-                Dialogs.showError(parent, errorTitle, outcome.error());
-            }
             if (outcome.succeeded() && outcome.storeError() != null) {
                 Dialogs.showError(parent, Messages.get("remote.store.error.title"),
                         Messages.format("remote.store.error.message", Dialogs.describe(outcome.storeError())));
             }
-            return outcome.succeeded();
+            return new Attempt(outcome.succeeded(), outcome.error());
         }
     }
 

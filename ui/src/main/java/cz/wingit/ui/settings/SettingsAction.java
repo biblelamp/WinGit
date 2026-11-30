@@ -64,7 +64,7 @@ public final class SettingsAction extends AbstractAction {
     /** Opens the Settings dialog over the window of {@code owner}, e.g. the commit dialog. Call on the EDT. */
     public void open(Component owner) {
         Preferences saved = load.get();
-        Optional<Preferences> choice = SettingsDialog.show(owner, saved, active, git);
+        Optional<Preferences> choice = SettingsDialog.show(owner, saved, git);
         choice.filter(chosen -> !chosen.equals(saved)).ifPresent(chosen -> {
             try {
                 save.accept(chosen);

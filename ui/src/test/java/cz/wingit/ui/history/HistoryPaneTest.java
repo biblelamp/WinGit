@@ -68,6 +68,44 @@ class HistoryPaneTest {
     }
 
     @Test
+    void hintLinksToWholeHistoryOnlyWhenTheLimitIsReached() throws Exception {
+        try (Git git = Git.init().setDirectory(repo.toFile()).setInitialBranch("main").call()) {
+            for (int i = 1; i < HistoryPane.LIMIT; i++) {
+                commit(git, "Commit " + i);
+            }
+        }
+        java.util.concurrent.atomic.AtomicInteger opened = new java.util.concurrent.atomic.AtomicInteger();
+        AtomicReference<HistoryPane> pane = new AtomicReference<>();
+        SwingUtilities.invokeAndWait(() -> {
+            pane.set(new HistoryPane(new DefaultGitService(new GitCli())));
+            pane.get().setShowAllAction(new javax.swing.AbstractAction() {
+                private static final long serialVersionUID = 1L;
+
+                @Override
+                public void actionPerformed(java.awt.event.ActionEvent e) {
+                    opened.incrementAndGet();
+                }
+            });
+            pane.get().showRepository(Optional.of(repo));
+        });
+        await(pane.get(), m -> m.size() == HistoryPane.LIMIT - 1);
+        SwingUtilities.invokeAndWait(() -> assertThat(pane.get().isMoreHintShown()).isFalse());
+
+        try (Git git = Git.open(repo.toFile())) {
+            commit(git, "Commit " + HistoryPane.LIMIT);
+            commit(git, "Older ones are cut off now");
+        }
+        SwingUtilities.invokeAndWait(() -> pane.get().refresh());
+        await(pane.get(), m -> !m.isEmpty() && m.get(0).equals("Older ones are cut off now"));
+        SwingUtilities.invokeAndWait(() -> assertThat(pane.get().isMoreHintShown()).isTrue());
+
+        SwingUtilities.invokeAndWait(() -> {
+            pane.get().showRepository(Optional.empty());
+            assertThat(pane.get().isMoreHintShown()).isFalse();
+        });
+    }
+
+    @Test
     void selectedCommitIsTheSelectedRow() throws Exception {
         try (Git git = Git.init().setDirectory(repo.toFile()).setInitialBranch("main").call()) {
             commit(git, "First");

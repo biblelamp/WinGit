@@ -245,7 +245,12 @@ public final class RepositoriesPane extends TitledPane {
 
     /** Adds {@code action} to the list's context menu (below the remove action, if installed). */
     public void addContextAction(Action action) {
-        if (popup.getComponentCount() > 0) {
+        addContextAction(action, true);
+    }
+
+    /** Like {@link #addContextAction(Action)}; {@code newGroup}: a separator first (if not the first item). */
+    public void addContextAction(Action action, boolean newGroup) {
+        if (newGroup && popup.getComponentCount() > 0) {
             popup.addSeparator();
         }
         popup.add(action);

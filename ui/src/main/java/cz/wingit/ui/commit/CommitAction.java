@@ -142,7 +142,7 @@ public final class CommitAction extends AbstractAction {
                 busy = false;
                 try {
                     DialogData data = get();
-                    showDialog(repo, data, preselected);
+                    showDialog(repo, data, preselected, true);
                 } catch (InterruptedException ex) {
                     Thread.currentThread().interrupt();
                 } catch (ExecutionException ex) {
@@ -152,12 +152,19 @@ public final class CommitAction extends AbstractAction {
         }.execute();
     }
 
-    private void showDialog(Path repo, DialogData data, List<FileChange> preselected) {
+    /** @param askIdentity ask for the Git user first if it is missing */
+    private void showDialog(Path repo, DialogData data, List<FileChange> preselected, boolean askIdentity) {
         if (!pane.openedRepository().equals(Optional.of(repo))) {
             return; // another repository was opened meanwhile
         }
         if (data.changes().isEmpty() && !data.amend().possible()) {
             Dialogs.showInfo(pane, Messages.get("commit.nothing.title"), Messages.get("commit.nothing.message"));
+            return;
+        }
+        if (askIdentity && data.identity() != null && CommitDialog.identityMissing(data.identity())) {
+            // Git would refuse the commit with its own error; ask now (once: it is saved globally)
+            GitUserDialog.show(pane, data.identity())
+                    .ifPresent(entered -> saveIdentityThenShow(repo, data, preselected, entered));
             return;
         }
         Optional<CommitDialog.Result> result = CommitDialog.show(pane, git, repo, data.changes(), preselected,
@@ -172,6 +179,33 @@ public final class CommitAction extends AbstractAction {
             new RemoteOperation(git, pane).run(RemoteOperation.Kind.PUSH, repo);
             afterwards.run();
         }
+    }
+
+    /** Saves the Git user globally, then opens the commit dialog (with the user as Git now reports it). */
+    private void saveIdentityThenShow(Path repo, DialogData data, List<FileChange> preselected, GitIdentity entered) {
+        busy = true;
+        new SwingWorker<GitIdentity, Void>() {
+            @Override
+            protected GitIdentity doInBackground() {
+                git.setGlobalIdentity(entered.name(), entered.email());
+                return git.repositoryIdentity(repo).identity();
+            }
+
+            @Override
+            protected void done() {
+                busy = false;
+                try {
+                    GitIdentity identity = get();
+                    // not asked again even if the repository still lacks a value: the dialog's icon shows it
+                    showDialog(repo, new DialogData(data.changes(), data.recentMessages(), data.mergeMessage(),
+                            data.tags(), data.savedDate(), data.draft(), identity, data.amend()), preselected, false);
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                } catch (ExecutionException ex) {
+                    Dialogs.showError(pane, Messages.get("gitUser.saveError.title"), ex);
+                }
+            }
+        }.execute();
     }
 
     /** What a click on the Git user icon of the commit dialog opens: the Repository Settings over that dialog. */

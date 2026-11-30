@@ -161,6 +161,12 @@ final class DiffView extends JPanel {
      * Searches both sides for {@code text} (plain text), highlights the matches and scrolls to the first one
      * at or below the top of the view; an empty text ends the search.
      */
+    /** What Find in the context menu of both sides does; {@code null} hides it. */
+    void setFindAction(Runnable action) {
+        left.setFindAction(action);
+        right.setFindAction(action);
+    }
+
     void search(String text, boolean caseSensitive) {
         query = text == null ? "" : text;
         matchCase = caseSensitive;

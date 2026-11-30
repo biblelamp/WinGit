@@ -35,6 +35,20 @@ WinGit is an early but working version, developed in the open at https://github.
 
 ### What's new in this version
 
+Version 0.4.3:
+- The history in the main window shows the latest 50 commits; below them a link opens the history window with the whole history
+- The Files list shows the number of its files in the title (after the filter, if any); the "?" next to it explains what the list contains
+- An empty Files list now says "No changed files"
+- Clear push and pull errors with a one-click fix: when the server has new commits, WinGit offers to pull and push again; when local changes are in the way of a pull, it puts them aside, pulls and brings them back
+- Pull conflicts, a branch that is not on the server yet, a protected branch and "nothing to push or pull" are explained in plain words
+- The global Git user (name and e-mail) can be changed in Settings; before the first commit without it, WinGit asks for it
+- A repository can be opened in Explorer or in a terminal (Git Bash, Windows Terminal or PowerShell); a file can be shown in Explorer
+- New files can be ignored from the Files list: its file name, all files with its extension or its folder is added to .gitignore
+- The diff context menu (Copy, Select All, Find in Diff) is now in the language chosen in WinGit, not in the system language
+- Settings: choose which Git program WinGit runs (by default git from PATH); its version is shown and checked at once
+- Improved design of the Settings window
+- Commit context menu in the main window: open the commit in the history window, create a branch from it, copy its id or message
+
 Version 0.4.2:
 - Switching to another branch when your uncommitted changes are in the way: WinGit offers to stash them, switch and bring them back
 - After such a switch you see every Git command WinGit ran and its output
@@ -160,6 +174,20 @@ WinGit — ранняя, но уже рабочая версия; разрабо
 
 ### Что нового в этой версии
 
+Версия 0.4.3:
+- История в главном окне показывает последние 50 коммитов; ссылка под ними открывает окно со всей историей
+- Список «Файлы» показывает в заголовке число своих файлов (с учётом фильтра); значок «?» рядом объясняет, что в этом списке
+- Пустой список «Файлы» теперь пишет «Нет изменённых файлов»
+- Понятные ошибки push и pull с исправлением в одну кнопку: если на сервере появились новые коммиты, WinGit предложит забрать их и отправить снова; если pull мешают локальные изменения, отложит их, заберёт коммиты и вернёт изменения
+- Конфликты при pull, ветка, которой ещё нет на сервере, защищённая ветка и «нечего отправлять или забирать» объясняются простыми словами
+- Глобального пользователя Git (имя и e-mail) можно изменить в Настройках; если он не задан, WinGit спросит его перед первым коммитом
+- Репозиторий можно открыть в проводнике или в терминале (Git Bash, Windows Terminal или PowerShell), а файл — показать в проводнике
+- Новые файлы можно игнорировать прямо из списка «Файлы»: в .gitignore добавляется имя файла, все файлы с его расширением или его папка
+- Контекстное меню сравнения («Копировать», «Выделить всё», «Найти в diff») теперь на языке, выбранном в WinGit, а не на языке системы
+- Настройки: выбор программы Git, которую запускает WinGit (по умолчанию git из PATH); её версия показывается и проверяется сразу
+- Улучшен дизайн окна настроек
+- Контекстное меню коммита в главном окне: открыть коммит в окне истории, создать от него ветку, скопировать его id или сообщение
+
 Версия 0.4.2:
 - Переход на другую ветку, когда мешают незакоммиченные изменения: WinGit предложит отложить их, переключиться и вернуть изменения обратно
 - После такого перехода видны все команды Git, которые выполнил WinGit, и их вывод
@@ -284,6 +312,20 @@ Požadavky: musí být nainstalován Git pro Windows (https://git-scm.com/downlo
 WinGit je raná, ale funkční verze, vyvíjená otevřeně na https://github.com/biblelamp/WinGit. Hlášení chyb, nápady i pull requesty jsou vítány.
 
 ### Co je nového v této verzi
+
+Verze 0.4.3:
+- Historie v hlavním okně ukazuje posledních 50 commitů; odkaz pod nimi otevře okno s celou historií
+- Seznam Soubory ukazuje v titulku počet svých souborů (podle filtru); ikona „?“ vedle vysvětlí, co seznam obsahuje
+- Prázdný seznam Soubory nyní píše „Žádné změněné soubory“
+- Srozumitelné chyby push a pull s opravou jedním tlačítkem: když má server nové commity, WinGit nabídne je stáhnout a odeslat znovu; když pullu překážejí místní změny, odloží je, stáhne commity a změny vrátí
+- Konflikty při pull, větev, která ještě není na serveru, chráněná větev a „není co odeslat nebo stáhnout“ jsou vysvětleny jednoduchými slovy
+- Globálního uživatele Gitu (jméno a e-mail) lze změnit v Nastavení; pokud není nastavený, WinGit se na něj zeptá před prvním commitem
+- Repozitář lze otevřít v Průzkumníkovi nebo v terminálu (Git Bash, Windows Terminal nebo PowerShell) a soubor zobrazit v Průzkumníkovi
+- Nové soubory lze ignorovat přímo ze seznamu Soubory: do .gitignore se přidá název souboru, všechny soubory s jeho příponou nebo jeho složka
+- Kontextová nabídka porovnání (Kopírovat, Vybrat vše, Najít v diffu) je nyní v jazyce zvoleném ve WinGit, ne v jazyce systému
+- Nastavení: výběr programu Git, který WinGit spouští (výchozí je git z PATH); jeho verze se hned zobrazí a ověří
+- Vylepšený vzhled okna Nastavení
+- Kontextová nabídka commitu v hlavním okně: otevřít commit v okně historie, vytvořit z něj větev, zkopírovat jeho ID nebo zprávu
 
 Verze 0.4.2:
 - Přepnutí na jinou větev, když překážejí necommitnuté změny: WinGit nabídne je odložit, přepnout a změny vrátit zpět

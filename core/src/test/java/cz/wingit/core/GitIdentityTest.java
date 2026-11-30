@@ -61,6 +61,20 @@ class GitIdentityTest {
     }
 
     @Test
+    void writesAndRemovesTheGlobalIdentity() throws Exception {
+        Path config = tempDir.resolve("written-gitconfig");
+        Map<String, String> env = Map.of("GIT_CONFIG_GLOBAL", config.toString());
+        GitCli cli = new GitCli();
+
+        DefaultGitService.writeGlobalIdentity(cli, " Jana Nováková ", "jana@example.invalid", env);
+        assertThat(DefaultGitService.readGlobalIdentity(cli, env))
+                .isEqualTo(new GitIdentity("Jana Nováková", "jana@example.invalid"));
+
+        DefaultGitService.writeGlobalIdentity(cli, "Jana Nováková", "", env);
+        assertThat(DefaultGitService.readGlobalIdentity(cli, env)).isEqualTo(new GitIdentity("Jana Nováková", ""));
+    }
+
+    @Test
     void parsesScopedOutput() {
         String out = "global" + '\0' + "user.name\nJana" + '\0' + "global" + '\0' + "user.email\nj@a.invalid" + '\0'
                 + "local" + '\0' + "user.name\nJana W." + '\0';

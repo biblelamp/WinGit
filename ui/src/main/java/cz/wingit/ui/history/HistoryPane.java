@@ -1,6 +1,10 @@
 package cz.wingit.ui.history;
 
+import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Cursor;
 import java.awt.Dimension;
+import java.awt.FlowLayout;
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
@@ -14,9 +18,12 @@ import java.util.function.Consumer;
 import javax.swing.AbstractAction;
 import javax.swing.Action;
 import javax.swing.JComponent;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.JTextField;
 import javax.swing.KeyStroke;
+import javax.swing.UIManager;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.SwingUtilities;
@@ -30,6 +37,7 @@ import cz.wingit.ui.Messages;
 import cz.wingit.ui.common.Components;
 import cz.wingit.ui.common.LatestLoader;
 import cz.wingit.ui.common.PlaceholderTable;
+import cz.wingit.ui.common.SeparatorBorder;
 import cz.wingit.ui.common.TitledPane;
 
 /**
@@ -70,6 +78,13 @@ public final class HistoryPane extends TitledPane {
     private String titleArgument;
     /** Shown repository; {@code null} if none. */
     private transient Path repository;
+    /**
+     * Under a limited pane, shown when it holds {@link #LIMIT} commits: only the latest are shown, with a
+     * link to the whole history ({@link #setShowAllAction}); {@code null} in a full-history pane.
+     */
+    private final JPanel moreHint;
+    /** Opens the whole history from {@link #moreHint}; {@code null} = no link. */
+    private transient Runnable showAll;
 
     /** The last {@link #LIMIT} commits, as in the main window. */
     public HistoryPane(GitService git) {
@@ -99,6 +114,10 @@ public final class HistoryPane extends TitledPane {
         this.filter = full ? createFilter() : null;
         if (filter != null) {
             setHeaderTools(filter);
+        }
+        this.moreHint = full ? null : createMoreHint();
+        if (moreHint != null) {
+            add(moreHint, BorderLayout.SOUTH);
         }
         table.setShowGrid(false);
         table.getTableHeader().setReorderingAllowed(false);
@@ -132,6 +151,7 @@ public final class HistoryPane extends TitledPane {
         if (stream != null) {
             stream.cancel();
         }
+        updateMoreHint();
         updateTitle();
         if (workTree.isEmpty()) {
             table.setPlaceholder(Messages.get("history.placeholder.noRepository"));
@@ -234,11 +254,15 @@ public final class HistoryPane extends TitledPane {
         pendingSelection = select(id) ? null : id;
     }
 
-    /** Context menu of commit rows with {@code actions}; right-click selects the row first. */
+    /** Context menu of commit rows with {@code actions} ({@code null}: a separator); right-click selects the row first. */
     public void installContextActions(Action... actions) {
         JPopupMenu popup = new JPopupMenu();
         for (Action action : actions) {
-            popup.add(action);
+            if (action == null) {
+                popup.addSeparator();
+            } else {
+                popup.add(action);
+            }
         }
         table.addMouseListener(new MouseAdapter() {
             @Override
@@ -263,6 +287,57 @@ public final class HistoryPane extends TitledPane {
                 popup.show(table, e.getX(), e.getY());
             }
         });
+    }
+
+    /**
+     * Lets the hint under a limited pane (shown when it holds {@link #LIMIT} commits) open the whole
+     * history with {@code action}; the link is active while the action is enabled. Call on the EDT.
+     */
+    public void setShowAllAction(Action action) {
+        showAll = () -> {
+            if (action.isEnabled()) {
+                action.actionPerformed(new ActionEvent(this, ActionEvent.ACTION_PERFORMED, null));
+            }
+        };
+        updateMoreHint();
+    }
+
+    /** True if the hint "only the latest commits are shown" is visible (for tests). */
+    boolean isMoreHintShown() {
+        return moreHint != null && moreHint.isVisible();
+    }
+
+    private JPanel createMoreHint() {
+        JLabel text = new JLabel(Messages.format("history.more.text", LIMIT));
+        text.setForeground(UIManager.getColor("Label.disabledForeground"));
+        JLabel link = new JLabel(Messages.get("history.more.link"));
+        Color color = UIManager.getColor("Component.linkColor");
+        if (color != null) {
+            link.setForeground(color);
+        }
+        link.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        link.setToolTipText(Messages.get("history.more.tooltip"));
+        link.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                if (showAll != null && SwingUtilities.isLeftMouseButton(e)) {
+                    showAll.run();
+                }
+            }
+        });
+        JPanel panel = new JPanel(new FlowLayout(FlowLayout.LEFT, UIScale.scale(6), 0));
+        panel.setBorder(SeparatorBorder.top(3, 0));
+        panel.add(text);
+        panel.add(link);
+        panel.setVisible(false);
+        return panel;
+    }
+
+    /** Shows the hint under a limited pane when it holds {@link #LIMIT} commits (older ones are not shown). */
+    private void updateMoreHint() {
+        if (moreHint != null) {
+            moreHint.setVisible(showAll != null && model.totalCount() >= LIMIT);
+        }
     }
 
     private JTextField createFilter() {
@@ -384,6 +459,7 @@ public final class HistoryPane extends TitledPane {
         replace(data);
         pendingSelection = null; // not among the last commits: nothing to select
         table.setPlaceholder(emptyPlaceholder());
+        updateMoreHint();
         updateTitle();
     }
 
@@ -441,6 +517,7 @@ public final class HistoryPane extends TitledPane {
         complete = true;
         pendingSelection = null;
         model.setData(HistoryData.EMPTY);
+        updateMoreHint();
         table.setPlaceholder(Messages.format("history.placeholder.error", error.getMessage()));
         updateTitle();
     }

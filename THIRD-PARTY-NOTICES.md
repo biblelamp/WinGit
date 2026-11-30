@@ -80,6 +80,12 @@ Commit dialog icons in `ui/src/main/resources/cz/wingit/ui/icons/commit/` (same 
 | identity.svg          | user-check  |
 | identity-missing.svg  | user-x      |
 
+Common icons in `ui/src/main/resources/cz/wingit/ui/icons/common/` (same version):
+
+| File      | Lucide icon                        |
+|-----------|------------------------------------|
+| help.svg  | circle-question-mark (circle-help) |
+
 License: ISC (some icons MIT via Feather), full text in
 [`licenses/LICENSE-lucide.txt`](licenses/LICENSE-lucide.txt).
 

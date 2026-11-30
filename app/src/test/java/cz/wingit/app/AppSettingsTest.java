@@ -133,6 +133,22 @@ class AppSettingsTest {
     }
 
     @Test
+    void gitExecutableIsPersistedAndRemovedWithThePreferences() throws Exception {
+        Path file = tempDir.resolve("settings.properties");
+        Path gitExe = tempDir.resolve("Git").resolve("cmd").resolve("git.exe");
+        Preferences withGit = new Preferences(Appearance.DEFAULT, FetchInterval.DEFAULT, Optional.empty(),
+                Optional.of(gitExe));
+
+        AppSettings.load(file).setPreferences(withGit);
+        assertThat(AppSettings.load(file).gitExecutable()).hasValue(gitExe);
+        assertThat(AppSettings.load(file).preferences()).isEqualTo(withGit);
+
+        AppSettings.load(file).setPreferences(Preferences.DEFAULT);
+        assertThat(AppSettings.load(file).gitExecutable()).isEmpty();
+        assertThat(Files.readString(file, StandardCharsets.UTF_8)).doesNotContain("git.executable");
+    }
+
+    @Test
     void unknownAppearanceValuesGiveDefaults() throws Exception {
         Path file = tempDir.resolve("settings.properties");
         Files.writeString(file, "ui.language=klingon\nui.theme=purple\n", StandardCharsets.UTF_8);

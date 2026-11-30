@@ -63,7 +63,8 @@ public final class SshKeyField extends JPanel {
         return field;
     }
 
-    static Optional<Path> parse(String text) {
+    /** A pasted or typed path: trimmed, without the quotes of "Copy as path"; empty if blank or not a path. */
+    public static Optional<Path> parse(String text) {
         String trimmed = text.strip();
         if (trimmed.length() >= 2 && trimmed.startsWith("\"") && trimmed.endsWith("\"")) {
             trimmed = trimmed.substring(1, trimmed.length() - 1).strip(); // pasted with "Copy as path"

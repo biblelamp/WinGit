@@ -50,6 +50,7 @@ import cz.wingit.core.cli.GitResult;
 import cz.wingit.core.cli.LoggedCommand;
 import cz.wingit.core.diff.DiffReader;
 import cz.wingit.core.diff.FileDiff;
+import cz.wingit.core.ignore.GitIgnoreFile;
 import cz.wingit.core.log.CommitInfo;
 import cz.wingit.core.log.CommitDetails;
 import cz.wingit.core.log.CommitFile;
@@ -66,10 +67,12 @@ import cz.wingit.core.refs.RefsReader;
 import cz.wingit.core.refs.RepositoryRefs;
 import cz.wingit.core.refs.Stash;
 import cz.wingit.core.refs.StashedSwitch;
+import cz.wingit.core.refs.StashedPull;
 import cz.wingit.core.refs.SwitchClash;
 import cz.wingit.core.refs.TagNames;
 import cz.wingit.core.remote.AskPass;
 import cz.wingit.core.remote.AuthFailures;
+import cz.wingit.core.remote.RemoteFailures;
 import cz.wingit.core.remote.Credentials;
 import cz.wingit.core.remote.RemoteTarget;
 import cz.wingit.core.remote.SshCommand;
@@ -89,6 +92,8 @@ import cz.wingit.core.watch.RepositoryWatches;
 public final class DefaultGitService implements GitService {
 
     private static final int ABBREV_LENGTH = 7;
+    /** Git from {@code PATH}. */
+    private static final String DEFAULT_EXECUTABLE = "git";
 
     private final GitCli cli;
     /** Private key for SSH remotes of repositories without their own ({@code null}: ssh's defaults). */
@@ -134,18 +139,44 @@ public final class DefaultGitService implements GitService {
 
     @Override
     public void setRepositoryIdentity(Path workTree, String name, String email) {
-        setLocalConfig(workTree, "user.name", name);
-        setLocalConfig(workTree, "user.email", email);
+        setConfig(cli, workTree, "--local", "user.name", name, Map.of());
+        setConfig(cli, workTree, "--local", "user.email", email, Map.of());
     }
 
-    /** {@code git config --local key value}; a blank value removes the key (nothing to remove is fine). */
-    private void setLocalConfig(Path workTree, String key, String value) {
+    @Override
+    public List<String> ignore(Path workTree, List<String> patterns) {
+        try {
+            return GitIgnoreFile.append(workTree.resolve(Constants.DOT_GIT_IGNORE), patterns);
+        } catch (IOException e) {
+            throw new GitException("Cannot write .gitignore: " + e.getMessage(), e);
+        }
+    }
+
+    @Override
+    public void setGlobalIdentity(String name, String email) {
+        writeGlobalIdentity(cli, name, email, Map.of());
+    }
+
+    /** {@code environment} lets tests point {@code GIT_CONFIG_GLOBAL} at their own file. */
+    static void writeGlobalIdentity(GitCli cli, String name, String email, Map<String, String> environment) {
+        Path home = Path.of(System.getProperty("user.home"));
+        setConfig(cli, home, "--global", "user.name", name, environment);
+        setConfig(cli, home, "--global", "user.email", email, environment);
+    }
+
+    /**
+     * {@code git config <scope> key value}; a blank value removes the key (nothing to remove is fine).
+     *
+     * @param scope {@code --local} or {@code --global}
+     */
+    private static void setConfig(GitCli cli, Path dir, String scope, String key, String value,
+                                  Map<String, String> environment) {
         if (value != null && !value.isBlank()) {
-            cli.run(workTree, List.of("config", "--local", key, value.strip()));
+            cli.run(dir, List.of("config", scope, key, value.strip()), null, environment, null);
             return;
         }
         try {
-            cli.run(workTree, List.of("config", "--local", "--unset-all", key));
+            cli.run(dir, List.of("config", scope, "--unset-all", key), null, environment, null);
         } catch (GitCommandException e) {
             if (e.exitCode() != 5) { // 5: was not set
                 throw e;
@@ -329,6 +360,21 @@ public final class DefaultGitService implements GitService {
         } catch (IOException e) {
             throw new GitException("Cannot read history of " + workTree + ": " + e.getMessage(), e);
         }
+    }
+
+    @Override
+    public String gitVersion(Optional<Path> executable) {
+        GitCli candidate = new GitCli(executable.map(Path::toString).orElse(DEFAULT_EXECUTABLE));
+        String out = candidate.run(Path.of(System.getProperty("user.home")), List.of("--version")).stdout().strip();
+        if (!out.startsWith("git version ")) {
+            throw new GitException("Not Git: '" + candidate.executable() + " --version' printed " + out);
+        }
+        return parseGitVersion(out);
+    }
+
+    @Override
+    public void setGitExecutable(Optional<Path> executable) {
+        cli.setExecutable(executable.map(Path::toString).orElse(DEFAULT_EXECUTABLE));
     }
 
     @Override
@@ -565,11 +611,18 @@ public final class DefaultGitService implements GitService {
     }
 
     @Override
-    public void createBranch(Path workTree, String name, boolean checkout) {
+    public void createBranch(Path workTree, String name, String startCommit, boolean checkout) {
         if (!BranchNames.isValid(name)) {
             throw new IllegalArgumentException("Not a valid branch name: " + name);
         }
-        cli.run(workTree, checkout ? List.of("switch", "--create", name) : List.of("branch", "--", name));
+        if (startCommit != null && !startCommit.matches("[0-9a-fA-F]{4,64}")) {
+            throw new IllegalArgumentException("Not a commit id: " + startCommit);
+        }
+        List<String> args = new ArrayList<>(checkout ? List.of("switch", "--create", name) : List.of("branch", name));
+        if (startCommit != null) {
+            args.add(startCommit);
+        }
+        cli.run(workTree, args);
     }
 
     @Override
@@ -1239,7 +1292,7 @@ public final class DefaultGitService implements GitService {
     }
 
     @Override
-    public void push(Path workTree, Credentials credentials, Consumer<String> progress) {
+    public boolean push(Path workTree, Credentials credentials, Consumer<String> progress) {
         RemoteTarget target = readRepository(workTree, RemoteTarget::forPush);
         String source = "refs/heads/" + target.branch();
         List<String> args = new ArrayList<>(List.of("push", "--progress", "--follow-tags"));
@@ -1248,14 +1301,27 @@ public final class DefaultGitService implements GitService {
         } else {
             args.addAll(List.of("--set-upstream", target.remote(), source + ":" + source));
         }
-        runRemote(workTree, args, target.url(), credentials, progress);
+        GitResult result = runRemote(workTree, args, target.url(), credentials, progress);
+        return !pushedNothing(result.stderr());
+    }
+
+    /** Git's answer when the server already has everything: {@code Everything up-to-date}. */
+    static boolean pushedNothing(String stderr) {
+        return stderr.lines().map(String::strip).anyMatch(line -> line.equals("Everything up-to-date"));
+    }
+
+    /** Git's answer when there is nothing new to pull: {@code Already up to date.} (older: up-to-date). */
+    static boolean pulledNothing(String stdout) {
+        return stdout.lines().map(String::strip)
+                .anyMatch(line -> line.startsWith("Already up to date") || line.startsWith("Already up-to-date"));
     }
 
     @Override
     public void fetch(Path workTree, Credentials credentials, Consumer<String> progress) {
         FetchSource source = readRepository(workTree, FetchSource::read);
         if (source == null) {
-            throw new GitException("The repository has no remote to fetch from.");
+            throw new GitRemoteSetupException(GitRemoteSetupException.Problem.NO_REMOTE, null, null,
+                    "The repository has no remote to fetch from.");
         }
         runRemote(workTree, source.args(true), source.url(), credentials, progress);
     }
@@ -1308,7 +1374,7 @@ public final class DefaultGitService implements GitService {
     }
 
     @Override
-    public void pull(Path workTree, Credentials credentials, Consumer<String> progress) {
+    public boolean pull(Path workTree, Credentials credentials, Consumer<String> progress) {
         boolean[] rebaseConfigured = new boolean[1];
         RemoteTarget target = readRepository(workTree, repository -> {
             RemoteTarget t = RemoteTarget.forPull(repository);
@@ -1322,7 +1388,77 @@ public final class DefaultGitService implements GitService {
             // Without pull.rebase Git refuses to reconcile diverged branches; merge like Git used to.
             args.add("--no-rebase");
         }
-        runRemote(workTree, args, target.url(), credentials, progress);
+        try {
+            return !pulledNothing(runRemote(workTree, args, target.url(), credentials, progress).stdout());
+        } catch (GitCommandException e) {
+            boolean refused = RemoteFailures.find(e.stderr()).isPresent(); // refused before changing anything
+            List<String> conflicts = refused ? List.of() : conflicts(workTree);
+            if (!conflicts.isEmpty()) {
+                boolean rebase = readRepository(workTree, r -> r.getRepositoryState().isRebasing());
+                throw new GitMergeConflictException(conflicts, rebase, e);
+            }
+            throw e;
+        }
+    }
+
+    @Override
+    public StashedPull pullWithStash(Path workTree, Credentials credentials, Consumer<String> progress,
+                                     boolean includeUntracked) {
+        ObjectId before = readRepository(workTree, DefaultGitService::stashId);
+        List<String> stashArgs = new ArrayList<>(List.of("stash", "push"));
+        if (includeUntracked) {
+            stashArgs.add("--include-untracked");
+        }
+        stashArgs.add("--message=" + StashedPull.STASH_MESSAGE);
+        cli.run(workTree, stashArgs);
+        ObjectId created = readRepository(workTree, DefaultGitService::stashId);
+        boolean stashed = created != null && !created.equals(before);
+        try {
+            pull(workTree, credentials, progress);
+        } catch (GitMergeConflictException e) {
+            if (!stashed) {
+                throw e;
+            }
+            return new StashedPull(StashedPull.Outcome.PULL_CONFLICTS, e.conflicts(), e.rebase());
+        } catch (RuntimeException e) {
+            if (stashed) {
+                popAfterFailedPull(workTree, created);
+            }
+            throw e;
+        }
+        if (!stashed) {
+            return new StashedPull(StashedPull.Outcome.RESTORED, List.of());
+        }
+        if (!created.equals(readRepository(workTree, DefaultGitService::stashId))) {
+            return new StashedPull(StashedPull.Outcome.STASH_KEPT, List.of()); // someone stashed meanwhile
+        }
+        try {
+            cli.run(workTree, List.of("stash", "pop", "stash@{0}"));
+            return new StashedPull(StashedPull.Outcome.RESTORED, List.of());
+        } catch (GitCommandException e) {
+            List<String> conflicts = conflicts(workTree);
+            return new StashedPull(conflicts.isEmpty() ? StashedPull.Outcome.STASH_KEPT
+                    : StashedPull.Outcome.RESTORE_CONFLICTS, conflicts);
+        }
+    }
+
+    /**
+     * The pull failed (or was cancelled) before changing anything: brings the stashed changes back; if that
+     * fails they stay in the stash. Runs even when the thread was interrupted.
+     */
+    private void popAfterFailedPull(Path workTree, ObjectId created) {
+        boolean interrupted = Thread.interrupted();
+        try {
+            if (created.equals(readRepository(workTree, DefaultGitService::stashId))) {
+                cli.run(workTree, List.of("stash", "pop", "--index", "stash@{0}"));
+            }
+        } catch (RuntimeException e) {
+            // the changes stay in the stash; the pull error is what the user sees
+        } finally {
+            if (interrupted) {
+                Thread.currentThread().interrupt();
+            }
+        }
     }
 
     @Override

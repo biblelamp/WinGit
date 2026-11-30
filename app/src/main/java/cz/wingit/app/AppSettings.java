@@ -36,6 +36,7 @@ final class AppSettings {
     private static final String FETCH_ENABLED = "fetch.auto";
     private static final String FETCH_MINUTES = "fetch.intervalMinutes";
     private static final String SSH_KEY = "ssh.key";
+    private static final String GIT_EXECUTABLE = "git.executable";
 
     private final Path file;
     private final Properties properties = new Properties();
@@ -215,7 +216,16 @@ final class AppSettings {
 
     /** Private key for SSH remotes chosen in the Settings dialog; empty if none (or not a path). */
     Optional<Path> sshKey() {
-        String value = properties.getProperty(SSH_KEY);
+        return path(SSH_KEY);
+    }
+
+    /** Git executable chosen in the Settings dialog; empty for {@code git} from {@code PATH}. */
+    Optional<Path> gitExecutable() {
+        return path(GIT_EXECUTABLE);
+    }
+
+    private Optional<Path> path(String key) {
+        String value = properties.getProperty(key);
         if (value == null || value.isBlank()) {
             return Optional.empty();
         }
@@ -228,7 +238,7 @@ final class AppSettings {
 
     /** Everything the Settings dialog edits. */
     Preferences preferences() {
-        return new Preferences(appearance(), fetchInterval(), sshKey());
+        return new Preferences(appearance(), fetchInterval(), sshKey(), gitExecutable());
     }
 
     /**
@@ -243,6 +253,8 @@ final class AppSettings {
         properties.setProperty(FETCH_MINUTES, Integer.toString(preferences.fetch().minutes()));
         preferences.sshKey().ifPresentOrElse(key -> properties.setProperty(SSH_KEY, key.toString()),
                 () -> properties.remove(SSH_KEY));
+        preferences.gitExecutable().ifPresentOrElse(git -> properties.setProperty(GIT_EXECUTABLE, git.toString()),
+                () -> properties.remove(GIT_EXECUTABLE));
         save();
     }
 

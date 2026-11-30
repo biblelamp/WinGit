@@ -59,6 +59,16 @@ class NewBranchDialogTest {
     }
 
     @Test
+    void commitChosenInTheHistoryHasNoBranch() {
+        CommitInfo commit = new CommitInfo("a1b2c3d4e5f6", List.of(), "Fix login page", "Jan",
+                Instant.parse("2026-01-02T10:00:00Z"), List.of(), false);
+        CommitDates dates = CommitDates.system();
+
+        assertThat(NewBranchDialog.detailsLine(NewBranchDialog.Source.chosen(commit), dates))
+                .isEqualTo("Jan, " + dates.format(commit.authorTime()));
+    }
+
+    @Test
     void longCommitMessageIsCut() {
         CommitInfo commit = new CommitInfo("a1b2c3d4e5f6", List.of(), "x".repeat(100), "Jan", Instant.EPOCH,
                 List.of(), false);

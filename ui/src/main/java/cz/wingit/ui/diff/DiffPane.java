@@ -84,6 +84,7 @@ public final class DiffPane extends TitledPane {
         int menuMask = GraphicsEnvironment.isHeadless() ? InputEvent.CTRL_DOWN_MASK
                 : Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx();
         bind(KeyStroke.getKeyStroke(KeyEvent.VK_F, menuMask), "findInDiff", searchBar::open);
+        view.setFindAction(searchBar::open);
         bind(KeyStroke.getKeyStroke(KeyEvent.VK_F3, 0), "nextMatch", view::nextMatch);
         bind(KeyStroke.getKeyStroke(KeyEvent.VK_F3, InputEvent.SHIFT_DOWN_MASK), "previousMatch",
                 view::previousMatch);

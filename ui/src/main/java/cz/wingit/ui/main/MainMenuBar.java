@@ -14,6 +14,7 @@ import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 
 import cz.wingit.ui.Messages;
+import cz.wingit.ui.reposettings.RepositorySettingsAction;
 
 /**
  * Main menu. Only items that actually work are added; menus grow with the features.
@@ -92,6 +93,22 @@ public final class MainMenuBar extends JMenuBar {
             }
         }
         repositoryMenu.add(repositorySettings);
+    }
+
+    /** Adds "Open in Explorer" and "Open in Terminal" in their own group below "Repository Settings…". */
+    public void addOpenActions(Action... actions) {
+        int index = repositoryMenu.getMenuComponentCount();
+        for (int i = 0; i < repositoryMenu.getMenuComponentCount(); i++) {
+            if (repositoryMenu.getMenuComponent(i) instanceof JMenuItem item
+                    && item.getAction() instanceof RepositorySettingsAction) {
+                index = i + 1;
+                break;
+            }
+        }
+        repositoryMenu.insertSeparator(index++);
+        for (Action action : actions) {
+            repositoryMenu.insert(action, index++);
+        }
     }
 
     public void addSettingsAction(Action settings) {

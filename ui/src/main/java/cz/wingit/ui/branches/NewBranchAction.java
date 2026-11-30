@@ -7,6 +7,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.ExecutionException;
+import java.util.function.Supplier;
 
 import javax.swing.AbstractAction;
 import javax.swing.KeyStroke;
@@ -31,15 +32,29 @@ public final class NewBranchAction extends AbstractAction {
     private final transient GitService git;
     private final RepositoriesPane pane;
     private final transient Runnable afterwards;
+    /** The commit chosen in the history; {@code null}: the current commit. */
+    private final transient Supplier<Optional<CommitInfo>> chosenCommit;
     private boolean busy;
 
     /** @param afterwards runs on the EDT after a branch was created, e.g. to refresh the panes */
     public NewBranchAction(GitService git, RepositoriesPane pane, Runnable afterwards) {
-        super(Messages.get("menu.branch.new"));
+        this(git, pane, null, afterwards);
         putValue(MNEMONIC_KEY, KeyEvent.VK_N);
         putValue(ACCELERATOR_KEY, KeyStroke.getKeyStroke(KeyEvent.VK_B, InputEvent.CTRL_DOWN_MASK));
+    }
+
+    /** "New Branch Here…" in the history: a branch at the selected {@code commit}. */
+    public static NewBranchAction onCommit(GitService git, RepositoriesPane pane, Supplier<Optional<CommitInfo>> commit,
+                                           Runnable afterwards) {
+        return new NewBranchAction(git, pane, commit, afterwards);
+    }
+
+    private NewBranchAction(GitService git, RepositoriesPane pane, Supplier<Optional<CommitInfo>> chosenCommit,
+                            Runnable afterwards) {
+        super(Messages.get(chosenCommit == null ? "menu.branch.new" : "history.menu.newBranch"));
         this.git = git;
         this.pane = pane;
+        this.chosenCommit = chosenCommit;
         this.afterwards = afterwards;
         setEnabled(pane.openedRepository().isPresent());
         pane.addOpenListener(opened -> setEnabled(opened.isPresent()));
@@ -52,12 +67,19 @@ public final class NewBranchAction extends AbstractAction {
             return;
         }
         Path repo = opened.get();
+        CommitInfo chosen = chosenCommit == null ? null : chosenCommit.get().orElse(null);
+        if (chosenCommit != null && chosen == null) {
+            return; // no commit selected
+        }
         busy = true;
         new SwingWorker<Prepared, Void>() {
             @Override
             protected Prepared doInBackground() {
                 RepositoryRefs refs = git.refs(repo);
                 List<String> existing = refs.localBranches().stream().map(LocalBranch::name).toList();
+                if (chosen != null) {
+                    return new Prepared(existing, NewBranchDialog.Source.chosen(chosen));
+                }
                 String current = refs.localBranches().stream().filter(LocalBranch::current)
                         .map(LocalBranch::name).findFirst().orElse(null);
                 List<CommitInfo> head = git.recentCommits(repo, 1);
@@ -72,7 +94,7 @@ public final class NewBranchAction extends AbstractAction {
                     Prepared prepared = get();
                     if (pane.openedRepository().equals(Optional.of(repo))) {
                         NewBranchDialog.show(pane, prepared.existing(), prepared.source())
-                                .ifPresent(r -> create(repo, r));
+                                .ifPresent(r -> create(repo, r, chosen == null ? null : chosen.id()));
                     }
                 } catch (InterruptedException ex) {
                     Thread.currentThread().interrupt();
@@ -87,12 +109,13 @@ public final class NewBranchAction extends AbstractAction {
     private record Prepared(List<String> existing, NewBranchDialog.Source source) {
     }
 
-    private void create(Path repo, NewBranchDialog.Result request) {
+    /** @param startCommit commit id the branch starts at; {@code null}: the current commit */
+    private void create(Path repo, NewBranchDialog.Result request, String startCommit) {
         busy = true;
         new SwingWorker<Void, Void>() {
             @Override
             protected Void doInBackground() {
-                git.createBranch(repo, request.name(), request.checkout());
+                git.createBranch(repo, request.name(), startCommit, request.checkout());
                 return null;
             }
 

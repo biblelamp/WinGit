@@ -45,6 +45,11 @@ public final class Icons {
         return new FlatSVGIcon(BASE + "repositories/repository-incoming.svg", LIST_SIZE, LIST_SIZE);
     }
 
+    /** "?" in a pane header that explains the pane ({@link TitledPane#setHelp}). */
+    public static FlatSVGIcon help() {
+        return new FlatSVGIcon(BASE + "common/help.svg", LIST_SIZE, LIST_SIZE);
+    }
+
     /** Small icon of the Diff header, {@code icons/diff/<name>.svg}, e.g. {@code next-change}. */
     public static FlatSVGIcon diff(String name) {
         return new FlatSVGIcon(BASE + "diff/" + name + ".svg", LIST_SIZE, LIST_SIZE);

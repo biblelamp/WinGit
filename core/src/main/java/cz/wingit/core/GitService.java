@@ -16,6 +16,7 @@ import cz.wingit.core.merge.MergePreview;
 import cz.wingit.core.merge.MergeResult;
 import cz.wingit.core.refs.RepositoryRefs;
 import cz.wingit.core.refs.Stash;
+import cz.wingit.core.refs.StashedPull;
 import cz.wingit.core.refs.StashedSwitch;
 import cz.wingit.core.refs.SwitchClash;
 import cz.wingit.core.remote.Credentials;
@@ -135,6 +136,20 @@ public interface GitService {
     String gitVersion();
 
     /**
+     * Version of the Git at {@code executable} (empty: the one on {@code PATH}) without switching to it, to
+     * check a path before it is used. Runs a process: call off the EDT.
+     *
+     * @throws GitException if it cannot be started or does not answer like Git
+     */
+    String gitVersion(Optional<Path> executable);
+
+    /**
+     * Runs the Git at {@code executable} for writes and network operations from now on; empty: {@code git}
+     * from {@code PATH}. Commands already running finish with the previous one.
+     */
+    void setGitExecutable(Optional<Path> executable);
+
+    /**
      * {@code user.name} and {@code user.email} from the global Git configuration ({@code ~/.gitconfig} or
      * {@code ~/.config/git/config}); values that are not set are empty.
      *
@@ -158,6 +173,25 @@ public interface GitService {
      * @throws GitException if Git cannot write the configuration
      */
     void setRepositoryIdentity(Path workTree, String name, String email);
+
+    /**
+     * Sets {@code user.name} and {@code user.email} in the global Git configuration
+     * ({@code git config --global}), used by all repositories that do not set their own; a blank value
+     * removes it.
+     *
+     * @throws GitException if Git cannot write the configuration
+     */
+    void setGlobalIdentity(String name, String email);
+
+    /**
+     * Adds {@code patterns} to the {@code .gitignore} in the root of {@code workTree} (created if missing);
+     * patterns already there are skipped. See {@link cz.wingit.core.ignore.IgnoreChoices} for patterns that
+     * ignore given new files.
+     *
+     * @return the patterns added
+     * @throws GitException if the file cannot be read or written
+     */
+    List<String> ignore(Path workTree, List<String> patterns);
 
     /**
      * Private key used for SSH remotes (fetch, pull, push, clone, ...) of repositories that do not set
@@ -257,7 +291,18 @@ public interface GitService {
      *
      * @throws GitCommandException if Git refuses (e.g. the branch exists or there is no commit yet)
      */
-    void createBranch(Path workTree, String name, boolean checkout);
+    default void createBranch(Path workTree, String name, boolean checkout) {
+        createBranch(workTree, name, null, checkout);
+    }
+
+    /**
+     * Creates the local branch {@code name} at {@code startCommit} (a commit id; {@code null}: the current
+     * commit) and, if {@code checkout}, switches to it (local changes are kept when they do not clash).
+     * Check the name with {@code BranchNames} first.
+     *
+     * @throws GitCommandException if Git refuses (e.g. the branch exists, or local changes are in the way)
+     */
+    void createBranch(Path workTree, String name, String startCommit, boolean checkout);
 
     /**
      * Renames the local branch {@code name} to {@code newName} ({@code git branch -m}); also works
@@ -545,10 +590,14 @@ public interface GitService {
      *                    the credential manager opens no window of its own, missing credentials end in
      *                    {@link GitAuthenticationException}
      * @param progress    receives Git progress lines (called on the worker thread)
+     * @return {@code false} if there was nothing to push (the server already had everything)
+     * @throws GitRemoteSetupException    if there is no remote (or no obvious one) or HEAD is detached
      * @throws GitAuthenticationException if the remote needs (other) credentials
+     * @throws GitCommandException        if Git fails; {@link cz.wingit.core.remote.RemoteFailures} explains
+     *                                    the usual reasons (e.g. the server has commits that are not here)
      * @throws GitCancelledException      if the calling thread is interrupted
      */
-    void push(Path workTree, Credentials credentials, Consumer<String> progress);
+    boolean push(Path workTree, Credentials credentials, Consumer<String> progress);
 
     /**
      * Downloads new commits, branches and tags from the remote of the current branch (else
@@ -556,7 +605,7 @@ public interface GitService {
      * remote branches deleted on the server. Local branches and files do not change.
      *
      * @param credentials as for {@link #push}
-     * @throws GitException               if the repository has no remote
+     * @throws GitRemoteSetupException    if the repository has no remote
      * @throws GitAuthenticationException if the remote needs (other) credentials
      * @throws GitCancelledException      if the calling thread is interrupted
      */
@@ -578,10 +627,27 @@ public interface GitService {
      * {@code pull.rebase}); no editor is opened for merge commits.
      *
      * @param credentials as for {@link #push}
+     * @return {@code false} if there was nothing new to pull
+     * @throws GitRemoteSetupException    if the branch has no upstream or HEAD is detached
+     * @throws GitMergeConflictException  if the pull stopped with conflicts (the merge or rebase is in progress)
+     * @throws GitAuthenticationException if the remote needs (other) credentials
+     * @throws GitCommandException        if Git fails; {@link cz.wingit.core.remote.RemoteFailures} explains
+     *                                    the usual reasons (e.g. local changes in the way)
+     * @throws GitCancelledException      if the calling thread is interrupted
+     */
+    boolean pull(Path workTree, Credentials credentials, Consumer<String> progress);
+
+    /**
+     * {@link #pull} for when local changes are in the way: puts them aside as a stash
+     * ({@link StashedPull#STASH_MESSAGE}), pulls and brings them back. If the pull fails before changing
+     * anything (e.g. sign-in needed), the changes are brought back and the error is thrown.
+     *
+     * @param includeUntracked also put new (untracked) files aside, for when they are in the way
      * @throws GitAuthenticationException if the remote needs (other) credentials
      * @throws GitCancelledException      if the calling thread is interrupted
      */
-    void pull(Path workTree, Credentials credentials, Consumer<String> progress);
+    StashedPull pullWithStash(Path workTree, Credentials credentials, Consumer<String> progress,
+                              boolean includeUntracked);
 
     /**
      * Deletes branch {@code branch} on the server of {@code remote} ({@code git push --delete}); the

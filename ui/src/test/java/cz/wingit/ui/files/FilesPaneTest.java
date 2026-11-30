@@ -23,6 +23,7 @@ import cz.wingit.core.DefaultGitService;
 import cz.wingit.core.cli.GitCli;
 import cz.wingit.core.status.ChangeType;
 import cz.wingit.core.status.FileChange;
+import cz.wingit.ui.Messages;
 import cz.wingit.ui.Theme;
 import cz.wingit.ui.common.Icons;
 
@@ -52,6 +53,14 @@ class FilesPaneTest {
         FilesPane[] pane = new FilesPane[1];
         SwingUtilities.invokeAndWait(() -> {
             pane[0] = new FilesPane(new DefaultGitService(new GitCli()));
+            pane[0].showRepository(Optional.of(repo));
+        });
+        awaitRows(pane[0], 3);
+        SwingUtilities.invokeAndWait(() -> {
+            assertThat(pane[0].titleText()).isEqualTo(Messages.format("files.titleCount", 3));
+            assertThat(pane[0].helpText()).startsWith("<html>").contains(Messages.get("files.help").split("\n")[0]);
+            pane[0].showRepository(Optional.empty());
+            assertThat(pane[0].titleText()).isEqualTo(Messages.get("files.title"));
             pane[0].showRepository(Optional.of(repo));
         });
         awaitRows(pane[0], 3);
@@ -90,6 +99,15 @@ class FilesPaneTest {
             filtered.set(pane[0].visibleRowCount());
         });
         assertThat(filtered.get()).isEqualTo(1);
+        SwingUtilities.invokeAndWait(() -> {
+            // the title counts the files the list shows
+            assertThat(pane[0].titleText()).isEqualTo(Messages.format("files.titleCount", 1));
+            pane[0].setFilterText("nothing matches this");
+            assertThat(pane[0].titleText()).isEqualTo(Messages.get("files.title"));
+            pane[0].setFilterText("");
+            assertThat(pane[0].titleText()).isEqualTo(Messages.format("files.titleCount", 3));
+            pane[0].setFilterText("SRC\\app");
+        });
 
         AtomicInteger cleared = new AtomicInteger(-1);
         SwingUtilities.invokeAndWait(() -> {

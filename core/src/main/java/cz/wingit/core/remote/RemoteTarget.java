@@ -10,6 +10,8 @@ import org.eclipse.jgit.lib.Repository;
 import org.eclipse.jgit.lib.StoredConfig;
 
 import cz.wingit.core.GitException;
+import cz.wingit.core.GitRemoteSetupException;
+import cz.wingit.core.GitRemoteSetupException.Problem;
 
 /**
  * Where the current branch is pushed to or pulled from, read from the repository configuration.
@@ -46,7 +48,8 @@ public record RemoteTarget(String branch, String remote, String remoteRef, Strin
     public static RemoteTarget forPull(Repository repository) {
         RemoteTarget target = resolve(repository, false);
         if (!target.hasUpstream()) {
-            throw new GitException("Branch '" + target.branch() + "' does not track a remote branch yet. "
+            throw new GitRemoteSetupException(Problem.NO_UPSTREAM, target.branch(), target.remote(),
+                    "Branch '" + target.branch() + "' does not track a remote branch yet. "
                     + "Push it first to set its upstream.");
         }
         return target;
@@ -64,7 +67,8 @@ public record RemoteTarget(String branch, String remote, String remoteRef, Strin
             url = config.getString(ConfigConstants.CONFIG_REMOTE_SECTION, remote, ConfigConstants.CONFIG_KEY_URL);
         }
         if (url == null) {
-            throw new GitException("Remote '" + remote + "' has no URL configured.");
+            throw new GitRemoteSetupException(Problem.NO_URL, null, remote,
+                    "Remote '" + remote + "' has no URL configured.");
         }
         return url;
     }
@@ -115,7 +119,8 @@ public record RemoteTarget(String branch, String remote, String remoteRef, Strin
             url = config.getString(ConfigConstants.CONFIG_REMOTE_SECTION, remote, ConfigConstants.CONFIG_KEY_URL);
         }
         if (url == null) {
-            throw new GitException("Remote '" + remote + "' has no URL configured.");
+            throw new GitRemoteSetupException(Problem.NO_URL, branch, remote,
+                    "Remote '" + remote + "' has no URL configured.");
         }
         return new RemoteTarget(branch, remote, merge, url);
     }
@@ -128,7 +133,8 @@ public record RemoteTarget(String branch, String remote, String remoteRef, Strin
             throw new GitException("Cannot read the current branch: " + e.getMessage(), e);
         }
         if (branch == null || ObjectId.isId(branch)) {
-            throw new GitException("No branch is checked out (HEAD is detached).");
+            throw new GitRemoteSetupException(Problem.DETACHED_HEAD, null, null,
+                    "No branch is checked out (HEAD is detached).");
         }
         return branch;
     }
@@ -141,9 +147,11 @@ public record RemoteTarget(String branch, String remote, String remoteRef, Strin
             return remotes.iterator().next();
         }
         if (remotes.isEmpty()) {
-            throw new GitException("The repository has no remote to push to.");
+            throw new GitRemoteSetupException(Problem.NO_REMOTE, null, null,
+                    "The repository has no remote to push to.");
         }
-        throw new GitException("The branch has no upstream and there are several remotes; "
+        throw new GitRemoteSetupException(Problem.SEVERAL_REMOTES, null, null,
+                "The branch has no upstream and there are several remotes; "
                 + "set the upstream with 'git push -u <remote> <branch>' first.");
     }
 }

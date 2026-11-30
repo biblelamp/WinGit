@@ -67,6 +67,36 @@ class BranchCreateTest {
     }
 
     @Test
+    void createsBranchAtAnOlderCommit() throws Exception {
+        commitFile();
+        String first = git.recentCommits(repo, 1).get(0).id();
+        try (Git jgit = Git.open(repo.toFile())) {
+            Files.writeString(repo.resolve("a.txt"), "second", StandardCharsets.UTF_8);
+            jgit.add().addFilepattern("a.txt").call();
+            PersonIdent ident = new PersonIdent("Test", "test@example.invalid");
+            jgit.commit().setMessage("second").setAuthor(ident).setCommitter(ident).setSign(false).call();
+        }
+        String original = git.currentBranch(repo).orElseThrow();
+
+        git.createBranch(repo, "old", first, false);
+        assertThat(git.currentBranch(repo)).contains(original);
+        assertThat(jgitResolve("old")).isEqualTo(first);
+
+        git.createBranch(repo, "back", first, true);
+        assertThat(git.currentBranch(repo)).contains("back");
+        assertThat(repo.resolve("a.txt")).hasContent("hello");
+
+        assertThatThrownBy(() -> git.createBranch(repo, "x", "--orphan", false))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    private String jgitResolve(String branch) throws Exception {
+        try (Git jgit = Git.open(repo.toFile())) {
+            return jgit.getRepository().resolve("refs/heads/" + branch).getName();
+        }
+    }
+
+    @Test
     void deletesMergedBranchAndAsksForForceOnUnmergedOne() throws Exception {
         commitFile();
         String original = git.currentBranch(repo).orElseThrow();
