@@ -13,6 +13,7 @@ import javax.swing.JTextArea;
 
 import com.formdev.flatlaf.util.UIScale;
 
+import cz.wingit.core.GitChangedMeanwhileException;
 import cz.wingit.core.GitCommandException;
 import cz.wingit.core.GitMergeConflictException;
 import cz.wingit.core.GitRemoteSetupException;
@@ -82,6 +83,11 @@ public final class Dialogs {
         }
         if (t instanceof GitRemoteSetupException setup) {
             return describeSetup(setup);
+        }
+        if (t instanceof GitChangedMeanwhileException changed) {
+            return changed.what() == GitChangedMeanwhileException.What.FILE
+                    ? Messages.format("error.changedMeanwhile.file", changed.path().replace('/', File.separatorChar))
+                    : Messages.get("error.changedMeanwhile.stashes");
         }
         if (t instanceof GitMergeConflictException conflict) {
             return Messages.format(conflict.rebase() ? "remote.problem.conflicts.rebase" : "remote.problem.conflicts",

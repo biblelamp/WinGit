@@ -736,7 +736,7 @@ public final class DefaultGitService implements GitService {
         try {
             String text = ConflictText.fromBytes(Files.readAllBytes(file));
             if (ConflictText.conflictCount(ConflictText.parse(text)) != expectedCount) {
-                throw new GitException("The file " + path + " was changed in the meantime; look at it again.");
+                throw GitChangedMeanwhileException.file(path);
             }
             String resolved = ConflictText.resolve(text, index, choice);
             Files.write(file, ConflictText.toBytes(resolved));
@@ -1014,7 +1014,7 @@ public final class DefaultGitService implements GitService {
             throw new GitException("Cannot read the stashes of " + workTree + ": " + e.getMessage(), e);
         }
         if (!same) {
-            throw new GitException("The list of stashes has changed in the meantime. Look at it again and retry.");
+            throw GitChangedMeanwhileException.stashes();
         }
     }
 

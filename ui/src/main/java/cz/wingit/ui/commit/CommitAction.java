@@ -14,6 +14,7 @@ import java.util.concurrent.Executors;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
 import javax.swing.AbstractAction;
 import javax.swing.KeyStroke;
@@ -22,6 +23,7 @@ import javax.swing.SwingWorker;
 import cz.wingit.core.AmendCheck;
 import cz.wingit.core.GitIdentity;
 import cz.wingit.core.GitService;
+import cz.wingit.core.status.ChangeType;
 import cz.wingit.core.status.FileChange;
 import cz.wingit.ui.Messages;
 import cz.wingit.ui.common.Dialogs;
@@ -156,6 +158,16 @@ public final class CommitAction extends AbstractAction {
     private void showDialog(Path repo, DialogData data, List<FileChange> preselected, boolean askIdentity) {
         if (!pane.openedRepository().equals(Optional.of(repo))) {
             return; // another repository was opened meanwhile
+        }
+        List<String> conflicted = data.changes().stream()
+                .filter(change -> change.unstaged() == ChangeType.CONFLICTED)
+                .map(FileChange::path)
+                .collect(Collectors.toList());
+        if (!conflicted.isEmpty()) {
+            // Git would refuse with its own error; say what to do instead
+            Dialogs.showWarning(pane, Messages.get("commit.conflicts.title"),
+                    Messages.format("commit.conflicts.message", conflicted.size(), Dialogs.pathList(conflicted)));
+            return;
         }
         if (data.changes().isEmpty() && !data.amend().possible()) {
             Dialogs.showInfo(pane, Messages.get("commit.nothing.title"), Messages.get("commit.nothing.message"));
