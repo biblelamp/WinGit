@@ -42,10 +42,17 @@ myself while it grows.
   A local branch shows the remote it tracks and how many commits are to push or pull.
   When uncommitted changes block a switch to another branch, WinGit can stash them, switch and
   bring them back, and shows every Git command it ran.
+- **Conflicts:** while a merge (or a rebase, cherry-pick, revert) waits for you, a strip above the
+  file list says what is in progress and how many files still have conflicts, with buttons to
+  finish or abort it. A file with conflicts is shown side by side, one branch on each side;
+  above each conflict you keep one side or both, or take one branch's version of the whole file.
 - **Remote:** fetch (also automatically in the background, at an interval you choose), pull and
-  push; asks for a user name and password (or token) when the server needs them and
-  never stores them itself (Git's credential helper can remember them). When a push or pull
-  fails, WinGit says why in plain words and offers the fix: pull first and push again, or put
+  push. A pull joins the commits with a merge or puts yours on top of the others (rebase), as
+  you choose in Settings or per repository; Remote → Pull with Rebase does it once. With a
+  rebase, Git puts your uncommitted changes aside and brings them back itself (`--autostash`).
+  WinGit asks for a user name and password (or token) when the server needs them and never
+  stores them itself (Git's credential helper can remember them). When a push or pull fails,
+  WinGit says why in plain words and offers the fix: pull first and push again, or put
   local changes aside, pull and bring them back.
 - **History:** commit graph with branch and tag labels; the main window shows the latest 50
   commits, with a link to the whole history below them. The History button (or a double-click
@@ -54,16 +61,17 @@ myself while it grows.
   by message, author, commit id, branch or tag. A double-click on a branch there switches to it.
 - **Git user:** name and e-mail for commits, globally in Settings or per repository; before the
   first commit without them, WinGit asks for them.
-- Changes made outside WinGit are picked up automatically.
+- Changes made outside WinGit are picked up automatically; Help → Check for Updates tells
+  whether a newer version is out.
 
 ### Status and plans
 
-- **Status:** early but working; I use it every day. Version 0.4.3 explains failed pushes and
-  pulls and fixes the usual cases in one click, asks for your name and e-mail before the first
-  commit, and adds small helpers: open in Explorer or a terminal, ignore new files.
-  There are no tools for resolving merge conflicts yet.
-- **Next:** conflict handling, partial (hunk) staging, commit actions in the history
-  (checkout, revert, cherry-pick, reset). The full plan is in
+- **Status:** early but working; I use it every day. Version 0.5.0 helps resolve merge
+  conflicts right in WinGit: it shows the conflicts side by side and lets you choose what to
+  keep, place by place. A pull can also rebase your commits on top of the others, for a straight
+  history.
+- **Next:** partial (hunk) staging, commit actions in the history (checkout, revert,
+  cherry-pick, reset), a built-in three-way merge editor. The full plan is in
   the [roadmap](ROADMAP.md) ([на русском](ROADMAP.ru.md)).
 
 Want to help test WinGit or contribute? Open an issue. Feedback, bug reports,

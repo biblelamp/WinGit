@@ -9,6 +9,7 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Optional;
 
 import org.eclipse.jgit.api.Git;
 import org.eclipse.jgit.lib.Repository;
@@ -327,6 +328,34 @@ class CommitPushPullTest {
                     assertThat(e.rebase()).isFalse();
                 });
         assertThat(git.mergeInProgress(pair[0])).isTrue();
+    }
+
+    @Test
+    void pullCanRebaseLocalCommitsOnTopOfTheServerOnes() throws Exception {
+        Path[] pair = serverWithTwoClones("rebase");
+        write(pair[1], "theirs.txt", "theirs");
+        git.commit(pair[1], git.status(pair[1]).changes(), "theirs");
+        git.push(pair[1], null, line -> { });
+        write(pair[0], "mine.txt", "mine");
+        git.commit(pair[0], git.status(pair[0]).changes(), "mine");
+        assertThat(git.pullRebases(pair[0])).isFalse();
+
+        git.pull(pair[0], null, line -> { }, true);
+
+        RevCommit head = headCommit(pair[0]);
+        assertThat(head.getShortMessage()).isEqualTo("mine");
+        assertThat(head.getParentCount()).isEqualTo(1); // no merge commit: a straight history
+        assertThat(git.recentCommits(pair[0], 3).get(1).message()).startsWith("theirs");
+
+        write(pair[0], "file.txt", "local, not committed\n"); // a rebase alone would refuse to start
+        assertThat(git.pull(pair[0], null, line -> { }, true)).isFalse(); // nothing new: just says so
+        assertThat(pair[0].resolve("file.txt")).hasContent("local, not committed\n");
+
+        cli.run(pair[0], List.of("config", "pull.rebase", "true"));
+        assertThat(git.pullRebases(pair[0])).isTrue();
+        assertThat(git.repositoryPullRebase(pair[0])).contains(true);
+        git.setRepositoryPullRebase(pair[0], Optional.empty());
+        assertThat(git.repositoryPullRebase(pair[0])).isEmpty();
     }
 
     @Test

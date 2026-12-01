@@ -82,11 +82,14 @@ class DiffSearchTest {
             assertThat(bar.isVisible()).isTrue();
             javax.swing.Action escape = bar.field().getActionMap().get("escape");
             assertThat(escape.isEnabled()).isFalse(); // empty: Esc goes on to the window, which closes
+            assertThat(bar.nextButton().isEnabled()).isFalse(); // nothing to search for yet
 
             bar.field().setText("foo");
             assertThat(escape.isEnabled()).isTrue();
+            assertThat(bar.nextButton().isEnabled()).isTrue();
             escape.actionPerformed(null);
             assertThat(bar.field().getText()).isEmpty();
+            assertThat(bar.nextButton().isEnabled()).isFalse();
             bar.close();
             assertThat(bar.isVisible()).isTrue();
         });

@@ -28,6 +28,9 @@ import java.util.stream.Stream;
 import org.eclipse.jgit.api.Git;
 import org.eclipse.jgit.api.Status;
 import org.eclipse.jgit.api.errors.GitAPIException;
+import org.eclipse.jgit.diff.RawText;
+import org.eclipse.jgit.dircache.DirCache;
+import org.eclipse.jgit.dircache.DirCacheEntry;
 import org.eclipse.jgit.errors.ConfigInvalidException;
 import org.eclipse.jgit.lib.Config;
 import org.eclipse.jgit.lib.ConfigConstants;
@@ -58,10 +61,14 @@ import cz.wingit.core.log.CommitReader;
 import cz.wingit.core.log.HistoryReader;
 import cz.wingit.core.log.HistoryVersion;
 import cz.wingit.core.log.LogReader;
+import cz.wingit.core.merge.ConflictFile;
+import cz.wingit.core.merge.ConflictText;
 import cz.wingit.core.merge.MergeConflicts;
 import cz.wingit.core.merge.MergePreview;
 import cz.wingit.core.merge.MergePreviewReader;
 import cz.wingit.core.merge.MergeResult;
+import cz.wingit.core.merge.MergeState;
+import cz.wingit.core.merge.MergeStateReader;
 import cz.wingit.core.refs.BranchNames;
 import cz.wingit.core.refs.RefsReader;
 import cz.wingit.core.refs.RepositoryRefs;
@@ -150,6 +157,72 @@ public final class DefaultGitService implements GitService {
         } catch (IOException e) {
             throw new GitException("Cannot write .gitignore: " + e.getMessage(), e);
         }
+    }
+
+    @Override
+    public boolean pullRebases(Path workTree) {
+        return readRepository(workTree, repository -> {
+            StoredConfig config = repository.getConfig();
+            String value = null;
+            try {
+                String branch = repository.getBranch();
+                if (branch != null && !ObjectId.isId(branch)) {
+                    value = config.getString(ConfigConstants.CONFIG_BRANCH_SECTION, branch, "rebase");
+                }
+            } catch (IOException e) {
+                // no branch: only pull.rebase counts
+            }
+            return parseRebase(value != null ? value : config.getString("pull", null, "rebase"));
+        });
+    }
+
+    /** A {@code pull.rebase} value: anything but false/no/off/0 (e.g. {@code true}, {@code merges}) rebases. */
+    static boolean parseRebase(String value) {
+        if (value == null) {
+            return false;
+        }
+        String v = value.strip().toLowerCase(Locale.ROOT);
+        return !(v.isEmpty() || v.equals("false") || v.equals("no") || v.equals("off") || v.equals("0"));
+    }
+
+    @Override
+    public Optional<Boolean> globalPullRebase() {
+        return readPullRebase(cli, Path.of(System.getProperty("user.home")), "--global", Map.of());
+    }
+
+    @Override
+    public void setGlobalPullRebase(boolean rebase) {
+        writeGlobalPullRebase(cli, rebase, Map.of());
+    }
+
+    @Override
+    public Optional<Boolean> repositoryPullRebase(Path workTree) {
+        return readPullRebase(cli, workTree, "--local", Map.of());
+    }
+
+    @Override
+    public void setRepositoryPullRebase(Path workTree, Optional<Boolean> rebase) {
+        setConfig(cli, workTree, "--local", "pull.rebase", rebase.map(String::valueOf).orElse(null), Map.of());
+    }
+
+    /** {@code environment} lets tests point {@code GIT_CONFIG_GLOBAL} at their own file. */
+    static Optional<Boolean> readPullRebase(GitCli cli, Path dir, String scope, Map<String, String> environment) {
+        try {
+            String out = cli.run(dir, List.of("config", scope, "--get", "pull.rebase"), null, environment, null)
+                    .stdout();
+            return Optional.of(parseRebase(out));
+        } catch (GitCommandException e) {
+            if (e.exitCode() == 1) {
+                return Optional.empty(); // not set
+            }
+            throw e;
+        }
+    }
+
+    /** {@code environment} lets tests point {@code GIT_CONFIG_GLOBAL} at their own file. */
+    static void writeGlobalPullRebase(GitCli cli, boolean rebase, Map<String, String> environment) {
+        setConfig(cli, Path.of(System.getProperty("user.home")), "--global", "pull.rebase", String.valueOf(rebase),
+                environment);
     }
 
     @Override
@@ -600,6 +673,135 @@ public final class DefaultGitService implements GitService {
     @Override
     public void abortMerge(Path workTree) {
         cli.run(workTree, List.of("merge", "--abort"));
+    }
+
+    @Override
+    public Optional<MergeState> mergeState(Path workTree) {
+        return readRepository(workTree, repository -> {
+            try {
+                return MergeStateReader.read(repository);
+            } catch (IOException e) {
+                throw new GitException("Cannot read the state of " + workTree + ": " + e.getMessage(), e);
+            }
+        });
+    }
+
+    @Override
+    public ConflictFile conflictFile(Path workTree, String path) {
+        boolean[] sides = readRepository(workTree, repository -> conflictSides(repository, path));
+        Path file = workTree.resolve(path);
+        if (!Files.isRegularFile(file)) {
+            return new ConflictFile(path, sides[0], sides[1], false, false, false, List.of());
+        }
+        try {
+            if (Files.size(file) > DiffReader.MAX_BYTES) {
+                return new ConflictFile(path, sides[0], sides[1], true, false, true, List.of());
+            }
+            byte[] bytes = Files.readAllBytes(file);
+            if (RawText.isBinary(bytes)) {
+                return new ConflictFile(path, sides[0], sides[1], true, true, false, List.of());
+            }
+            return new ConflictFile(path, sides[0], sides[1], true, false, false,
+                    ConflictText.forDisplay(ConflictText.parse(ConflictText.fromBytes(bytes))));
+        } catch (IOException e) {
+            throw new GitException("Cannot read " + path + ": " + e.getMessage(), e);
+        }
+    }
+
+    /** {target side has the file, source side has the file}, from the index stages 2 and 3. */
+    private static boolean[] conflictSides(Repository repository, String path) {
+        boolean[] sides = new boolean[2];
+        try {
+            DirCache index = repository.readDirCache();
+            int first = index.findEntry(path);
+            for (int i = Math.max(first, 0); first >= 0 && i < index.getEntryCount()
+                    && index.getEntry(i).getPathString().equals(path); i++) {
+                int stage = index.getEntry(i).getStage();
+                if (stage == DirCacheEntry.STAGE_2) {
+                    sides[0] = true;
+                } else if (stage == DirCacheEntry.STAGE_3) {
+                    sides[1] = true;
+                }
+            }
+        } catch (IOException e) {
+            throw new GitException("Cannot read the index: " + e.getMessage(), e);
+        }
+        return sides;
+    }
+
+    @Override
+    public void resolveConflict(Path workTree, String path, int index, int expectedCount,
+                                ConflictText.Choice choice) {
+        Path file = workTree.resolve(path);
+        try {
+            String text = ConflictText.fromBytes(Files.readAllBytes(file));
+            if (ConflictText.conflictCount(ConflictText.parse(text)) != expectedCount) {
+                throw new GitException("The file " + path + " was changed in the meantime; look at it again.");
+            }
+            String resolved = ConflictText.resolve(text, index, choice);
+            Files.write(file, ConflictText.toBytes(resolved));
+            if (ConflictText.conflictCount(ConflictText.parse(resolved)) == 0) {
+                markResolved(workTree, List.of(path));
+            }
+        } catch (IOException e) {
+            throw new GitException("Cannot change " + path + ": " + e.getMessage(), e);
+        }
+    }
+
+    @Override
+    public void takeConflictSide(Path workTree, String path, boolean target) {
+        boolean[] sides = readRepository(workTree, repository -> conflictSides(repository, path));
+        if (!(target ? sides[0] : sides[1])) {
+            cli.run(workTree, List.of("--literal-pathspecs", "rm", "-q", "-f", "--", path));
+            return;
+        }
+        cli.run(workTree, List.of("--literal-pathspecs", "checkout", target ? "--ours" : "--theirs", "--", path));
+        markResolved(workTree, List.of(path));
+    }
+
+    @Override
+    public void markResolved(Path workTree, List<String> paths) {
+        if (paths.isEmpty()) {
+            return;
+        }
+        cli.run(workTree, List.of("--literal-pathspecs", "add", "--all",
+                "--pathspec-from-file=-", "--pathspec-file-nul"), null, Map.of(), nulSeparated(paths));
+    }
+
+    @Override
+    public void continueOperation(Path workTree, MergeState.Kind kind) {
+        if (kind == MergeState.Kind.MERGE) {
+            throw new IllegalArgumentException("A merge is finished with a commit");
+        }
+        try {
+            // GIT_EDITOR=true: keep the prepared message instead of opening an editor nobody sees
+            cli.run(workTree, List.of(operationCommand(kind), "--continue"), null, Map.of("GIT_EDITOR", "true"),
+                    null);
+        } catch (GitCommandException e) {
+            List<String> conflicts = conflicts(workTree);
+            if (!conflicts.isEmpty()) {
+                throw new GitMergeConflictException(conflicts, kind == MergeState.Kind.REBASE, e);
+            }
+            throw e;
+        }
+    }
+
+    @Override
+    public void abortOperation(Path workTree, MergeState.Kind kind) {
+        cli.run(workTree, List.of(operationCommand(kind), "--abort"));
+    }
+
+    private static String operationCommand(MergeState.Kind kind) {
+        switch (kind) {
+            case REBASE:
+                return "rebase";
+            case CHERRY_PICK:
+                return "cherry-pick";
+            case REVERT:
+                return "revert";
+            default:
+                return "merge";
+        }
     }
 
     private static ObjectId headId(Repository repository) {
@@ -1310,10 +1512,14 @@ public final class DefaultGitService implements GitService {
         return stderr.lines().map(String::strip).anyMatch(line -> line.equals("Everything up-to-date"));
     }
 
-    /** Git's answer when there is nothing new to pull: {@code Already up to date.} (older: up-to-date). */
+    /**
+     * Git's answer when there is nothing new to pull: {@code Already up to date.} (older: up-to-date) for a
+     * merge, {@code Current branch main is up to date.} for a rebase.
+     */
     static boolean pulledNothing(String stdout) {
         return stdout.lines().map(String::strip)
-                .anyMatch(line -> line.startsWith("Already up to date") || line.startsWith("Already up-to-date"));
+                .anyMatch(line -> line.startsWith("Already up to date") || line.startsWith("Already up-to-date")
+                        || line.startsWith("Current branch ") && line.endsWith(" is up to date."));
     }
 
     @Override
@@ -1374,19 +1580,29 @@ public final class DefaultGitService implements GitService {
     }
 
     @Override
-    public boolean pull(Path workTree, Credentials credentials, Consumer<String> progress) {
+    public boolean pull(Path workTree, Credentials credentials, Consumer<String> progress, Boolean rebase) {
         boolean[] rebaseConfigured = new boolean[1];
+        boolean[] configuredRebases = new boolean[1];
         RemoteTarget target = readRepository(workTree, repository -> {
             RemoteTarget t = RemoteTarget.forPull(repository);
             StoredConfig config = repository.getConfig();
-            rebaseConfigured[0] = config.getString("pull", null, "rebase") != null
-                    || config.getString(ConfigConstants.CONFIG_BRANCH_SECTION, t.branch(), "rebase") != null;
+            String branchRebase = config.getString(ConfigConstants.CONFIG_BRANCH_SECTION, t.branch(), "rebase");
+            String pullRebase = config.getString("pull", null, "rebase");
+            rebaseConfigured[0] = pullRebase != null || branchRebase != null;
+            configuredRebases[0] = parseRebase(branchRebase != null ? branchRebase : pullRebase);
             return t;
         });
         List<String> args = new ArrayList<>(List.of("pull", "--progress", "--no-edit"));
-        if (!rebaseConfigured[0]) {
+        if (rebase != null) {
+            args.add(rebase ? "--rebase" : "--no-rebase");
+        } else if (!rebaseConfigured[0]) {
             // Without pull.rebase Git refuses to reconcile diverged branches; merge like Git used to.
             args.add("--no-rebase");
+        }
+        if (rebase != null ? rebase : configuredRebases[0]) {
+            // A rebase refuses any uncommitted change, even with nothing to pull; Git puts them aside
+            // and brings them back itself (a merge only stops when the pulled files clash with them).
+            args.add("--autostash");
         }
         try {
             return !pulledNothing(runRemote(workTree, args, target.url(), credentials, progress).stdout());
@@ -1394,8 +1610,8 @@ public final class DefaultGitService implements GitService {
             boolean refused = RemoteFailures.find(e.stderr()).isPresent(); // refused before changing anything
             List<String> conflicts = refused ? List.of() : conflicts(workTree);
             if (!conflicts.isEmpty()) {
-                boolean rebase = readRepository(workTree, r -> r.getRepositoryState().isRebasing());
-                throw new GitMergeConflictException(conflicts, rebase, e);
+                boolean rebasing = readRepository(workTree, r -> r.getRepositoryState().isRebasing());
+                throw new GitMergeConflictException(conflicts, rebasing, e);
             }
             throw e;
         }
@@ -1403,7 +1619,7 @@ public final class DefaultGitService implements GitService {
 
     @Override
     public StashedPull pullWithStash(Path workTree, Credentials credentials, Consumer<String> progress,
-                                     boolean includeUntracked) {
+                                     boolean includeUntracked, Boolean rebase) {
         ObjectId before = readRepository(workTree, DefaultGitService::stashId);
         List<String> stashArgs = new ArrayList<>(List.of("stash", "push"));
         if (includeUntracked) {
@@ -1414,7 +1630,7 @@ public final class DefaultGitService implements GitService {
         ObjectId created = readRepository(workTree, DefaultGitService::stashId);
         boolean stashed = created != null && !created.equals(before);
         try {
-            pull(workTree, credentials, progress);
+            pull(workTree, credentials, progress, rebase);
         } catch (GitMergeConflictException e) {
             if (!stashed) {
                 throw e;

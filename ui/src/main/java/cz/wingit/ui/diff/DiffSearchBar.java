@@ -41,6 +41,8 @@ final class DiffSearchBar extends JPanel {
     private final JTextField field = new JTextField(24);
     private final JToggleButton matchCase = new JToggleButton("Aa");
     private final JLabel count = new JLabel();
+    private final JButton previous = new JButton();
+    private final JButton next = new JButton();
     private final boolean permanent;
 
     DiffSearchBar(DiffView view, boolean permanent) {
@@ -99,9 +101,10 @@ final class DiffSearchBar extends JPanel {
 
         add(field);
         add(count);
-        add(toolButton(new JButton(), Icons.diff("previous-change"), "diff.search.previous.tooltip",
+        add(toolButton(previous, Icons.diff("previous-change"), "diff.search.previous.tooltip",
                 view::previousMatch));
-        add(toolButton(new JButton(), Icons.diff("next-change"), "diff.search.next.tooltip", view::nextMatch));
+        add(toolButton(next, Icons.diff("next-change"), "diff.search.next.tooltip", view::nextMatch));
+        updateArrows();
         add(toolButton(matchCase, null, "diff.search.matchCase.tooltip", null));
         if (!permanent) {
             add(toolButton(new JButton(), new FlatClearIcon(), "diff.search.close.tooltip", this::close));
@@ -133,9 +136,17 @@ final class DiffSearchBar extends JPanel {
     }
 
     private void search() {
+        updateArrows();
         if (isVisible()) {
             view.search(field.getText(), matchCase.isSelected());
         }
+    }
+
+    /** The arrows are of use only with something to search for. */
+    private void updateArrows() {
+        boolean hasText = !field.getText().isEmpty();
+        previous.setEnabled(hasText);
+        next.setEnabled(hasText);
     }
 
     private void bind(KeyStroke key, String name, Runnable action) {
@@ -166,6 +177,11 @@ final class DiffSearchBar extends JPanel {
     /** For tests. */
     JTextField field() {
         return field;
+    }
+
+    /** For tests. */
+    JButton nextButton() {
+        return next;
     }
 
     /** For tests. */

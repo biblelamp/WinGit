@@ -1,5 +1,6 @@
 package cz.wingit.ui.files;
 
+import java.awt.BorderLayout;
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
@@ -19,6 +20,7 @@ import javax.swing.AbstractAction;
 import javax.swing.Action;
 import javax.swing.JComponent;
 import javax.swing.JMenuItem;
+import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.JTextField;
 import javax.swing.KeyStroke;
@@ -49,6 +51,8 @@ public final class FilesPane extends TitledPane {
     private static final long serialVersionUID = 1L;
 
     private final transient GitService git;
+    /** The list, with an optional banner above it. */
+    private final JPanel content;
     private final FileChangeTableModel model;
     private final PlaceholderTable table;
     private final TableRowSorter<FileChangeTableModel> sorter;
@@ -74,7 +78,12 @@ public final class FilesPane extends TitledPane {
     }
 
     private FilesPane(GitService git, FileChangeTableModel model, PlaceholderTable table) {
-        super(Messages.get("files.title"), Components.borderlessScroll(table));
+        this(git, model, table, new JPanel(new BorderLayout()));
+    }
+
+    private FilesPane(GitService git, FileChangeTableModel model, PlaceholderTable table, JPanel content) {
+        super(Messages.get("files.title"), withList(content, table));
+        this.content = content;
         this.git = git;
         this.model = model;
         this.table = table;
@@ -85,6 +94,16 @@ public final class FilesPane extends TitledPane {
         setHeaderTools(filter);
         setHelp(Messages.get("files.help"));
         showRepository(Optional.empty());
+    }
+
+    private static JPanel withList(JPanel content, PlaceholderTable table) {
+        content.add(Components.borderlessScroll(table), BorderLayout.CENTER);
+        return content;
+    }
+
+    /** Puts {@code banner} above the list (e.g. the strip about a merge in progress). */
+    public void setBanner(JComponent banner) {
+        content.add(banner, BorderLayout.NORTH);
     }
 
     /** Shows the status of {@code workTree}, or a hint when nothing is selected. Call on the EDT. */

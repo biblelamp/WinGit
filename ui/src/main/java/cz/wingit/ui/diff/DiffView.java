@@ -2,16 +2,20 @@ package cz.wingit.ui.diff;
 
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
+import java.awt.Dimension;
+import java.awt.Rectangle;
 import java.awt.GridBagLayout;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 
 import javax.swing.JLabel;
+import javax.swing.JLayeredPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollBar;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
+import javax.swing.text.BadLocationException;
 
 import org.fife.ui.rsyntaxtextarea.FileTypeUtil;
 import org.fife.ui.rsyntaxtextarea.SyntaxConstants;
@@ -21,6 +25,7 @@ import cz.wingit.core.diff.DiffRow;
 import cz.wingit.core.diff.InlineDiff;
 import cz.wingit.core.diff.FileDiff;
 import cz.wingit.core.diff.FileVersion;
+import cz.wingit.core.merge.ConflictText;
 import cz.wingit.ui.Messages;
 
 /**
@@ -51,6 +56,27 @@ final class DiffView extends JPanel {
     /** Top line after that navigation; if the view is scrolled elsewhere, navigation starts from there. */
     private int navigatedTop = -1;
     private final List<Runnable> navigationListeners = new ArrayList<>();
+    /** The sides, with the buttons of each conflict above them while a conflict is shown. */
+    private final JLayeredPane layers = new JLayeredPane() {
+        private static final long serialVersionUID = 1L;
+
+        @Override
+        public void doLayout() {
+            split.setBounds(0, 0, getWidth(), getHeight());
+            positionChoosers();
+        }
+    };
+    private final HalfSplitPane split = new HalfSplitPane(left, right);
+    /** While a file with conflicts is shown: per conflict, the row of its buttons; else empty. */
+    private List<Integer> conflictHeaders = List.of();
+    private final List<ConflictChooser> choosers = new ArrayList<>();
+    private ConflictChoiceListener conflictChoiceListener = (index, choice) -> { };
+
+    /** What the buttons of a conflict do: resolve conflict number {@code index} with {@code choice}. */
+    @FunctionalInterface
+    interface ConflictChoiceListener {
+        void choose(int index, ConflictText.Choice choice);
+    }
     /** Rows of the shown diff, for the search. */
     private List<DiffRow> rows = List.of();
     private String query = "";
@@ -67,16 +93,21 @@ final class DiffView extends JPanel {
         messagePanel.add(message);
         add(messagePanel, MESSAGE);
 
-        add(new HalfSplitPane(left, right), DIFF);
+        layers.add(split, JLayeredPane.DEFAULT_LAYER);
+        add(layers, DIFF);
         right.add(overview, BorderLayout.EAST); // beside the scroll pane, below the caption
 
         // aligned sides have the same number of lines, so they can share the vertical scroll model
         right.scrollPane().getVerticalScrollBar().setModel(left.scrollPane().getVerticalScrollBar().getModel());
-        left.scrollPane().getVerticalScrollBar().getModel().addChangeListener(e -> fireNavigation());
+        left.scrollPane().getVerticalScrollBar().getModel().addChangeListener(e -> {
+            positionChoosers();
+            fireNavigation();
+        });
         showMessage("");
     }
 
     void showMessage(String text) {
+        clearChoosers();
         shownPath = null;
         changes = List.of();
         current = -1;
@@ -90,6 +121,90 @@ final class DiffView extends JPanel {
     }
 
     void showDiff(FileDiff diff) {
+        clearChoosers();
+        display(diff, caption(diff.left()), caption(diff.right()));
+    }
+
+    /** Called with the conflict and the side chosen by its buttons ({@link #showConflict}). */
+    void setConflictChoiceListener(ConflictChoiceListener listener) {
+        conflictChoiceListener = listener;
+    }
+
+    /**
+     * Shows a file with conflicts: {@code target} lines on the left, {@code source} lines on the right, and
+     * above each conflict buttons to keep one side or both. "Next/previous change" go from conflict to conflict.
+     */
+    void showConflict(String path, List<ConflictText.Segment> segments, String target, String source) {
+        ConflictRows.Built built = ConflictRows.build(segments);
+        FileVersion version = new FileVersion(FileVersion.Source.WORKING_TREE, true, "", false, false);
+        boolean sameFile = path.equals(shownPath) && !conflictHeaders.isEmpty();
+        clearChoosers();
+        conflictHeaders = built.headers();
+        for (int i = 0; i < built.headers().size(); i++) {
+            ConflictChooser chooser = new ConflictChooser(i, target, source,
+                    (index, choice) -> conflictChoiceListener.choose(index, choice));
+            choosers.add(chooser);
+            layers.add(chooser, JLayeredPane.PALETTE_LAYER);
+        }
+        if (!sameFile) {
+            shownPath = null; // opens at the first conflict
+        }
+        display(new FileDiff(path, version, version, built.rows()),
+                Messages.format("diff.conflict.side", target), Messages.format("diff.conflict.side", source));
+        layers.revalidate();
+        SwingUtilities.invokeLater(this::positionChoosers); // once the new text is laid out
+    }
+
+    /** {@code true} while a file with conflicts is shown. */
+    boolean showsConflict() {
+        return !conflictHeaders.isEmpty();
+    }
+
+    private void clearChoosers() {
+        for (ConflictChooser chooser : choosers) {
+            layers.remove(chooser);
+        }
+        choosers.clear();
+        conflictHeaders = List.of();
+        layers.repaint();
+    }
+
+    /** Puts the buttons of each conflict on its empty row, in the middle; hides those scrolled out of view. */
+    private void positionChoosers() {
+        if (choosers.isEmpty()) {
+            return;
+        }
+        Rectangle view = SwingUtilities.convertRectangle(left.scrollPane().getViewport(),
+                left.scrollPane().getViewport().getBounds(), layers);
+        view.x = 0;
+        view.y = SwingUtilities.convertPoint(left.scrollPane().getViewport(), 0, 0, layers).y;
+        int lineHeight = Math.max(1, left.textArea().getLineHeight());
+        for (int i = 0; i < choosers.size(); i++) {
+            ConflictChooser chooser = choosers.get(i);
+            Dimension size = chooser.getPreferredSize();
+            int lineY;
+            try {
+                lineY = left.textArea().yForLine(conflictHeaders.get(i));
+            } catch (BadLocationException e) {
+                lineY = -1;
+            }
+            if (lineY < 0) {
+                chooser.setVisible(false);
+                continue;
+            }
+            int y = SwingUtilities.convertPoint(left.textArea(), 0, lineY, layers).y + (lineHeight - size.height) / 2;
+            int x = (layers.getWidth() - size.width) / 2;
+            chooser.setBounds(x, y, size.width, size.height);
+            chooser.setVisible(y >= view.y && y + size.height <= view.y + view.height);
+        }
+    }
+
+    /** The buttons of conflict number {@code index} (tests). */
+    ConflictChooser chooser(int index) {
+        return choosers.get(index);
+    }
+
+    private void display(FileDiff diff, String leftCaption, String rightCaption) {
         if (diff.isBinary()) {
             showMessage(Messages.get("diff.placeholder.binary"));
             return;
@@ -103,8 +218,8 @@ final class DiffView extends JPanel {
         int scrollValue = left.scrollPane().getVerticalScrollBar().getValue();
 
         String style = syntaxStyle(diff.path());
-        left.setCaption(caption(diff.left()));
-        right.setCaption(caption(diff.right()));
+        left.setCaption(leftCaption);
+        right.setCaption(rightCaption);
         List<InlineDiff.Result> changedWords = changedWords(diff.rows());
         left.setRows(diff.rows(), changedWords, style);
         right.setRows(diff.rows(), changedWords, style);
@@ -239,7 +354,7 @@ final class DiffView extends JPanel {
         }
         String total = String.valueOf(changes.size());
         return navigated() ? Messages.format("diff.changes.position", String.valueOf(current + 1), total)
-                : Messages.format("diff.changes", total);
+                : Messages.format(showsConflict() ? "diff.conflicts" : "diff.changes", total);
     }
 
     /** First row of the fragment navigated to last, -1 for none (tests). */

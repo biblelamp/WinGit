@@ -45,7 +45,7 @@ public final class Icons {
         return new FlatSVGIcon(BASE + "repositories/repository-incoming.svg", LIST_SIZE, LIST_SIZE);
     }
 
-    /** "?" in a pane header that explains the pane ({@link TitledPane#setHelp}). */
+    /** "i" (info) icon in a pane header that explains the pane ({@link TitledPane#setHelp}). */
     public static FlatSVGIcon help() {
         return new FlatSVGIcon(BASE + "common/help.svg", LIST_SIZE, LIST_SIZE);
     }

@@ -17,6 +17,7 @@ import javax.swing.BorderFactory;
 import javax.swing.ButtonGroup;
 import javax.swing.JButton;
 import javax.swing.JComponent;
+import javax.swing.JComboBox;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -74,12 +75,19 @@ final class RepositorySettingsDialog extends JDialog {
     private transient String readUrl;
     /** {@code core.sshCommand} as read; {@code null} until read or if not set. */
     private transient String readCommand;
+    /** How pulls join the commits here: 0 as in Settings, 1 merge, 2 rebase. */
+    private final JComboBox<String> pullBox = new JComboBox<>(new String[] {
+        Messages.get("repoSettings.pull.inherit"), Messages.get("settings.pull.merge"),
+        Messages.get("settings.pull.rebase")});
+    /** The repository's own {@code pull.rebase} as read; {@code null} until read. */
+    private transient Optional<Boolean> readPull;
     private boolean loaded;
     private boolean saved;
     private transient SwingWorker<Current, Void> reader;
 
     /** What the background read found ({@code null}: not set). */
-    private record Current(GitIdentity global, RepositoryIdentity identity, String url, String sshCommand) {
+    private record Current(GitIdentity global, RepositoryIdentity identity, String url, String sshCommand,
+                           Optional<Boolean> globalPull, Optional<Boolean> ownPull) {
     }
 
     RepositorySettingsDialog(Window owner, GitService git, Path repository, Optional<Path> globalKey) {
@@ -159,13 +167,12 @@ final class RepositorySettingsDialog extends JDialog {
         GridBagConstraints c = new GridBagConstraints();
         c.anchor = GridBagConstraints.WEST;
 
-        addSection(form, c, 0, Messages.get("repoSettings.user.header"));
+        addSection(form, c, 0, Messages.get("repoSettings.user.header"), true);
         addRow(form, c, 1, "settings.git.name", nameField);
         addRow(form, c, 2, "settings.git.email", emailField);
         addNote(form, c, 3, identityNote, 4);
-        addSeparator(form, c, 4);
 
-        addSection(form, c, 5, Messages.format("repoSettings.remote.header", REMOTE));
+        addSection(form, c, 5, Messages.format("repoSettings.remote.header", REMOTE), false);
         JLabel urlLabel = new JLabel(Messages.get("repoSettings.url"));
         urlLabel.setLabelFor(urlField);
         c.gridx = 0;
@@ -182,26 +189,24 @@ final class RepositorySettingsDialog extends JDialog {
         form.add(urlField, c);
         addNote(form, c, 7, urlNote, 4);
 
-        c.gridx = 0;
-        c.gridy = 8;
-        c.gridwidth = 2;
-        c.fill = GridBagConstraints.HORIZONTAL;
-        c.weightx = 0;
-        c.insets = new Insets(12, 0, 8, 0);
-        form.add(new JSeparator(), c);
+        addSection(form, c, 9, Messages.get("settings.pull.header"), false);
+        addRow(form, c, 10, "settings.pull.mode", pullBox);
+        addNote(form, c, 11, new JLabel(Messages.get("settings.pull.note")), 4);
+        addNote(form, c, 12, new JLabel(Messages.get("settings.pull.autostash")), 2);
 
-        addSection(form, c, 9, Messages.get("repoSettings.ssh.header"));
+        addSection(form, c, 13, Messages.get("repoSettings.ssh.header"), false);
         c.gridx = 0;
-        c.gridy = 10;
+        c.gridy = 14;
         c.gridwidth = 2;
         c.fill = GridBagConstraints.NONE;
+        c.weightx = 0;
         c.insets = new Insets(0, 0, 0, 0);
         form.add(inheritButton, c);
-        c.gridy = 11;
+        c.gridy = 15;
         c.insets = new Insets(0, indent(), 0, 0);
         form.add(inheritNote, c);
 
-        c.gridy = 12;
+        c.gridy = 16;
         c.gridwidth = 1;
         c.insets = new Insets(8, 0, 0, 8);
         form.add(ownButton, c);
@@ -211,8 +216,8 @@ final class RepositorySettingsDialog extends JDialog {
         c.insets = new Insets(8, 0, 0, 0);
         form.add(keyField, c);
 
-        addNote(form, c, 13, new JLabel(Messages.get("repoSettings.ssh.note")), 10);
-        addNote(form, c, 14, manualNote, 4);
+        addNote(form, c, 17, new JLabel(Messages.get("repoSettings.ssh.note")), 10);
+        addNote(form, c, 18, manualNote, 4);
         return form;
     }
 
@@ -233,26 +238,32 @@ final class RepositorySettingsDialog extends JDialog {
         form.add(field, c);
     }
 
-    private static void addSeparator(JPanel form, GridBagConstraints c, int row) {
+    /**
+     * A section title followed by a line to the right edge, as in the Settings; {@code first}: at the top,
+     * without the space and the line that separate it from the section above.
+     */
+    private static void addSection(JPanel form, GridBagConstraints c, int row, String title, boolean first) {
+        JLabel section = new JLabel(title);
+        section.setFont(section.getFont().deriveFont(Font.BOLD));
+        JPanel heading = new JPanel(new GridBagLayout());
+        GridBagConstraints h = new GridBagConstraints();
+        h.anchor = GridBagConstraints.WEST;
+        h.weightx = first ? 1 : 0; // alone (no line), the title would be centered
+        heading.add(section, h);
+        h.gridx = 1;
+        h.weightx = 1;
+        h.fill = GridBagConstraints.HORIZONTAL;
+        h.insets = new Insets(0, 8, 0, 0);
+        if (!first) { // nothing above the top section to separate it from
+            heading.add(new JSeparator(), h);
+        }
         c.gridx = 0;
         c.gridy = row;
         c.gridwidth = 2;
         c.fill = GridBagConstraints.HORIZONTAL;
-        c.weightx = 0;
-        c.insets = new Insets(12, 0, 8, 0);
-        form.add(new JSeparator(), c);
-    }
-
-    private static void addSection(JPanel form, GridBagConstraints c, int row, String title) {
-        JLabel section = new JLabel(title);
-        section.setFont(section.getFont().deriveFont(Font.BOLD));
-        c.gridx = 0;
-        c.gridy = row;
-        c.gridwidth = 2;
-        c.fill = GridBagConstraints.NONE;
-        c.weightx = 0;
-        c.insets = new Insets(0, 0, 6, 0);
-        form.add(section, c);
+        c.weightx = 1;
+        c.insets = new Insets(first ? 0 : 16, 0, 6, 0);
+        form.add(heading, c);
     }
 
     private static void addNote(JPanel form, GridBagConstraints c, int row, JLabel note, int top) {
@@ -288,7 +299,8 @@ final class RepositorySettingsDialog extends JDialog {
             protected Current doInBackground() {
                 return new Current(git.globalIdentity(), git.repositoryIdentity(repository),
                         git.remoteUrl(repository, REMOTE).orElse(null),
-                        git.repositorySshCommand(repository).orElse(null));
+                        git.repositorySshCommand(repository).orElse(null),
+                        git.globalPullRebase(), git.repositoryPullRebase(repository));
             }
 
             @Override
@@ -297,6 +309,7 @@ final class RepositorySettingsDialog extends JDialog {
                     Current current = get();
                     showIdentity(current.identity(), current.global());
                     show(current.url(), current.sshCommand());
+                    showPull(current.globalPull(), current.ownPull());
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                 } catch (ExecutionException e) {
@@ -325,6 +338,25 @@ final class RepositorySettingsDialog extends JDialog {
     }
 
     /** Whether OK has to write the user (blank and unset count as the same). */
+    /** Selects the repository's own pull mode; the first item names the mode of the Settings. */
+    void showPull(Optional<Boolean> global, Optional<Boolean> own) {
+        String inherited = Messages.get(global.orElse(false) ? "settings.pull.rebase" : "settings.pull.merge");
+        pullBox.removeItemAt(0);
+        pullBox.insertItemAt(Messages.format("repoSettings.pull.inheritFrom", inherited), 0);
+        pullBox.setSelectedIndex(own.map(rebase -> rebase ? 2 : 1).orElse(0));
+        readPull = own;
+    }
+
+    /** The pull mode chosen for the repository; empty: as in Settings. */
+    Optional<Boolean> chosenPull() {
+        int index = pullBox.getSelectedIndex();
+        return index <= 0 ? Optional.empty() : Optional.of(index == 2);
+    }
+
+    boolean pullChanged() {
+        return readPull != null && !readPull.equals(chosenPull());
+    }
+
     boolean identityChanged() {
         return !nameField.getText().strip().equals(readName.strip())
                 || !emailField.getText().strip().equals(readEmail.strip());
@@ -442,7 +474,9 @@ final class RepositorySettingsDialog extends JDialog {
         boolean writeIdentity = identityChanged();
         String name = nameField.getText();
         String email = emailField.getText();
-        if (url.isEmpty() && !writeKey && !writeIdentity) {
+        boolean writePull = pullChanged();
+        Optional<Boolean> pull = chosenPull();
+        if (url.isEmpty() && !writeKey && !writeIdentity && !writePull) {
             dispose();
             return;
         }
@@ -453,6 +487,9 @@ final class RepositorySettingsDialog extends JDialog {
             protected Void doInBackground() {
                 if (writeIdentity) {
                     git.setRepositoryIdentity(repository, name, email);
+                }
+                if (writePull) {
+                    git.setRepositoryPullRebase(repository, pull);
                 }
                 url.ifPresent(u -> git.setRemoteUrl(repository, REMOTE, u));
                 if (writeKey) {
@@ -484,6 +521,10 @@ final class RepositorySettingsDialog extends JDialog {
 
     JTextField emailField() {
         return emailField;
+    }
+
+    JComboBox<String> pullBox() {
+        return pullBox;
     }
 
     SwingWorker<?, ?> reader() {

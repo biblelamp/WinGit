@@ -84,7 +84,7 @@ Common icons in `ui/src/main/resources/cz/wingit/ui/icons/common/` (same version
 
 | File      | Lucide icon                        |
 |-----------|------------------------------------|
-| help.svg  | circle-question-mark (circle-help) |
+| help.svg  | info                               |
 
 License: ISC (some icons MIT via Feather), full text in
 [`licenses/LICENSE-lucide.txt`](licenses/LICENSE-lucide.txt).

@@ -4,7 +4,10 @@ import java.awt.event.ActionEvent;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 
+import java.util.concurrent.ExecutionException;
+
 import javax.swing.AbstractAction;
+import javax.swing.SwingWorker;
 import javax.swing.KeyStroke;
 
 import cz.wingit.core.GitService;
@@ -22,6 +25,10 @@ public final class RemoteAction extends AbstractAction {
     private final RepositoriesPane pane;
     private final RemoteOperation.Kind kind;
     private final transient Runnable afterwards;
+    /** {@link #pullOtherWay}: pulls the other way than configured. */
+    private boolean otherWay;
+    /** Whether pulls of the opened repository rebase, as read last. */
+    private boolean rebases;
 
     /**
      * @param afterwards runs on the EDT when the operation finished (also after a failure), e.g. to refresh
@@ -39,6 +46,19 @@ public final class RemoteAction extends AbstractAction {
                 Messages.get("menu.remote.pull"));
         action.putValue(MNEMONIC_KEY, KeyEvent.VK_L);
         action.putValue(ACCELERATOR_KEY, KeyStroke.getKeyStroke(KeyEvent.VK_T, InputEvent.CTRL_DOWN_MASK));
+        return action;
+    }
+
+    /**
+     * The pull the configuration does not do: "Pull with Rebase" while pulls merge, "Pull with Merge" while
+     * they rebase. Call {@link #updatePullMode} to read the mode again (e.g. when the menu opens).
+     */
+    public static RemoteAction pullOtherWay(GitService git, RepositoriesPane pane, Runnable afterwards) {
+        RemoteAction action = new RemoteAction(git, pane, RemoteOperation.Kind.PULL, afterwards,
+                Messages.get("menu.remote.pullRebase"));
+        action.otherWay = true;
+        action.putValue(MNEMONIC_KEY, KeyEvent.VK_R);
+        pane.addOpenListener(opened -> action.updatePullMode());
         return action;
     }
 
@@ -63,10 +83,41 @@ public final class RemoteAction extends AbstractAction {
         pane.addOpenListener(opened -> setEnabled(opened.isPresent()));
     }
 
+    /** Reads in the background whether pulls rebase and names the action after the other way. */
+    public void updatePullMode() {
+        if (!otherWay) {
+            return;
+        }
+        pane.openedRepository().ifPresent(repo -> new SwingWorker<Boolean, Void>() {
+            @Override
+            protected Boolean doInBackground() {
+                return git.pullRebases(repo);
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    rebases = get();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return;
+                } catch (ExecutionException e) {
+                    rebases = false; // unknown: offer the rebase, the usual wish
+                }
+                putValue(NAME, Messages.get(rebases ? "menu.remote.pullMerge" : "menu.remote.pullRebase"));
+                putValue(MNEMONIC_KEY, rebases ? KeyEvent.VK_G : KeyEvent.VK_R);
+            }
+        }.execute());
+    }
+
     @Override
     public void actionPerformed(ActionEvent e) {
         pane.openedRepository().ifPresent(repo -> {
-            new RemoteOperation(git, pane).run(kind, repo);
+            if (otherWay) {
+                new RemoteOperation(git, pane).runPull(repo, !rebases);
+            } else {
+                new RemoteOperation(git, pane).run(kind, repo);
+            }
             afterwards.run();
         });
     }

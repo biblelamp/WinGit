@@ -10,10 +10,13 @@ import javax.swing.Action;
 import javax.swing.JMenu;
 import javax.swing.JMenuBar;
 import javax.swing.JMenuItem;
+import javax.swing.event.MenuEvent;
+import javax.swing.event.MenuListener;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 
 import cz.wingit.ui.Messages;
+import cz.wingit.ui.remote.RemoteAction;
 import cz.wingit.ui.reposettings.RepositorySettingsAction;
 
 /**
@@ -24,6 +27,7 @@ public final class MainMenuBar extends JMenuBar {
     private static final long serialVersionUID = 1L;
 
     private final JMenu repositoryMenu;
+    private final JMenu remoteMenu;
     private final Action removeRepository;
 
     public MainMenuBar(Action addOrCreateRepository, Action cloneRepository, Action closeRepository,
@@ -76,11 +80,43 @@ public final class MainMenuBar extends JMenuBar {
         add(branch);
 
         JMenu remote = new JMenu(Messages.get("menu.remote"));
+        remoteMenu = remote;
         remote.setMnemonic(KeyEvent.VK_M);
         remote.add(fetch);
         remote.add(pull);
         remote.add(push);
         add(remote);
+    }
+
+    /**
+     * Adds the pull of the other way (with rebase, or with merge) right below Pull; its name is read again
+     * whenever the Remote menu opens.
+     */
+    public void addPullOtherWay(Action pull, RemoteAction otherWay) {
+        int index = remoteMenu.getMenuComponentCount();
+        for (int i = 0; i < remoteMenu.getMenuComponentCount(); i++) {
+            if (remoteMenu.getMenuComponent(i) instanceof JMenuItem item && item.getAction() == pull) {
+                index = i + 1;
+                break;
+            }
+        }
+        remoteMenu.insert(otherWay, index);
+        remoteMenu.addMenuListener(new MenuListener() {
+            @Override
+            public void menuSelected(MenuEvent e) {
+                otherWay.updatePullMode();
+            }
+
+            @Override
+            public void menuDeselected(MenuEvent e) {
+                // nothing to do
+            }
+
+            @Override
+            public void menuCanceled(MenuEvent e) {
+                // nothing to do
+            }
+        });
     }
 
     /** Adds Settings… to the Repository menu, in its own group just above Exit. */
@@ -117,13 +153,14 @@ public final class MainMenuBar extends JMenuBar {
         repositoryMenu.insertSeparator(exitIndex + 1);
     }
 
-    /** Help menu, last on the bar: website, report an issue, About. */
-    public void addHelpMenu(Action website, Action reportIssue, Action about) {
+    /** Help menu, last on the bar: website, report an issue, check for updates, About. */
+    public void addHelpMenu(Action website, Action reportIssue, Action checkForUpdates, Action about) {
         JMenu help = new JMenu(Messages.get("menu.help"));
         help.setMnemonic(KeyEvent.VK_H);
         help.add(website);
         help.add(reportIssue);
         help.addSeparator();
+        help.add(checkForUpdates);
         help.add(about);
         add(help);
     }

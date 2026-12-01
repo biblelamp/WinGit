@@ -53,6 +53,28 @@ class RepositorySettingsDialogTest {
     }
 
     @Test
+    void pullModeOffersTheSettingsOneAndKnowsWhatChanged() throws Exception {
+        onEdt(() -> {
+            dialog = new RepositorySettingsDialog(null, new DefaultGitService(new GitCli()), repo, Optional.empty());
+            dialog.showPull(Optional.of(true), Optional.empty());
+            assertThat(dialog.pullBox().getSelectedIndex()).isZero();
+            assertThat(dialog.pullBox().getItemAt(0)).isEqualTo(Messages.format("repoSettings.pull.inheritFrom",
+                    Messages.get("settings.pull.rebase")));
+            assertThat(dialog.pullChanged()).isFalse();
+
+            dialog.pullBox().setSelectedIndex(1);
+            assertThat(dialog.chosenPull()).contains(false);
+            assertThat(dialog.pullChanged()).isTrue();
+
+            dialog.showPull(Optional.empty(), Optional.of(true));
+            assertThat(dialog.pullBox().getSelectedIndex()).isEqualTo(2);
+            dialog.pullBox().setSelectedIndex(0);
+            assertThat(dialog.chosenPull()).isEmpty();
+            assertThat(dialog.pullChanged()).isTrue();
+        });
+    }
+
+    @Test
     void withoutOwnKeyTheApplicationSettingApplies() throws Exception {
         onEdt(() -> {
             dialog = new RepositorySettingsDialog(null, new DefaultGitService(new GitCli()), repo, Optional.empty());

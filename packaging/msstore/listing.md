@@ -35,19 +35,28 @@ WinGit is an early but working version, developed in the open at https://github.
 
 ### What's new in this version
 
+Version 0.5.0:
+- Conflicts: while a merge, rebase, cherry-pick or revert waits for you, a strip above the Files list says what is in progress and how many files still have conflicts, with buttons to finish or abort it
+- A file with conflicts is shown side by side, one branch on the left and the other on the right; above each conflict choose what to keep: one side or both
+- For the whole file: take one branch's version, mark it as resolved, or open it in an editor; a file deleted on one side can be kept or deleted
+- Search in a diff: the previous / next match arrows are enabled only when there is something to search for
+- Help menu: "Check for Updates…" tells whether a newer WinGit is out and opens its release page
+- Pull with rebase: choose in Settings (or for one repository) whether a pull joins the commits with a merge or puts yours on top of the others; Remote → "Pull with Rebase" does it once
+- With rebase, Git itself puts your uncommitted changes aside and brings them back (--autostash), so a pull with nothing new no longer asks about them
+
 Version 0.4.3:
 - The history in the main window shows the latest 50 commits; below them a link opens the history window with the whole history
-- The Files list shows the number of its files in the title (after the filter, if any); the "?" next to it explains what the list contains
+- The Files list shows its file count in the title; the "?" next to it explains the list
 - An empty Files list now says "No changed files"
-- Clear push and pull errors with a one-click fix: when the server has new commits, WinGit offers to pull and push again; when local changes are in the way of a pull, it puts them aside, pulls and brings them back
+- Clear push and pull errors with a one-click fix: pull and push again when the server has new commits; set local changes aside, pull and bring them back
 - Pull conflicts, a branch that is not on the server yet, a protected branch and "nothing to push or pull" are explained in plain words
 - The global Git user (name and e-mail) can be changed in Settings; before the first commit without it, WinGit asks for it
 - A repository can be opened in Explorer or in a terminal (Git Bash, Windows Terminal or PowerShell); a file can be shown in Explorer
 - New files can be ignored from the Files list: its file name, all files with its extension or its folder is added to .gitignore
-- The diff context menu (Copy, Select All, Find in Diff) is now in the language chosen in WinGit, not in the system language
+- The diff context menu is now in WinGit's language, not the system language
 - Settings: choose which Git program WinGit runs (by default git from PATH); its version is shown and checked at once
 - Improved design of the Settings window
-- Commit context menu in the main window: open the commit in the history window, create a branch from it, copy its id or message
+- Commit context menu: open in the history window, create a branch, copy the id or message
 
 Version 0.4.2:
 - Switching to another branch when your uncommitted changes are in the way: WinGit offers to stash them, switch and bring them back
@@ -122,10 +131,14 @@ Version 0.3.0:
 ### Product features
 
 - Commit history graph with branches, merges and tags
+- History window that opens even 100,000+ commits at once, with a filter by message, author, id, branch or tag
 - Side-by-side diff with syntax highlighting
 - Stage, unstage or discard files before you commit
 - Commit, push, pull and fetch without the command line
+- Failed push or pull explained in plain words, with a one-click fix
 - Create, rename, delete and merge branches
+- Before a merge, see the incoming commits, the history after it and any conflicts in advance
+- Switch branches with uncommitted changes: WinGit stashes them, switches and brings them back
 - Clone repositories, manage tags and stashes
 - All your repositories in one list, the changed ones stand out
 - Background fetch shows new commits from your remotes
@@ -174,19 +187,28 @@ WinGit — ранняя, но уже рабочая версия; разрабо
 
 ### Что нового в этой версии
 
+Версия 0.5.0:
+- Конфликты: пока слияние, rebase, cherry-pick или revert ждёт вас, полоса над списком «Файлы» показывает, что идёт и сколько файлов ещё с конфликтами, и даёт кнопки, чтобы завершить или прервать
+- Файл с конфликтами показан в две колонки: слева версия одной ветки, справа другой; над каждым конфликтом выберите, что оставить: одну сторону или обе
+- Для всего файла: взять версию одной из веток, отметить как решённый или открыть в редакторе; файл, удалённый в одной из веток, можно оставить или удалить
+- Поиск в сравнении: стрелки «предыдущее / следующее совпадение» активны, только когда введён текст для поиска
+- Меню «Справка»: «Проверить обновления…» сообщает, вышла ли новая версия WinGit, и открывает страницу релиза
+- Pull с rebase: в Настройках (или для одного репозитория) выберите, объединять ли коммиты при pull слиянием или ставить ваши поверх чужих; «Сервер → Забрать с rebase» делает это разово
+- При rebase Git сам откладывает незакоммиченные изменения и возвращает их обратно (--autostash), поэтому pull, когда на сервере нет ничего нового, больше о них не спрашивает
+
 Версия 0.4.3:
 - История в главном окне показывает последние 50 коммитов; ссылка под ними открывает окно со всей историей
-- Список «Файлы» показывает в заголовке число своих файлов (с учётом фильтра); значок «?» рядом объясняет, что в этом списке
+- Список «Файлы» показывает в заголовке число файлов; значок «?» рядом объясняет, что в нём
 - Пустой список «Файлы» теперь пишет «Нет изменённых файлов»
-- Понятные ошибки push и pull с исправлением в одну кнопку: если на сервере появились новые коммиты, WinGit предложит забрать их и отправить снова; если pull мешают локальные изменения, отложит их, заберёт коммиты и вернёт изменения
+- Понятные ошибки push и pull с исправлением в одну кнопку: забрать новые коммиты с сервера и отправить снова; отложить локальные изменения, сделать pull и вернуть их
 - Конфликты при pull, ветка, которой ещё нет на сервере, защищённая ветка и «нечего отправлять или забирать» объясняются простыми словами
 - Глобального пользователя Git (имя и e-mail) можно изменить в Настройках; если он не задан, WinGit спросит его перед первым коммитом
 - Репозиторий можно открыть в проводнике или в терминале (Git Bash, Windows Terminal или PowerShell), а файл — показать в проводнике
 - Новые файлы можно игнорировать прямо из списка «Файлы»: в .gitignore добавляется имя файла, все файлы с его расширением или его папка
-- Контекстное меню сравнения («Копировать», «Выделить всё», «Найти в diff») теперь на языке, выбранном в WinGit, а не на языке системы
+- Контекстное меню сравнения теперь на языке WinGit, а не системы
 - Настройки: выбор программы Git, которую запускает WinGit (по умолчанию git из PATH); её версия показывается и проверяется сразу
 - Улучшен дизайн окна настроек
-- Контекстное меню коммита в главном окне: открыть коммит в окне истории, создать от него ветку, скопировать его id или сообщение
+- Контекстное меню коммита: открыть в окне истории, создать ветку, скопировать id или сообщение
 
 Версия 0.4.2:
 - Переход на другую ветку, когда мешают незакоммиченные изменения: WinGit предложит отложить их, переключиться и вернуть изменения обратно
@@ -261,10 +283,14 @@ WinGit — ранняя, но уже рабочая версия; разрабо
 ### Функции продукта
 
 - Граф истории коммитов с ветками, слияниями и тегами
+- Окно истории сразу открывает даже 100 000+ коммитов, с фильтром по сообщению, автору, id, ветке или тегу
 - Сравнение версий бок о бок с подсветкой синтаксиса
 - Добавление файлов в индекс, удаление из индекса и отмена изменений перед коммитом
 - Commit, push, pull и fetch без командной строки
+- Неудачный push или pull объясняется простыми словами, с исправлением в одну кнопку
 - Создание, переименование, удаление и слияние веток
+- Перед слиянием видно входящие коммиты, историю после него и возможные конфликты
+- Переключение веток с незакоммиченными изменениями: WinGit отложит их, переключится и вернёт
 - Клонирование репозиториев, работа с тегами и stash
 - Все репозитории в одном списке, изменённые сразу видны
 - Фоновый fetch показывает новые коммиты из удалённых репозиториев
@@ -313,19 +339,28 @@ WinGit je raná, ale funkční verze, vyvíjená otevřeně na https://github.co
 
 ### Co je nového v této verzi
 
+Verze 0.5.0:
+- Konflikty: dokud na vás čeká merge, rebase, cherry-pick nebo revert, pruh nad seznamem Soubory ukazuje, co probíhá a kolik souborů má ještě konflikty, s tlačítky pro dokončení nebo přerušení
+- Soubor s konflikty je zobrazený ve dvou sloupcích: vlevo verze jedné větve, vpravo druhé; nad každým konfliktem vyberte, co ponechat: jednu stranu nebo obě
+- Pro celý soubor: vzít verzi jedné z větví, označit jako vyřešený nebo otevřít v editoru; soubor smazaný v jedné z větví lze ponechat nebo smazat
+- Hledání v porovnání: šipky „předchozí / další shoda“ jsou aktivní, jen když je zadaný text k hledání
+- Nabídka Nápověda: „Zkontrolovat aktualizace…“ zjistí, zda vyšla nová verze WinGit, a otevře stránku vydání
+- Pull s rebase: v Nastavení (nebo pro jeden repozitář) zvolte, zda pull spojí commity sloučením, nebo dá vaše nad ostatní; „Server → Stáhnout s rebase“ to udělá jednorázově
+- Při rebase Git necommitnuté změny sám odloží a pak vrátí zpět (--autostash), takže pull bez nových commitů se na ně už neptá
+
 Verze 0.4.3:
 - Historie v hlavním okně ukazuje posledních 50 commitů; odkaz pod nimi otevře okno s celou historií
-- Seznam Soubory ukazuje v titulku počet svých souborů (podle filtru); ikona „?“ vedle vysvětlí, co seznam obsahuje
+- Seznam Soubory ukazuje v titulku počet souborů; ikona „?“ vedle vysvětlí, co obsahuje
 - Prázdný seznam Soubory nyní píše „Žádné změněné soubory“
-- Srozumitelné chyby push a pull s opravou jedním tlačítkem: když má server nové commity, WinGit nabídne je stáhnout a odeslat znovu; když pullu překážejí místní změny, odloží je, stáhne commity a změny vrátí
+- Srozumitelné chyby push a pull s opravou jedním tlačítkem: stáhnout nové commity ze serveru a odeslat znovu; odložit místní změny, provést pull a vrátit je
 - Konflikty při pull, větev, která ještě není na serveru, chráněná větev a „není co odeslat nebo stáhnout“ jsou vysvětleny jednoduchými slovy
 - Globálního uživatele Gitu (jméno a e-mail) lze změnit v Nastavení; pokud není nastavený, WinGit se na něj zeptá před prvním commitem
 - Repozitář lze otevřít v Průzkumníkovi nebo v terminálu (Git Bash, Windows Terminal nebo PowerShell) a soubor zobrazit v Průzkumníkovi
 - Nové soubory lze ignorovat přímo ze seznamu Soubory: do .gitignore se přidá název souboru, všechny soubory s jeho příponou nebo jeho složka
-- Kontextová nabídka porovnání (Kopírovat, Vybrat vše, Najít v diffu) je nyní v jazyce zvoleném ve WinGit, ne v jazyce systému
+- Kontextová nabídka porovnání je nyní v jazyce WinGit, ne systému
 - Nastavení: výběr programu Git, který WinGit spouští (výchozí je git z PATH); jeho verze se hned zobrazí a ověří
 - Vylepšený vzhled okna Nastavení
-- Kontextová nabídka commitu v hlavním okně: otevřít commit v okně historie, vytvořit z něj větev, zkopírovat jeho ID nebo zprávu
+- Kontextová nabídka commitu: otevřít v okně historie, vytvořit větev, zkopírovat ID nebo zprávu
 
 Verze 0.4.2:
 - Přepnutí na jinou větev, když překážejí necommitnuté změny: WinGit nabídne je odložit, přepnout a změny vrátit zpět
@@ -400,10 +435,14 @@ Verze 0.3.0:
 ### Funkce produktu
 
 - Graf historie commitů s větvemi, slučováním a tagy
+- Okno historie otevře hned i 100 000+ commitů, s filtrem podle zprávy, autora, ID, větve nebo tagu
 - Porovnání verzí vedle sebe se zvýrazněním syntaxe
 - Přidání souborů do stage, odebrání ze stage nebo zahození změn před commitem
 - Commit, push, pull a fetch bez příkazového řádku
+- Nepovedený push nebo pull vysvětlený jednoduchými slovy, s opravou jedním tlačítkem
 - Vytváření, přejmenování, mazání a slučování větví
+- Před slučováním uvidíte příchozí commity, historii po něm a případné konflikty předem
+- Přepnutí větve s necommitnutými změnami: WinGit je odloží, přepne a vrátí zpět
 - Klonování repozitářů, správa tagů a stashů
 - Všechny repozitáře v jednom seznamu, změněné jsou hned vidět
 - Fetch na pozadí ukazuje nové commity ze vzdálených repozitářů

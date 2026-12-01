@@ -3,6 +3,7 @@ package cz.wingit.ui.main;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.Rectangle;
+import java.awt.event.ActionEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.nio.file.Path;
@@ -36,6 +37,7 @@ import cz.wingit.ui.diff.DiffPane;
 import cz.wingit.ui.diff.DiffWindow;
 import cz.wingit.ui.files.FileAction;
 import cz.wingit.ui.files.IgnoreMenu;
+import cz.wingit.ui.files.MergeBanner;
 import cz.wingit.ui.files.ShowInFolderAction;
 import cz.wingit.ui.files.FilesPane;
 import cz.wingit.ui.history.HistoryPane;
@@ -161,10 +163,11 @@ public final class MainWindow extends JFrame {
                 newTag, pushTag, renameTag, deleteTag, List.of(stash, applyStash, popStash, deleteStash),
                 stage, unstage, discard, deleteFiles);
         menuBar.addHelpMenu(HelpActions.website(this), HelpActions.reportIssue(this),
-                HelpActions.about(this, git, () -> version));
+                HelpActions.checkForUpdates(this, () -> version), HelpActions.about(this, git, () -> version));
         RepositorySettingsAction repositorySettings = new RepositorySettingsAction(repositoriesPane, git,
                 () -> globalSshKey.get());
         menuBar.addRepositorySettingsAction(repositorySettings);
+        menuBar.addPullOtherWay(pull, RemoteAction.pullOtherWay(git, repositoriesPane, refresh));
         repositoriesPane.addContextAction(repositorySettings);
         Action openFolder = OpenRepositoryAction.folder(repositoriesPane);
         Action openTerminal = OpenRepositoryAction.terminal(repositoriesPane);
@@ -172,6 +175,11 @@ public final class MainWindow extends JFrame {
         repositoriesPane.addContextAction(openFolder);
         repositoriesPane.addContextAction(openTerminal, false);
         commitAction.setOpenRepositorySettings(repositorySettings::open); // the Git user icon of the commit dialog
+        MergeBanner mergeBanner = new MergeBanner(git, filesPane,
+                () -> commitAction.actionPerformed(new ActionEvent(this, ActionEvent.ACTION_PERFORMED, "finish")),
+                refresh);
+        filesPane.setBanner(mergeBanner);
+        diffPane.setAfterChange(refresh);
         setJMenuBar(menuBar);
         filesPane.installContextActions(deleteFiles, stage, unstage, null, discard, deleteFiles, null,
                 new IgnoreMenu(git, filesPane, refresh), new ShowInFolderAction(filesPane));
@@ -186,6 +194,7 @@ public final class MainWindow extends JFrame {
             openedRepository = opened;
             updateTitle();
             diffPane.showRepository(opened);
+            mergeBanner.clear();
             filesPane.showRepository(opened);
             branchesPane.showRepository(opened);
             historyPane.showRepository(opened);

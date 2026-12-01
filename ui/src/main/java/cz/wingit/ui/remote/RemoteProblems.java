@@ -30,8 +30,11 @@ final class RemoteProblems {
     private final GitService git;
     private final Component parent;
     private final Path workTree;
+    /** How the failed pull was to join the commits ({@link GitService#pull}); null as configured. */
+    private final Boolean rebase;
 
-    RemoteProblems(RemoteOperation operation, GitService git, Component parent, Path workTree) {
+    RemoteProblems(RemoteOperation operation, GitService git, Component parent, Path workTree, Boolean rebase) {
+        this.rebase = rebase;
         this.operation = operation;
         this.git = git;
         this.parent = parent;
@@ -126,7 +129,8 @@ final class RemoteProblems {
         }
         StashedPull[] result = {null};
         RemoteOperation.Attempt attempt = operation.attempt(RemoteOperation.Kind.PULL.title(), workTree,
-                (credentials, progress) -> result[0] = git.pullWithStash(workTree, credentials, progress, untracked));
+                (credentials, progress) -> result[0] = git.pullWithStash(workTree, credentials, progress, untracked,
+                        rebase));
         if (attempt.error() != null) {
             return handle(RemoteOperation.Kind.PULL, attempt.error());
         }

@@ -100,6 +100,18 @@ public final class RemoteOperation {
      * @return {@code true} if the operation succeeded
      */
     public boolean run(Kind kind, Path workTree) {
+        return run(kind, workTree, null);
+    }
+
+    /**
+     * {@link #run(Kind, Path)} for a pull that rebases ({@code true}) or merges ({@code false}) whatever is
+     * configured; {@code null} as configured.
+     */
+    public boolean runPull(Path workTree, Boolean rebase) {
+        return run(Kind.PULL, workTree, rebase);
+    }
+
+    private boolean run(Kind kind, Path workTree, Boolean rebase) {
         boolean[] changed = {true};
         Attempt attempt = attempt(kind.title(), workTree, (credentials, progress) -> {
             switch (kind) {
@@ -110,13 +122,13 @@ public final class RemoteOperation {
                     changed[0] = git.push(workTree, credentials, progress);
                     break;
                 default:
-                    changed[0] = git.pull(workTree, credentials, progress);
+                    changed[0] = git.pull(workTree, credentials, progress, rebase);
                     break;
             }
         });
         if (attempt.error() != null) {
             // explained, and where one click fixes it (pull first, put changes aside, ...) offered
-            return new RemoteProblems(this, git, parent, workTree).handle(kind, attempt.error());
+            return new RemoteProblems(this, git, parent, workTree, rebase).handle(kind, attempt.error());
         }
         if (attempt.succeeded() && !changed[0] && kind != Kind.FETCH) {
             Dialogs.showInfo(parent, kind.title(),

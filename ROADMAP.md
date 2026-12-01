@@ -10,9 +10,11 @@ clarity for Git newcomers first, power-user features second.
 
 - Repositories: open, create, clone, remove from the list; open in Explorer (file manager)
   or in a terminal (Git Bash, Windows Terminal or PowerShell).
-- Panes: files, branches, history with commit graph, diff.
-- Working tree: stage / unstage / discard whole files, commit. The Files list shows in its
-  title how many files it lists (after the filter), a "?" explains what it contains, an
+- Panes: files, branches, history with commit graph, diff. The window title shows the
+  repository name and folder and the WinGit version.
+- Working tree: stage / unstage / discard whole files, commit; renamed files are shown as
+  renames (the old name in the tooltip). The Files list shows in its
+  title how many files it lists (after the filter), an "i" icon explains what it contains, an
   empty list says "No changed files"; a file can be shown in Explorer; new files can be
   ignored from the context menu (by name, extension or folder, added to `.gitignore`).
 - Commit dialog: an unfinished message is kept as a draft per repository and offered
@@ -34,7 +36,10 @@ clarity for Git newcomers first, power-user features second.
   at once; details, changed files and diff of the selected commit; a filter by message,
   author, hash, branch or tag; a double-click on a branch switches to it; the window
   remembers its size, position and pane sizes.
-- Remote: fetch (manual and background), pull, push, credential prompt; remotes are listed
+- Remote: fetch (manual and background), pull (merge or rebase, chosen in Settings or per
+  repository; Remote → Pull with Rebase / with Merge does the other way once; a rebase puts
+  uncommitted changes aside and brings them back itself, `--autostash`), push,
+  credential prompt; remotes are listed
   with their address in the branches tree; commits not pulled yet are counted in the
   repository list and shown in the history.
 - Branches: create (the dialog shows the commit the branch starts from), rename and delete,
@@ -46,6 +51,13 @@ clarity for Git newcomers first, power-user features second.
 - Merge window: incoming commits and the number of changed files, a small picture of the
   history after the merge, conflicts predicted in advance (with their files), fast-forward
   or always a merge commit, a warning about uncommitted changes; abort merge.
+- Conflicts: while a merge, rebase, cherry-pick or revert waits for the user, a strip above
+  the Files list says what is in progress (with branch names) and how many files still have
+  conflicts, with Finish Merge… / Continue and Abort. A file with conflicts is shown side by
+  side, the target branch on the left and the incoming one on the right; above each conflict
+  buttons keep one side or both (the file keeps its encoding and line endings; the last
+  conflict resolved marks the file as resolved). For the whole file: take one side's version,
+  mark as resolved, open in an editor; a file deleted on one side can be kept or deleted.
 - Tags: create, rename (also on the server), delete, push.
 - Stash: save (optionally with new files), apply, apply and delete, delete.
 - File watcher with automatic refresh.
@@ -58,7 +70,8 @@ clarity for Git newcomers first, power-user features second.
   an own SSH key of the repository.
 - Clear explanations of SSH errors and failed sign-ins, with what to do.
 - Clear push and pull errors with a one-click fix: the server has new commits (pull, then
-  push again); local changes in the way of a pull (put aside, pull, bring back); pull
+  push again); local changes in the way of a pull (put aside, pull, bring back; a pull with
+  rebase does this itself with `--autostash` and only asks about new files in the way); pull
   conflicts (abort the merge); a branch not on the server yet (push it); also a protected
   branch, a missing remote or URL, a detached HEAD, nothing to push or pull.
 - Help menu: About window (WinGit, Java and Git versions, copy button), website, issue reporting.
@@ -68,10 +81,11 @@ clarity for Git newcomers first, power-user features second.
 
 Known gaps:
 
-- No conflict resolution tools, although merge and pull can produce conflicts (WinGit lists
-  the conflicted files and can abort a merge, but resolving them needs an editor).
-- A pull that rebases (`pull.rebase`) and stops with conflicts has to be continued or
-  aborted in a terminal.
+- Conflicts: a place can only be resolved with one side or both; editing the merged lines by
+  hand needs an external editor, and the common base version (diff3) is not shown.
+- Rebase is started only by a pull (onto the branch's upstream); rebasing onto another branch,
+  interactive rebase, cherry-pick and revert are not started from WinGit (one that stopped
+  with conflicts can still be continued or aborted).
 
 ## Phase 0 — Before the first beta build
 
@@ -81,12 +95,13 @@ Everything without which a newcomer gets stuck or loses work.
    rendering.~~ Done in the history window: commits are read in portions in the background
    and shown as they come. The main window keeps a short overview of the latest 50 commits
    with a link to the history window (no full loading there: it would duplicate the window).
-2. **Conflict handling** — list conflicted files; "use mine" / "use theirs" /
+2. ~~**Conflict handling** — list conflicted files; "use mine" / "use theirs" /
    "mark as resolved"; open in an external editor; a clear banner
-   "merge in progress: resolve conflicts or abort". Already done: the merge window
-   predicts conflicts (with their files) before merging; a branch switch that ends in a
-   conflict can go back to the starting state; a merge or pull that stops with conflicts
-   lists the conflicted files and offers to abort.
+   "merge in progress: resolve conflicts or abort".~~ Done (0.5.0): the banner above the
+   Files list (merge, rebase, cherry-pick, revert: finish or continue, abort), a side-by-side
+   conflict view with a choice per conflict (one side or both) and for the whole file. Before:
+   the merge window predicts conflicts; a branch switch that ends in a conflict can go back;
+   a merge or pull that stops with conflicts lists the files and offers to abort.
 3. ~~**Stash** — save, apply, pop, drop.~~ Done.
 4. ~~**Amend last commit** — message and files; warn if already pushed.~~ Done: only for a commit
    not pushed yet (otherwise the option is off and says why).
@@ -116,13 +131,15 @@ Everything without which a newcomer gets stuck or loses work.
    do: other remotes, remove; push with branch and upstream choice;
    `--force-with-lease` with confirmation.
 7. **Convenience** — ~~add to `.gitignore` from the context menu~~, ~~open in file
-   manager / terminal~~ done; still to do: copy hash, external diff/merge tool.
+   manager / terminal~~, ~~copy hash and message~~ done; still to do: external diff/merge tool.
 
 ## Phase 2 — Medium term
 
-1. **Rebase** — regular and interactive (reorder, squash, reword), with
-   continue / abort.
-2. **Built-in three-way merge editor.**
+1. **Rebase** — regular and interactive (reorder, squash, reword). ~~Continue / abort a
+   rebase that stopped with conflicts~~, ~~pull with rebase~~ (Settings, Repository Settings,
+   Remote → Pull with Rebase) done.
+2. **Built-in three-way merge editor** — the base version, the result editable in place
+   (today: one side or both per conflict, or an external editor).
 3. **Reflog** presented as "recover lost work".
 4. Submodules, Git LFS, worktrees.
 5. Commit signing (GPG / SSH), visible hook output.

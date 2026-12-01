@@ -11,9 +11,12 @@ import cz.wingit.core.log.CommitDetails;
 import cz.wingit.core.log.CommitFile;
 import cz.wingit.core.log.CommitInfo;
 import cz.wingit.core.log.HistoryReader;
+import cz.wingit.core.merge.ConflictFile;
+import cz.wingit.core.merge.ConflictText;
 import cz.wingit.core.merge.MergeConflicts;
 import cz.wingit.core.merge.MergePreview;
 import cz.wingit.core.merge.MergeResult;
+import cz.wingit.core.merge.MergeState;
 import cz.wingit.core.refs.RepositoryRefs;
 import cz.wingit.core.refs.Stash;
 import cz.wingit.core.refs.StashedPull;
@@ -284,6 +287,47 @@ public interface GitService {
      * @throws GitCommandException if there is no merge to abort or Git cannot restore the state
      */
     void abortMerge(Path workTree);
+
+    /** The merge, rebase, cherry-pick or revert in progress (waiting for conflicts to be resolved), if any. */
+    Optional<MergeState> mergeState(Path workTree);
+
+    /**
+     * A file with a conflict as the conflict view shows it: which sides have it and its conflicts.
+     *
+     * @throws GitException if the repository or the file cannot be read
+     */
+    ConflictFile conflictFile(Path workTree, String path);
+
+    /**
+     * Resolves conflict number {@code index} (0-based) of the file on disk with {@code choice}; the file's
+     * other bytes (encoding, line endings) stay as they are. When no conflict is left, the file is marked as
+     * resolved ({@code git add}).
+     *
+     * @param expectedCount how many conflicts the file had when it was shown; if it has another number now,
+     *                      nothing is changed
+     * @throws GitException if the file changed meanwhile or cannot be written
+     */
+    void resolveConflict(Path workTree, String path, int index, int expectedCount, ConflictText.Choice choice);
+
+    /**
+     * Resolves the whole file with one side: the target ("ours") or the source ("theirs") version, and marks
+     * it as resolved; if that side deleted the file, it is deleted.
+     */
+    void takeConflictSide(Path workTree, String path, boolean target);
+
+    /** Marks files as resolved as they are on disk ({@code git add}; a file not on disk as deleted). */
+    void markResolved(Path workTree, List<String> paths);
+
+    /**
+     * Continues a rebase, cherry-pick or revert after its conflicts were resolved (no editor is opened).
+     *
+     * @throws GitMergeConflictException if it stopped again with new conflicts
+     * @throws IllegalArgumentException  for a merge (it is finished with a commit)
+     */
+    void continueOperation(Path workTree, MergeState.Kind kind);
+
+    /** Abandons the operation in progress and restores the state before it ({@code --abort}). */
+    void abortOperation(Path workTree, MergeState.Kind kind);
 
     /**
      * Creates the local branch {@code name} at the current commit and, if {@code checkout}, switches
@@ -635,7 +679,38 @@ public interface GitService {
      *                                    the usual reasons (e.g. local changes in the way)
      * @throws GitCancelledException      if the calling thread is interrupted
      */
-    boolean pull(Path workTree, Credentials credentials, Consumer<String> progress);
+    default boolean pull(Path workTree, Credentials credentials, Consumer<String> progress) {
+        return pull(workTree, credentials, progress, null);
+    }
+
+    /**
+     * {@link #pull(Path, Credentials, Consumer)} that merges or rebases as asked, whatever is configured.
+     *
+     * @param rebase {@code true}: put the local commits on top of the pulled ones ({@code --rebase});
+     *               {@code false}: merge ({@code --no-rebase}); {@code null}: as configured
+     *               ({@link #pullRebases}), merging if nothing is. A rebase puts uncommitted changes aside
+     *               and brings them back ({@code --autostash}); if they clash with the pulled commits, they
+     *               stay in the stash and the files show conflicts.
+     */
+    boolean pull(Path workTree, Credentials credentials, Consumer<String> progress, Boolean rebase);
+
+    /**
+     * Whether a pull of the current branch rebases: {@code branch.<name>.rebase}, else {@code pull.rebase}
+     * (repository, global or system configuration); {@code false} if neither is set.
+     */
+    boolean pullRebases(Path workTree);
+
+    /** {@code pull.rebase} of the global Git configuration; empty if not set. */
+    Optional<Boolean> globalPullRebase();
+
+    /** Sets {@code pull.rebase} in the global Git configuration. */
+    void setGlobalPullRebase(boolean rebase);
+
+    /** {@code pull.rebase} of the repository's own configuration; empty if it does not set it. */
+    Optional<Boolean> repositoryPullRebase(Path workTree);
+
+    /** Sets {@code pull.rebase} for the repository only; empty removes it, so the global setting applies. */
+    void setRepositoryPullRebase(Path workTree, Optional<Boolean> rebase);
 
     /**
      * {@link #pull} for when local changes are in the way: puts them aside as a stash
@@ -646,8 +721,14 @@ public interface GitService {
      * @throws GitAuthenticationException if the remote needs (other) credentials
      * @throws GitCancelledException      if the calling thread is interrupted
      */
+    default StashedPull pullWithStash(Path workTree, Credentials credentials, Consumer<String> progress,
+                                      boolean includeUntracked) {
+        return pullWithStash(workTree, credentials, progress, includeUntracked, null);
+    }
+
+    /** {@link #pullWithStash(Path, Credentials, Consumer, boolean)} with {@code rebase} as for {@link #pull}. */
     StashedPull pullWithStash(Path workTree, Credentials credentials, Consumer<String> progress,
-                              boolean includeUntracked);
+                              boolean includeUntracked, Boolean rebase);
 
     /**
      * Deletes branch {@code branch} on the server of {@code remote} ({@code git push --delete}); the

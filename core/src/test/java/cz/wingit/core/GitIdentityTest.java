@@ -75,6 +75,22 @@ class GitIdentityTest {
     }
 
     @Test
+    void readsAndWritesTheGlobalPullMode() throws Exception {
+        Path config = tempDir.resolve("pull-gitconfig");
+        Map<String, String> env = Map.of("GIT_CONFIG_GLOBAL", config.toString());
+        GitCli cli = new GitCli();
+        Path home = Path.of(System.getProperty("user.home"));
+
+        assertThat(DefaultGitService.readPullRebase(cli, home, "--global", env)).isEmpty();
+        DefaultGitService.writeGlobalPullRebase(cli, true, env);
+        assertThat(DefaultGitService.readPullRebase(cli, home, "--global", env)).contains(true);
+        DefaultGitService.writeGlobalPullRebase(cli, false, env);
+        assertThat(DefaultGitService.readPullRebase(cli, home, "--global", env)).contains(false);
+        assertThat(DefaultGitService.parseRebase("merges")).isTrue();
+        assertThat(DefaultGitService.parseRebase("no")).isFalse();
+    }
+
+    @Test
     void parsesScopedOutput() {
         String out = "global" + '\0' + "user.name\nJana" + '\0' + "global" + '\0' + "user.email\nj@a.invalid" + '\0'
                 + "local" + '\0' + "user.name\nJana W." + '\0';

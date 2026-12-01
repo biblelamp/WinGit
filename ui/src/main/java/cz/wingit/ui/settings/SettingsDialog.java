@@ -75,6 +75,11 @@ final class SettingsDialog extends JDialog {
     private final transient GitService git;
     /** The global Git user as read; {@code null} until read or if it could not be read (then not editable). */
     private transient GitIdentity readIdentity;
+    /** How pulls join the commits: 0 merge, 1 rebase ({@code pull.rebase} of the global configuration). */
+    private final JComboBox<String> pullBox = new JComboBox<>(new String[] {
+        Messages.get("settings.pull.merge"), Messages.get("settings.pull.rebase")});
+    /** {@code pull.rebase} as read ({@code false} if not set); {@code null} until read or if it cannot be read. */
+    private transient Boolean readPullRebase;
     private transient Preferences result;
 
     /**
@@ -86,6 +91,7 @@ final class SettingsDialog extends JDialog {
         this.git = git;
         this.gitExecutableField = new GitExecutableField(git, this::updateOkButton);
         readIdentity(git);
+        readPullMode(git);
         languageBox.setSelectedItem(saved.appearance().language());
         languageBox.setRenderer(new DefaultListCellRenderer() {
             private static final long serialVersionUID = 1L;
@@ -177,19 +183,24 @@ final class SettingsDialog extends JDialog {
         form.add(fetchRow, c);
         addNote(form, c, 7, new JLabel(Messages.get("settings.fetch.note")));
 
-        addSection(form, c, 9, Messages.get("settings.gitExe.header"), false);
-        addRow(form, c, 10, "settings.gitExe.path", gitExecutableField);
-        addFieldStatus(form, c, 11, gitExecutableField.statusLabel());
-        addNote(form, c, 12, new JLabel(Messages.get("settings.gitExe.note")));
+        addSection(form, c, 9, Messages.get("settings.pull.header"), false);
+        addRow(form, c, 10, "settings.pull.mode", pullBox);
+        addNote(form, c, 11, new JLabel(Messages.get("settings.pull.note")));
+        addNote(form, c, 12, new JLabel(Messages.get("settings.pull.autostash")));
 
-        addSection(form, c, 14, Messages.get("settings.git.header"), false);
-        addRow(form, c, 15, "settings.git.name", nameField);
-        addRow(form, c, 16, "settings.git.email", emailField);
-        addNote(form, c, 17, new JLabel(Messages.get("settings.git.note")));
+        addSection(form, c, 13, Messages.get("settings.gitExe.header"), false);
+        addRow(form, c, 14, "settings.gitExe.path", gitExecutableField);
+        addFieldStatus(form, c, 15, gitExecutableField.statusLabel());
+        addNote(form, c, 16, new JLabel(Messages.get("settings.gitExe.note")));
 
-        addSection(form, c, 19, Messages.get("settings.ssh.header"), false);
-        addRow(form, c, 20, "settings.ssh.key", sshKeyField);
-        addNote(form, c, 21, new JLabel(Messages.get("settings.ssh.note")));
+        addSection(form, c, 18, Messages.get("settings.git.header"), false);
+        addRow(form, c, 19, "settings.git.name", nameField);
+        addRow(form, c, 20, "settings.git.email", emailField);
+        addNote(form, c, 21, new JLabel(Messages.get("settings.git.note")));
+
+        addSection(form, c, 23, Messages.get("settings.ssh.header"), false);
+        addRow(form, c, 24, "settings.ssh.key", sshKeyField);
+        addNote(form, c, 25, new JLabel(Messages.get("settings.ssh.note")));
         return form;
     }
 
@@ -218,12 +229,16 @@ final class SettingsDialog extends JDialog {
         // the title, then a line to the right edge: it separates the sections
         JPanel heading = new JPanel(new GridBagLayout());
         GridBagConstraints h = new GridBagConstraints();
+        h.anchor = GridBagConstraints.WEST;
+        h.weightx = first ? 1 : 0; // alone (no line), the title would be centered
         heading.add(section, h);
         h.gridx = 1;
         h.weightx = 1;
         h.fill = GridBagConstraints.HORIZONTAL;
         h.insets = new Insets(0, 8, 0, 0);
-        heading.add(new JSeparator(), h);
+        if (!first) { // nothing above the top section to separate it from
+            heading.add(new JSeparator(), h);
+        }
         c.gridx = 0;
         c.gridy = row;
         c.gridwidth = 2;
@@ -282,6 +297,35 @@ final class SettingsDialog extends JDialog {
                 }
             }
         }.execute();
+    }
+
+    /** The choice is disabled until {@code pull.rebase} has been read (and stays so if it cannot be). */
+    private void readPullMode(GitService git) {
+        pullBox.setEnabled(false);
+        new SwingWorker<java.util.Optional<Boolean>, Void>() {
+            @Override
+            protected java.util.Optional<Boolean> doInBackground() {
+                return git.globalPullRebase();
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    readPullRebase = get().orElse(false);
+                    pullBox.setSelectedIndex(readPullRebase ? 1 : 0);
+                    pullBox.setEnabled(true);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                } catch (ExecutionException e) {
+                    // stays disabled
+                }
+            }
+        }.execute();
+    }
+
+    /** {@code true} if the pull mode was read and the user chose the other one. */
+    boolean pullModeChanged() {
+        return readPullRebase != null && readPullRebase != (pullBox.getSelectedIndex() == 1);
     }
 
     void showIdentity(GitIdentity global, String placeholder) {
@@ -357,18 +401,26 @@ final class SettingsDialog extends JDialog {
         }
         Preferences chosen = new Preferences(selection(), fetchSelection(), sshKeyField.key(),
                 gitExecutableField.executable());
-        if (!identityChanged()) {
+        boolean writeIdentity = identityChanged();
+        boolean writePull = pullModeChanged();
+        if (!writeIdentity && !writePull) {
             result = chosen;
             dispose();
             return;
         }
         String name = nameField.getText();
         String email = emailField.getText();
+        boolean rebase = pullBox.getSelectedIndex() == 1;
         okButton.setEnabled(false);
         new SwingWorker<Void, Void>() {
             @Override
             protected Void doInBackground() {
-                git.setGlobalIdentity(name, email);
+                if (writeIdentity) {
+                    git.setGlobalIdentity(name, email);
+                }
+                if (writePull) {
+                    git.setGlobalPullRebase(rebase);
+                }
                 return null;
             }
 
@@ -395,6 +447,10 @@ final class SettingsDialog extends JDialog {
 
     JRadioButton themeButton(Theme.Mode mode) {
         return themeButtons.get(mode);
+    }
+
+    JComboBox<String> pullBox() {
+        return pullBox;
     }
 
     JLabel restartHint() {

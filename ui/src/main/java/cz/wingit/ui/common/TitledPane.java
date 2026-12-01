@@ -32,7 +32,7 @@ public class TitledPane extends JPanel {
 
     /** Width of the help text, before HiDPI scaling. */
     private static final int HELP_WIDTH = 340;
-    /** How long the help tooltip stays while the mouse rests on the "?" (it is longer than usual tooltips). */
+    /** How long the help tooltip stays while the mouse rests on the "i" (it is longer than usual tooltips). */
     private static final int HELP_DISMISS_MS = 60_000;
 
     private final JPanel header = new JPanel(new BorderLayout()) {
@@ -50,10 +50,10 @@ public class TitledPane extends JPanel {
             return new Dimension(size.width, Math.max(size.height, withField));
         }
     };
-    /** Left side of the header: the title (or what replaced it) and the optional "?" after it. */
+    /** Left side of the header: the title (or what replaced it) and the optional "i" after it. */
     private final JPanel titleBox = new JPanel();
     private JComponent headerMain;
-    /** "?" after the title explaining the pane ({@link #setHelp}); {@code null} if none. */
+    /** "i" after the title explaining the pane ({@link #setHelp}); {@code null} if none. */
     private JButton help;
 
     public TitledPane(String title, JComponent content) {
@@ -90,7 +90,7 @@ public class TitledPane extends JPanel {
     }
 
     /**
-     * Puts a "?" after the title that explains what the pane shows: {@code text} (plain text, lines
+     * Puts an "i" after the title that explains what the pane shows: {@code text} (plain text, lines
      * separated by {@code \n}) appears when the mouse rests on it and, until closed, when it is clicked.
      */
     protected void setHelp(String text) {
@@ -99,6 +99,7 @@ public class TitledPane extends JPanel {
             help = new JButton(Icons.help());
             help.putClientProperty(FlatClientProperties.BUTTON_TYPE, FlatClientProperties.BUTTON_TYPE_TOOLBAR_BUTTON);
             help.setFocusable(false);
+            help.setContentAreaFilled(false); // just the icon, no hover or pressed background
             help.setMargin(new Insets(0, 2, 0, 2));
             help.getAccessibleContext().setAccessibleName(Messages.get("pane.help"));
             help.addMouseListener(new MouseAdapter() {
@@ -123,7 +124,7 @@ public class TitledPane extends JPanel {
         help.putClientProperty(HELP_HTML, html);
     }
 
-    /** Client property of the "?" with the HTML of its popup. */
+    /** Client property of the "i" with the HTML of its popup. */
     private static final String HELP_HTML = "wingit.helpHtml";
 
     private void showHelpPopup() {
@@ -141,7 +142,7 @@ public class TitledPane extends JPanel {
         return headerMain instanceof JLabel label ? label.getText() : "";
     }
 
-    /** The tooltip HTML of the "?" of {@link #setHelp}, {@code null} if the pane has none. */
+    /** The tooltip HTML of the "i" of {@link #setHelp}, {@code null} if the pane has none. */
     public String helpText() {
         return help == null ? null : help.getToolTipText();
     }
