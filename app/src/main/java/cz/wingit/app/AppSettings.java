@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Properties;
 
+import cz.wingit.ui.EditorFont;
 import cz.wingit.ui.Language;
 import cz.wingit.ui.Theme;
 import cz.wingit.ui.common.WindowLayout;
@@ -37,6 +38,8 @@ final class AppSettings {
     private static final String FETCH_MINUTES = "fetch.intervalMinutes";
     private static final String SSH_KEY = "ssh.key";
     private static final String GIT_EXECUTABLE = "git.executable";
+    private static final String DIFF_FONT_FAMILY = "diff.font.family";
+    private static final String DIFF_FONT_SIZE = "diff.font.size";
 
     private final Path file;
     private final Properties properties = new Properties();
@@ -236,9 +239,24 @@ final class AppSettings {
         }
     }
 
+    /** Font of the diff chosen in the Settings dialog; the default for missing or broken values. */
+    EditorFont editorFont() {
+        String family = properties.getProperty(DIFF_FONT_FAMILY, "");
+        int size = 0;
+        try {
+            String stored = properties.getProperty(DIFF_FONT_SIZE);
+            if (stored != null) {
+                size = EditorFont.clamp(Integer.parseInt(stored.trim()));
+            }
+        } catch (NumberFormatException e) {
+            // keep the default
+        }
+        return new EditorFont(family, size);
+    }
+
     /** Everything the Settings dialog edits. */
     Preferences preferences() {
-        return new Preferences(appearance(), fetchInterval(), sshKey(), gitExecutable());
+        return new Preferences(appearance(), fetchInterval(), sshKey(), gitExecutable(), editorFont());
     }
 
     /**
@@ -255,6 +273,17 @@ final class AppSettings {
                 () -> properties.remove(SSH_KEY));
         preferences.gitExecutable().ifPresentOrElse(git -> properties.setProperty(GIT_EXECUTABLE, git.toString()),
                 () -> properties.remove(GIT_EXECUTABLE));
+        EditorFont font = preferences.editorFont();
+        if (font.family().isEmpty()) {
+            properties.remove(DIFF_FONT_FAMILY);
+        } else {
+            properties.setProperty(DIFF_FONT_FAMILY, font.family());
+        }
+        if (font.size() == 0) {
+            properties.remove(DIFF_FONT_SIZE);
+        } else {
+            properties.setProperty(DIFF_FONT_SIZE, Integer.toString(font.size()));
+        }
         save();
     }
 

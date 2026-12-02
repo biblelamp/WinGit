@@ -23,6 +23,7 @@ import com.formdev.flatlaf.extras.FlatSVGUtils;
 import cz.wingit.core.GitService;
 import cz.wingit.core.repo.RepositoryList;
 import cz.wingit.core.status.FileChange;
+import cz.wingit.ui.EditorFont;
 import cz.wingit.ui.Messages;
 import cz.wingit.ui.common.FrameGeometry;
 import cz.wingit.ui.common.WindowLayout;
@@ -228,6 +229,7 @@ public final class MainWindow extends JFrame {
             setFetchInterval(chosen.fetch());
             git.setSshKey(chosen.sshKey());
             git.setGitExecutable(chosen.gitExecutable());
+            EditorFont.setCurrent(chosen.editorFont());
         };
         globalSshKey = () -> load.get().sshKey();
         SettingsAction settings = new SettingsAction(this, active, load, git, saveAndApply, restart);

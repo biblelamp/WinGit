@@ -103,7 +103,34 @@ final class DiffView extends JPanel {
             positionChoosers();
             fireNavigation();
         });
+        left.pairWith(right);
+        syncHorizontalScrolling(left.scrollPane().getHorizontalScrollBar(),
+                right.scrollPane().getHorizontalScrollBar());
         showMessage("");
+    }
+
+    /**
+     * Scrolling one side sideways scrolls the other by the same amount. The sides can be of different
+     * widths, so they keep their own models and copy the position; the narrower side stops at its end.
+     */
+    static void syncHorizontalScrolling(JScrollBar first, JScrollBar second) {
+        boolean[] syncing = { false };
+        follow(first, second, syncing);
+        follow(second, first, syncing);
+    }
+
+    private static void follow(JScrollBar source, JScrollBar target, boolean[] syncing) {
+        source.getModel().addChangeListener(e -> {
+            if (syncing[0]) {
+                return; // the change copied from the other side
+            }
+            syncing[0] = true;
+            try {
+                target.setValue(source.getValue());
+            } finally {
+                syncing[0] = false;
+            }
+        });
     }
 
     void showMessage(String text) {

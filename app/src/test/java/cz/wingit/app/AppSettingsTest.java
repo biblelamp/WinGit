@@ -11,6 +11,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import cz.wingit.ui.EditorFont;
 import cz.wingit.ui.Language;
 import cz.wingit.ui.Theme;
 import cz.wingit.ui.common.WindowLayout;
@@ -130,6 +131,25 @@ class AppSettingsTest {
         AppSettings.load(file).setPreferences(Preferences.DEFAULT);
         assertThat(AppSettings.load(file).sshKey()).isEmpty();
         assertThat(Files.readString(file, StandardCharsets.UTF_8)).doesNotContain("ssh.key");
+    }
+
+    @Test
+    void diffFontIsPersistedAndRemovedWithThePreferences() throws Exception {
+        Path file = tempDir.resolve("settings.properties");
+        Preferences withFont = Preferences.DEFAULT.withEditorFont(new EditorFont("Courier New", 16));
+
+        AppSettings.load(file).setPreferences(withFont);
+        assertThat(AppSettings.load(file).editorFont()).isEqualTo(new EditorFont("Courier New", 16));
+        assertThat(AppSettings.load(file).preferences()).isEqualTo(withFont);
+
+        AppSettings.load(file).setPreferences(Preferences.DEFAULT);
+        assertThat(AppSettings.load(file).editorFont()).isEqualTo(EditorFont.DEFAULT);
+        assertThat(Files.readString(file, StandardCharsets.UTF_8)).doesNotContain("diff.font");
+
+        Files.writeString(file, "diff.font.size=500\n", StandardCharsets.UTF_8);
+        assertThat(AppSettings.load(file).editorFont().size()).isEqualTo(EditorFont.MAX_SIZE);
+        Files.writeString(file, "diff.font.size=big\n", StandardCharsets.UTF_8);
+        assertThat(AppSettings.load(file).editorFont()).isEqualTo(EditorFont.DEFAULT);
     }
 
     @Test

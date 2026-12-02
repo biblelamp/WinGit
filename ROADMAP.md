@@ -24,7 +24,8 @@ clarity for Git newcomers first, power-user features second.
   first change; a double-click on a file opens its diff in a separate maximized window;
   search in the diff (Ctrl+F, F3 / Shift+F3); changed words within a line are highlighted,
   a strip beside the diff marks all changes of the file; its context menu (copy, select all,
-  find) follows the language of WinGit.
+  find) follows the language of WinGit. Both sides scroll sideways together and keep their rows
+  aligned; the text cursor is visible; the font and its size can be chosen in Settings.
 - History pane of the main window: a quick overview with the latest 50 commits, on purpose;
   below them a hint links to the history window with the whole history. A double-click on a
   commit opens the history window with that commit selected. A local branch and its remote
@@ -61,7 +62,8 @@ clarity for Git newcomers first, power-user features second.
 - Tags: create, rename (also on the server), delete, push.
 - Stash: save (optionally with new files), apply, apply and delete, delete.
 - File watcher with automatic refresh.
-- Settings dialog (sections with titles): language, theme, automatic fetch interval (or off),
+- Settings dialog (sections listed on the left, one page each): language, theme (light, dark,
+  contrast dark), the diff font, automatic fetch interval (or off),
   the Git program (git from PATH or a chosen git.exe, its version checked at once),
   SSH private key, the global Git user (editable). Before the first commit without a Git user, WinGit asks
   for one and saves it globally.
@@ -74,7 +76,8 @@ clarity for Git newcomers first, power-user features second.
   rebase does this itself with `--autostash` and only asks about new files in the way); pull
   conflicts (abort the merge); a branch not on the server yet (push it); also a protected
   branch, a missing remote or URL, a detached HEAD, nothing to push or pull.
-- Help menu: About window (WinGit, Java and Git versions, copy button), website, issue reporting.
+- Help menu: About window (WinGit, Java and Git versions, copy button), website, issue reporting,
+  check for updates.
 - User interface in English, Russian and Czech.
 - Distribution: GitHub Releases (Windows MSI and portable ZIP; Linux DEB, RPM and tar.gz),
   Microsoft Store, Chocolatey; packaging for other channels is prepared in `packaging/`.
@@ -114,7 +117,7 @@ Everything without which a newcomer gets stuck or loses work.
 6. **Settings** — ~~theme~~, ~~auto-fetch interval~~, ~~SSH key~~ done; the Git user
    is editable per repository (Repository Settings) and shown in the commit dialog;
    ~~editing the global user~~, ~~checking the user before the first commit~~,
-   ~~git executable~~ done.
+   ~~git executable~~, ~~diff font~~, ~~contrast dark theme~~ done.
 
 ## Phase 1 — Next releases: core client functionality
 
@@ -145,8 +148,8 @@ Everything without which a newcomer gets stuck or loses work.
 5. Commit signing (GPG / SSH), visible hook output.
 6. Repository groups, multiple open repositories (tabs), keyboard shortcuts.
 7. ~~Localization (Russian, Czech)~~ done; auto-update (the Microsoft Store and
-   Chocolatey already deliver updates; still to do: an update check for the MSI, ZIP and
-   Linux builds).
+   Chocolatey already deliver updates; ~~an update check (Help → Check for Updates)~~ done;
+   still to do: download and install the update from WinGit itself).
 8. macOS (DMG) builds in CI (Linux DEB/RPM builds are done); publish the packages prepared
    in `packaging/` to their channels.
 

@@ -8,3 +8,6 @@
 --linux-app-category vcs
 --linux-package-deps git
 --about-url https://wgit.cz/
+# Our own menu entry (linux/WinGit.desktop, a jpackage template): adds StartupWMClass, so docks and
+# panels (GNOME Dash to Dock, KDE) match the window to it and show the WinGit icon.
+--resource-dir src/jpackage/linux

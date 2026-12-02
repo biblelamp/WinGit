@@ -36,6 +36,22 @@ class DiffContextMenuTest {
     }
 
     @Test
+    void caretIsShownWhenTheReadOnlyDiffHasFocus() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            DiffSide side = new DiffSide(true);
+            javax.swing.text.JTextComponent area = side.textArea();
+            java.awt.event.FocusEvent gained = new java.awt.event.FocusEvent(area,
+                    java.awt.event.FocusEvent.FOCUS_GAINED);
+            for (java.awt.event.FocusListener listener : area.getFocusListeners()) {
+                listener.focusGained(gained);
+            }
+            assertThat(area.isEditable()).isFalse();
+            assertThat(area.getCaret().isVisible()).isTrue();
+            assertThat(area.getCaretColor().getAlpha()).isGreaterThan(0);
+        });
+    }
+
+    @Test
     void copyNeedsSelectionAndFindNeedsSearch() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             DiffSide side = new DiffSide(false);

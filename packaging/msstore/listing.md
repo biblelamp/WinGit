@@ -27,13 +27,21 @@ Commit, push, pull, branch and merge without the command line. Keep all your rep
 
 WinGit works with the Git you have installed and with your existing repositories, settings and credentials (Git Credential Manager, OpenSSH). It collects no data, needs no account and shows no ads.
 
-The interface is available in English, Russian and Czech, with a light or dark theme.
+The interface is available in English, Russian and Czech, with a light, dark or contrast dark theme.
 
 Requirements: Git for Windows must be installed (https://git-scm.com/download/win).
 
 WinGit is an early but working version, developed in the open at https://github.com/biblelamp/WinGit. Bug reports, ideas and pull requests are welcome.
 
 ### What's new in this version
+
+Version 0.5.1:
+- Diff: both sides scroll sideways together, and their rows stay aligned even when only one side has long lines
+- Diff: the text cursor is now visible, so you see where a keyboard selection starts
+- New Contrast Dark theme: near-black background and brighter text, easier on the eyes during long work (Settings → Appearance)
+- Diff: added, removed and changed lines stand out more clearly in both dark themes
+- Diff: choose the font and its size for the compared text (Settings → Diff Font); a sample shows the result, and the change applies at once
+- Settings window: sections listed on the left, so each topic has its own page
 
 Version 0.5.0:
 - Conflicts: while a merge, rebase, cherry-pick or revert waits for you, a strip above the Files list says what is in progress and how many files still have conflicts, with buttons to finish or abort it
@@ -142,7 +150,7 @@ Version 0.3.0:
 - Clone repositories, manage tags and stashes
 - All your repositories in one list, the changed ones stand out
 - Background fetch shows new commits from your remotes
-- English, Russian and Czech; light and dark theme
+- English, Russian and Czech; light, dark and contrast dark theme
 - Free and open source (Apache-2.0), no account, no telemetry
 
 ### Search terms
@@ -179,13 +187,21 @@ WinGit — бесплатный настольный Git-клиент с отк�
 
 WinGit работает с установленным у вас Git, с вашими репозиториями, настройками и учётными данными (Git Credential Manager, OpenSSH). Программа не собирает данные, не требует учётной записи и не показывает рекламу.
 
-Интерфейс доступен на русском, английском и чешском языках, со светлой или тёмной темой.
+Интерфейс доступен на русском, английском и чешском языках, со светлой, тёмной или контрастной тёмной темой.
 
 Требования: должен быть установлен Git для Windows (https://git-scm.com/download/win).
 
 WinGit — ранняя, но уже рабочая версия; разработка ведётся открыто на https://github.com/biblelamp/WinGit. Мы будем рады сообщениям об ошибках, идеям и pull request.
 
 ### Что нового в этой версии
+
+Версия 0.5.1:
+- Сравнение: обе стороны прокручиваются по горизонтали вместе, и строки остаются на одном уровне, даже когда длинные строки только с одной стороны
+- Сравнение: теперь виден текстовый курсор, поэтому понятно, откуда начинается выделение с клавиатуры
+- Новая тема «Контрастная тёмная»: почти чёрный фон и более яркий текст, глаза меньше устают при долгой работе (Настройки → Внешний вид)
+- Сравнение: добавленные, удалённые и изменённые строки заметнее в обеих тёмных темах
+- Сравнение: можно выбрать шрифт и его размер для сравниваемого текста (Настройки → Шрифт Diff); образец сразу показывает результат, изменение применяется без перезапуска
+- Окно настроек: разделы перечислены слева, у каждой темы своя страница
 
 Версия 0.5.0:
 - Конфликты: пока слияние, rebase, cherry-pick или revert ждёт вас, полоса над списком «Файлы» показывает, что идёт и сколько файлов ещё с конфликтами, и даёт кнопки, чтобы завершить или прервать
@@ -294,7 +310,7 @@ WinGit — ранняя, но уже рабочая версия; разрабо
 - Клонирование репозиториев, работа с тегами и stash
 - Все репозитории в одном списке, изменённые сразу видны
 - Фоновый fetch показывает новые коммиты из удалённых репозиториев
-- Русский, английский и чешский языки; светлая и тёмная тема
+- Русский, английский и чешский языки; светлая, тёмная и контрастная тёмная тема
 - Бесплатно и с открытым кодом (Apache-2.0), без учётной записи и телеметрии
 
 ### Условия поиска
@@ -331,13 +347,21 @@ Provádějte commit, push a pull, vytvářejte větve a slučujte je bez příka
 
 WinGit pracuje s vaším nainstalovaným Gitem, s vašimi repozitáři, nastavením a přihlašovacími údaji (Git Credential Manager, OpenSSH). Neshromažďuje žádná data, nevyžaduje účet a nezobrazuje reklamy.
 
-Rozhraní je k dispozici v češtině, angličtině a ruštině, se světlým nebo tmavým motivem.
+Rozhraní je k dispozici v češtině, angličtině a ruštině, se světlým, tmavým nebo kontrastním tmavým motivem.
 
 Požadavky: musí být nainstalován Git pro Windows (https://git-scm.com/download/win).
 
 WinGit je raná, ale funkční verze, vyvíjená otevřeně na https://github.com/biblelamp/WinGit. Hlášení chyb, nápady i pull requesty jsou vítány.
 
 ### Co je nového v této verzi
+
+Verze 0.5.1:
+- Porovnání: obě strany se posouvají vodorovně společně a řádky zůstávají zarovnané, i když dlouhé řádky má jen jedna strana
+- Porovnání: textový kurzor je nyní vidět, takže je jasné, odkud začíná výběr z klávesnice
+- Nový motiv Kontrastní tmavý: téměř černé pozadí a jasnější text, oči se při dlouhé práci méně unaví (Nastavení → Vzhled)
+- Porovnání: přidané, odebrané a změněné řádky jsou v obou tmavých motivech výraznější
+- Porovnání: lze vybrat písmo a jeho velikost pro porovnávaný text (Nastavení → Písmo Diff); ukázka hned zobrazí výsledek a změna platí ihned
+- Okno Nastavení: oddíly jsou vypsané vlevo, každé téma má svou stránku
 
 Verze 0.5.0:
 - Konflikty: dokud na vás čeká merge, rebase, cherry-pick nebo revert, pruh nad seznamem Soubory ukazuje, co probíhá a kolik souborů má ještě konflikty, s tlačítky pro dokončení nebo přerušení
@@ -446,7 +470,7 @@ Verze 0.3.0:
 - Klonování repozitářů, správa tagů a stashů
 - Všechny repozitáře v jednom seznamu, změněné jsou hned vidět
 - Fetch na pozadí ukazuje nové commity ze vzdálených repozitářů
-- Čeština, angličtina a ruština; světlý a tmavý motiv
+- Čeština, angličtina a ruština; světlý, tmavý a kontrastní tmavý motiv
 - Zdarma a open source (Apache-2.0), bez účtu a bez telemetrie
 
 ### Hledané výrazy

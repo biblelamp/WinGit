@@ -117,4 +117,37 @@ class DiffNavigationTest {
             assertThat(view.hasNextChange()).isFalse();
         });
     }
+
+    @Test
+    void sidesScrollSidewaysTogether() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            DiffSide leftSide = new DiffSide(true);
+            DiffSide rightSide = new DiffSide(false);
+            leftSide.pairWith(rightSide);
+            leftSide.textArea().setText("x".repeat(20)); // fits: alone it would not scroll at all
+            rightSide.textArea().setText("y".repeat(400));
+            javax.swing.JScrollBar left = leftSide.scrollPane().getHorizontalScrollBar();
+            javax.swing.JScrollBar right = rightSide.scrollPane().getHorizontalScrollBar();
+            for (DiffSide side : List.of(leftSide, rightSide)) {
+                side.setSize(300, 200);
+                layOut(side);
+            }
+            DiffView.syncHorizontalScrolling(left, right);
+            assertThat(left.getMaximum()).isEqualTo(right.getMaximum()).isGreaterThan(left.getVisibleAmount());
+
+            right.setValue(250);
+            assertThat(left.getValue()).isEqualTo(250);
+            left.setValue(120);
+            assertThat(right.getValue()).isEqualTo(120);
+        });
+    }
+
+    private static void layOut(java.awt.Component component) {
+        component.doLayout();
+        if (component instanceof java.awt.Container container) {
+            for (java.awt.Component child : container.getComponents()) {
+                layOut(child);
+            }
+        }
+    }
 }

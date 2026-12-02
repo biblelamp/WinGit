@@ -16,16 +16,30 @@ import com.formdev.flatlaf.FlatLightLaf;
 public final class Theme {
 
     public enum Mode {
-        LIGHT, DARK;
+        LIGHT, DARK,
+        /** Near-black backgrounds and bright text ({@link WinGitDarkContrastLaf}). */
+        DARK_CONTRAST;
 
         /** Value used in settings. */
         public String code() {
             return name().toLowerCase(Locale.ROOT);
         }
 
+        /** Whether this is one of the dark themes. */
+        public boolean isDark() {
+            return this != LIGHT;
+        }
+
         /** Parses a {@link #code()}; unknown or missing values give {@link #LIGHT}. */
         public static Mode fromCode(String code) {
-            return code != null && code.trim().equalsIgnoreCase(DARK.code()) ? DARK : LIGHT;
+            if (code != null) {
+                for (Mode mode : values()) {
+                    if (code.trim().equalsIgnoreCase(mode.code())) {
+                        return mode;
+                    }
+                }
+            }
+            return LIGHT;
         }
     }
 
@@ -35,6 +49,8 @@ public final class Theme {
     /** Selection background while the component has no focus. */
     public static final Color SELECTION_INACTIVE_LIGHT = new Color(0xDADADA);
     public static final Color SELECTION_INACTIVE_DARK = new Color(0x45484C);
+    /** Inactive selection of the high-contrast dark theme, on its darker lists. */
+    public static final Color SELECTION_INACTIVE_DARK_CONTRAST = new Color(0x3A3A3E);
 
     private static volatile Mode current = Mode.LIGHT;
 
@@ -48,15 +64,18 @@ public final class Theme {
 
     /** Must be called before any Swing component is created. */
     public static void install(Mode mode) {
-        if (mode == Mode.DARK) {
+        if (mode == Mode.DARK_CONTRAST) {
+            WinGitDarkContrastLaf.setup();
+        } else if (mode == Mode.DARK) {
             FlatDarkLaf.setup();
         } else {
             FlatLightLaf.setup();
         }
         current = mode;
-        boolean dark = mode == Mode.DARK;
+        boolean dark = mode.isDark();
         Color selection = dark ? SELECTION_DARK : SELECTION_LIGHT;
-        Color inactive = dark ? SELECTION_INACTIVE_DARK : SELECTION_INACTIVE_LIGHT;
+        Color inactive = mode == Mode.DARK_CONTRAST ? SELECTION_INACTIVE_DARK_CONTRAST
+                : dark ? SELECTION_INACTIVE_DARK : SELECTION_INACTIVE_LIGHT;
         for (String component : new String[] {"List", "Table", "Tree"}) {
             Color text = UIManager.getColor(component + ".foreground");
             UIManager.put(component + ".selectionBackground", selection);

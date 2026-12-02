@@ -16,6 +16,7 @@ import cz.wingit.core.DefaultGitService;
 import cz.wingit.core.GitService;
 import cz.wingit.core.cli.GitCli;
 import cz.wingit.core.repo.RepositoryList;
+import cz.wingit.ui.EditorFont;
 import cz.wingit.ui.Messages;
 import cz.wingit.ui.Theme;
 import cz.wingit.ui.common.WindowLayout;
@@ -42,6 +43,7 @@ public final class Main {
         SwingUtilities.invokeLater(() -> {
             Messages.setLanguage(appearance.language());
             Theme.install(appearance.theme());
+            EditorFont.setCurrent(settings.editorFont());
             MainWindow window = new MainWindow(git, repositories);
             window.installSettings(appearance, settings::preferences, settings::setPreferences,
                     Restarter.currentCommand().map(command -> () -> restart(settings, window, command)));

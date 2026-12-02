@@ -2,9 +2,13 @@ package cz.wingit.ui.diff;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Dimension;
+import java.awt.Font;
 import java.awt.GraphicsEnvironment;
 import java.awt.Toolkit;
 import java.awt.Rectangle;
+import java.awt.event.FocusAdapter;
+import java.awt.event.FocusEvent;
 import java.awt.event.KeyEvent;
 import java.awt.geom.Rectangle2D;
 import java.io.IOException;
@@ -18,6 +22,7 @@ import javax.swing.JMenuItem;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.KeyStroke;
+import javax.swing.UIManager;
 import javax.swing.event.PopupMenuEvent;
 import javax.swing.event.PopupMenuListener;
 import javax.swing.text.BadLocationException;
@@ -31,6 +36,7 @@ import org.fife.ui.rtextarea.RTextScrollPane;
 
 import cz.wingit.core.diff.DiffRow;
 import cz.wingit.core.diff.InlineDiff;
+import cz.wingit.ui.EditorFont;
 import cz.wingit.ui.Messages;
 import cz.wingit.ui.Theme;
 
@@ -42,14 +48,11 @@ final class DiffSide extends JPanel {
 
     private static final long serialVersionUID = 1L;
 
-    // Line backgrounds (translucent, so they work on the light and the dark theme): a deleted or added line
+    // Line backgrounds (translucent, so they follow the background of the theme): a deleted or added line
     // in full color, a changed line lighter, with its changed words (InlineDiff) in full color on top.
-    static final Color DELETED = new Color(0xE8, 0x5C, 0x64, 90); // about #F7C5C8 on a white background
-    static final Color ADDED = new Color(0x5C, 0xC8, 0x5C, 90); // about #C5ECC5 on a white background
-    static final Color CHANGED_LEFT = new Color(0xE8, 0x5C, 0x64, 36);
-    static final Color CHANGED_RIGHT = new Color(0x5C, 0xC8, 0x5C, 40);
-    static final Color CHANGED_WORDS_LEFT = new Color(0xE8, 0x5C, 0x64, 80);
-    static final Color CHANGED_WORDS_RIGHT = new Color(0x5C, 0xC8, 0x5C, 85);
+    // The dark themes need stronger colors: mixed with a near-black background the light ones fade away.
+    static final LineColors LIGHT_COLORS = new LineColors(90, 36, 40, 80, 85); // deleted about #F7C5C8 on white
+    static final LineColors DARK_COLORS = new LineColors(140, 80, 80, 150, 150);
     static final Color FILLER = new Color(128, 128, 128, 28);
     static final Color MATCH = new Color(0xFF, 0xC8, 0x00, 110);
     static final Color CURRENT_MATCH = new Color(0xFF, 0x80, 0x00, 190);
@@ -58,16 +61,16 @@ final class DiffSide extends JPanel {
     private static final Highlighter.HighlightPainter CURRENT_MATCH_PAINTER =
             new DefaultHighlighter.DefaultHighlightPainter(CURRENT_MATCH);
 
-    private static final Highlighter.HighlightPainter CHANGED_WORDS_LEFT_PAINTER =
-            new DefaultHighlighter.DefaultHighlightPainter(CHANGED_WORDS_LEFT);
-    private static final Highlighter.HighlightPainter CHANGED_WORDS_RIGHT_PAINTER =
-            new DefaultHighlighter.DefaultHighlightPainter(CHANGED_WORDS_RIGHT);
 
     private static final String DARK_SCHEME = "/org/fife/ui/rsyntaxtextarea/themes/dark.xml";
 
     private final boolean leftSide;
+    /** Line and word backgrounds for the installed theme. */
+    private final LineColors colors = Theme.current().isDark() ? DARK_COLORS : LIGHT_COLORS;
     private final JLabel caption = new JLabel(" ");
-    private final RSyntaxTextArea area = new RSyntaxTextArea();
+    private final DiffTextArea area = new DiffTextArea();
+    /** The other side, as wide as this one ({@link #pairWith}); {@code null} if alone. */
+    private DiffSide partner;
     private final RTextScrollPane scroll = new RTextScrollPane(area);
     /** Real line number per visual line (index = visual line - 1); 0 for fillers. */
     private int[] lineNumbers = new int[0];
@@ -80,17 +83,27 @@ final class DiffSide extends JPanel {
     private final JMenuItem findItem = new JMenuItem(Messages.get("diff.menu.find"));
     private final JPopupMenu.Separator findSeparator = new JPopupMenu.Separator();
     private Runnable findAction;
+    /** Follows the font chosen in the Settings dialog while this side is shown. */
+    private final transient Runnable fontListener = this::applyEditorFont;
 
     DiffSide(boolean leftSide) {
         super(new BorderLayout());
         this.leftSide = leftSide;
-        if (Theme.current() == Theme.Mode.DARK) {
+        if (Theme.current().isDark()) {
             applyDarkColors();
         }
+        applyEditorFont(); // after the dark scheme, which sets its own base font
         area.setEditable(false);
         area.setHighlightCurrentLine(false);
         area.setCodeFoldingEnabled(false);
-        area.setCaretColor(new Color(0, 0, 0, 0)); // read-only: no blinking caret, selection still works
+        // Read-only, yet the caret shows where keyboard selection (Shift+arrows) starts: Swing hides the
+        // caret of a non-editable field on focus, so it is shown again right after.
+        area.addFocusListener(new FocusAdapter() {
+            @Override
+            public void focusGained(FocusEvent e) {
+                area.getCaret().setVisible(true);
+            }
+        });
         area.setSyntaxEditingStyle(SyntaxConstants.SYNTAX_STYLE_NONE);
         scroll.setBorder(BorderFactory.createEmptyBorder());
         scroll.getGutter().setLineNumberFormatter(new LineNumberFormatter() {
@@ -113,6 +126,33 @@ final class DiffSide extends JPanel {
         add(scroll, BorderLayout.CENTER);
     }
 
+    @Override
+    public void addNotify() {
+        super.addNotify();
+        EditorFont.addChangeListener(fontListener);
+        applyEditorFont(); // may have changed while not shown
+    }
+
+    @Override
+    public void removeNotify() {
+        EditorFont.removeChangeListener(fontListener);
+        super.removeNotify();
+    }
+
+    /** The text and the line numbers in the font chosen in the Settings dialog. */
+    private void applyEditorFont() {
+        Font font = EditorFont.current().toFont();
+        if (!font.equals(area.getFont())) {
+            area.setFont(font);
+            scroll.getGutter().setLineNumberFont(font);
+        }
+    }
+
+    // For tests.
+    Font textFont() {
+        return area.getFont();
+    }
+
     /** RSyntaxTextArea's own dark scheme (text, syntax colors, gutter); the scroll pane must exist already. */
     private void applyDarkColors() {
         try (InputStream in = RSyntaxTextArea.class.getResourceAsStream(DARK_SCHEME)) {
@@ -121,6 +161,12 @@ final class DiffSide extends JPanel {
             }
         } catch (IOException e) {
             // keep the default colors; the diff stays readable
+        }
+        if (Theme.current() == Theme.Mode.DARK_CONTRAST) {
+            // the scheme's gray-blue background would stand out from the near-black lists around it
+            Color background = UIManager.getColor("TextArea.background");
+            area.setBackground(background);
+            scroll.getGutter().setBackground(background);
         }
     }
 
@@ -190,6 +236,15 @@ final class DiffSide extends JPanel {
         return scroll;
     }
 
+    /**
+     * Makes both sides as wide as the wider text, so they get the same horizontal scroll range (and both
+     * show a horizontal scroll bar or neither, which keeps their rows aligned).
+     */
+    void pairWith(DiffSide other) {
+        partner = other;
+        other.partner = this;
+    }
+
     RSyntaxTextArea textArea() {
         return area;
     }
@@ -226,6 +281,9 @@ final class DiffSide extends JPanel {
         area.removeAllLineHighlights();
         area.setText(text.toString());
         area.setCaretPosition(0);
+        if (partner != null) {
+            partner.area.revalidate(); // its width follows this text too
+        }
         for (int i = 0; i < rows.size(); i++) {
             Color color = highlight(rows.get(i));
             if (color != null) {
@@ -244,7 +302,7 @@ final class DiffSide extends JPanel {
     }
 
     private void highlightWords(int row, List<InlineDiff.Range> ranges) {
-        Highlighter.HighlightPainter painter = leftSide ? CHANGED_WORDS_LEFT_PAINTER : CHANGED_WORDS_RIGHT_PAINTER;
+        Highlighter.HighlightPainter painter = leftSide ? colors.wordsLeftPainter : colors.wordsRightPainter;
         try {
             int offset = area.getLineStartOffset(row);
             for (InlineDiff.Range range : ranges) {
@@ -264,11 +322,11 @@ final class DiffSide extends JPanel {
     private Color highlight(DiffRow row) {
         switch (row.type()) {
             case CHANGED:
-                return leftSide ? CHANGED_LEFT : CHANGED_RIGHT;
+                return leftSide ? colors.changedLeft : colors.changedRight;
             case DELETED:
-                return leftSide ? DELETED : FILLER;
+                return leftSide ? colors.deleted : FILLER;
             case ADDED:
-                return leftSide ? FILLER : ADDED;
+                return leftSide ? FILLER : colors.added;
             case SAME:
             default:
                 return null;
@@ -325,5 +383,55 @@ final class DiffSide extends JPanel {
     /** Real line number shown in the gutter for a visual line (1-based), "" for fillers (tests). */
     String gutterText(int visualLine) {
         return scroll.getGutter().getLineNumberFormatter().format(visualLine);
+    }
+
+    /** Text area at least as wide as the text of the {@link #partner}. */
+    private final class DiffTextArea extends RSyntaxTextArea {
+
+        private static final long serialVersionUID = 1L;
+
+        @Override
+        public Dimension getPreferredSize() {
+            Dimension size = super.getPreferredSize();
+            if (partner != null) {
+                size.width = Math.max(size.width, partner.area.ownWidth());
+            }
+            return size;
+        }
+
+        /** Preferred width of its own text. */
+        int ownWidth() {
+            return super.getPreferredSize().width;
+        }
+    }
+
+    /** Translucent backgrounds of changed lines and words; the alphas are out of 255. */
+    static final class LineColors {
+        private static final int RED = 0xE85C64;
+        private static final int GREEN = 0x5CC85C;
+
+        final Color deleted;
+        final Color added;
+        final Color changedLeft;
+        final Color changedRight;
+        final Color wordsLeft;
+        final Color wordsRight;
+        final Highlighter.HighlightPainter wordsLeftPainter;
+        final Highlighter.HighlightPainter wordsRightPainter;
+
+        LineColors(int line, int changedLeftAlpha, int changedRightAlpha, int wordsLeftAlpha, int wordsRightAlpha) {
+            deleted = translucent(RED, line);
+            added = translucent(GREEN, line);
+            changedLeft = translucent(RED, changedLeftAlpha);
+            changedRight = translucent(GREEN, changedRightAlpha);
+            wordsLeft = translucent(RED, wordsLeftAlpha);
+            wordsRight = translucent(GREEN, wordsRightAlpha);
+            wordsLeftPainter = new DefaultHighlighter.DefaultHighlightPainter(wordsLeft);
+            wordsRightPainter = new DefaultHighlighter.DefaultHighlightPainter(wordsRight);
+        }
+
+        private static Color translucent(int rgb, int alpha) {
+            return new Color((alpha << 24) | rgb, true);
+        }
     }
 }
