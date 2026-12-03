@@ -35,6 +35,7 @@ import com.formdev.flatlaf.util.UIScale;
 import cz.wingit.core.GitAuthenticationException;
 import cz.wingit.core.GitCancelledException;
 import cz.wingit.core.GitService;
+import cz.wingit.core.refs.LocalBranch;
 import cz.wingit.core.remote.Credentials;
 import cz.wingit.ui.Messages;
 import cz.wingit.ui.common.Dialogs;
@@ -112,6 +113,22 @@ public final class RemoteOperation {
     }
 
     private boolean run(Kind kind, Path workTree, Boolean rebase) {
+        if (kind != Kind.FETCH) {
+            // a push would quietly create the branch deleted on the server again, a pull fails cryptically
+            Optional<LocalBranch> gone = RemoteProblems.goneCurrentBranch(git, workTree);
+            if (gone.isPresent()) {
+                return new RemoteProblems(this, git, parent, workTree, rebase).offerGone(kind, gone.get());
+            }
+        }
+        return runChecked(kind, workTree, rebase);
+    }
+
+    /** Push of the current branch to its upstream deleted on the server, which creates it there again. */
+    boolean runPushAgain(Path workTree) {
+        return runChecked(Kind.PUSH, workTree, null);
+    }
+
+    private boolean runChecked(Kind kind, Path workTree, Boolean rebase) {
         boolean[] changed = {true};
         Attempt attempt = attempt(kind.title(), workTree, (credentials, progress) -> {
             switch (kind) {
@@ -133,6 +150,25 @@ public final class RemoteOperation {
         if (attempt.succeeded() && !changed[0] && kind != Kind.FETCH) {
             Dialogs.showInfo(parent, kind.title(),
                     Messages.get(kind == Kind.PUSH ? "remote.push.nothing" : "remote.pull.nothing"));
+        }
+        return attempt.succeeded();
+    }
+
+    /**
+     * Force push of the current branch ({@link GitService#forcePush}); a refusal is explained like a push
+     * error. Call on the EDT.
+     *
+     * @return {@code true} if it succeeded
+     */
+    boolean runForcePush(Path workTree) {
+        boolean[] changed = {true};
+        Attempt attempt = attempt(Messages.get("remote.forcePush.title"), workTree,
+                (credentials, progress) -> changed[0] = git.forcePush(workTree, credentials, progress));
+        if (attempt.error() != null) {
+            return new RemoteProblems(this, git, parent, workTree, null).handle(Kind.PUSH, attempt.error());
+        }
+        if (attempt.succeeded() && !changed[0]) {
+            Dialogs.showInfo(parent, Messages.get("remote.forcePush.title"), Messages.get("remote.push.nothing"));
         }
         return attempt.succeeded();
     }

@@ -35,6 +35,15 @@ WinGit is an early but working version, developed in the open at https://github.
 
 ### What's new in this version
 
+Version 0.5.2:
+- Force push: when the server refuses a push after you changed commits that were already pushed (rebase, amend), you can replace the branch on the server; WinGit first lists the commits that will be removed, and never removes commits you have not seen yet
+- Amend last commit: now also for a commit already pushed, with a warning that the branch then needs a force push
+- Branch deleted on the server: the branch list shows its name in colour and marks it "deleted on the server"; instead of a cryptic error, Pull and Push explain it and offer to push the branch again, also from the branch context menu
+- Settings: an option to check for a new version at start; WinGit then tells you only when a new version is out
+- Security: the automatic fetch skips a repository whose own settings would make Git run a program (for example a repository downloaded as an archive); Fetch still works when you click it
+- Security: "Open in Editor" for a file with conflicts no longer runs programs and scripts (.cmd, .exe, shortcuts, ...); such a file is shown in Explorer instead
+- Security: a remote whose name looks like a Git option is refused, and the sign-in for HTTPS remotes no longer passes the server address through a batch script
+
 Version 0.5.1:
 - Diff: both sides scroll sideways together, and their rows stay aligned even when only one side has long lines
 - Diff: the text cursor is now visible, so you see where a keyboard selection starts
@@ -195,6 +204,15 @@ WinGit — ранняя, но уже рабочая версия; разрабо
 
 ### Что нового в этой версии
 
+Версия 0.5.2:
+- Принудительная отправка (force push): если сервер не принял push после того, как вы изменили уже отправленные коммиты (rebase, amend), ветку на сервере можно заменить; WinGit сначала показывает коммиты, которые будут удалены, и никогда не удаляет коммиты, которых вы ещё не видели
+- Исправление последнего коммита (amend): теперь и для уже отправленного коммита, с предупреждением, что ветку потом нужно отправить принудительно
+- Ветка, удалённая на сервере: в списке веток её имя выделено цветом и помечено «удалена на сервере»; вместо непонятной ошибки Pull и Push объясняют, что случилось, и предлагают отправить ветку заново; то же есть в контекстном меню ветки
+- Настройки: можно включить проверку новой версии при запуске; WinGit сообщит, только если вышла новая версия
+- Безопасность: автоматический fetch пропускает репозиторий, собственные настройки которого заставили бы Git запустить программу (например, репозиторий, скачанный архивом); по кнопке Fetch всё работает как прежде
+- Безопасность: «Открыть в редакторе» для файла с конфликтами больше не запускает программы и скрипты (.cmd, .exe, ярлыки и т.п.); такой файл показывается в Проводнике
+- Безопасность: remote с именем, похожим на параметр Git, отклоняется, а вход для HTTPS-репозиториев больше не передаёт адрес сервера через пакетный скрипт
+
 Версия 0.5.1:
 - Сравнение: обе стороны прокручиваются по горизонтали вместе, и строки остаются на одном уровне, даже когда длинные строки только с одной стороны
 - Сравнение: теперь виден текстовый курсор, поэтому понятно, откуда начинается выделение с клавиатуры
@@ -354,6 +372,15 @@ Požadavky: musí být nainstalován Git pro Windows (https://git-scm.com/downlo
 WinGit je raná, ale funkční verze, vyvíjená otevřeně na https://github.com/biblelamp/WinGit. Hlášení chyb, nápady i pull requesty jsou vítány.
 
 ### Co je nového v této verzi
+
+Verze 0.5.2:
+- Násilné odeslání (force push): když server odmítne push poté, co jste změnili už odeslané commity (rebase, amend), lze větev na serveru nahradit; WinGit nejdřív ukáže commity, které budou odstraněny, a nikdy neodstraní commity, které jste ještě neviděli
+- Úprava posledního commitu (amend): nyní i pro už odeslaný commit, s upozorněním, že větev pak bude nutné odeslat násilně
+- Větev smazaná na serveru: seznam větví zvýrazní její název barvou a označí ji „smazána na serveru“; místo nesrozumitelné chyby Pull a Push vysvětlí, co se stalo, a nabídnou větev znovu odeslat; totéž je v kontextové nabídce větve
+- Nastavení: lze zapnout hledání nové verze při spuštění; WinGit se ozve, jen když vyšla nová verze
+- Bezpečnost: automatický fetch vynechá repozitář, jehož vlastní nastavení by přimělo Git spustit program (například repozitář stažený jako archiv); po kliknutí na Fetch vše funguje jako dřív
+- Bezpečnost: „Otevřít v editoru“ u souboru s konflikty už nespouští programy a skripty (.cmd, .exe, zástupce, …); takový soubor se zobrazí v Průzkumníkovi
+- Bezpečnost: remote s názvem, který vypadá jako parametr Gitu, je odmítnut a přihlášení k HTTPS repozitářům už nepředává adresu serveru přes dávkový skript
 
 Verze 0.5.1:
 - Porovnání: obě strany se posouvají vodorovně společně a řádky zůstávají zarovnané, i když dlouhé řádky má jen jedna strana

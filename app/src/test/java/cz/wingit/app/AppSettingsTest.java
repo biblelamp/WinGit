@@ -153,6 +153,18 @@ class AppSettingsTest {
     }
 
     @Test
+    void updateCheckAtStartIsOffUntilChosen() throws Exception {
+        Path file = tempDir.resolve("settings.properties");
+        assertThat(AppSettings.load(file).preferences().checkForUpdates()).isFalse();
+
+        AppSettings.load(file).setPreferences(Preferences.DEFAULT.withCheckForUpdates(true));
+        assertThat(AppSettings.load(file).preferences()).isEqualTo(Preferences.DEFAULT.withCheckForUpdates(true));
+
+        AppSettings.load(file).setPreferences(Preferences.DEFAULT);
+        assertThat(AppSettings.load(file).preferences().checkForUpdates()).isFalse();
+    }
+
+    @Test
     void gitExecutableIsPersistedAndRemovedWithThePreferences() throws Exception {
         Path file = tempDir.resolve("settings.properties");
         Path gitExe = tempDir.resolve("Git").resolve("cmd").resolve("git.exe");

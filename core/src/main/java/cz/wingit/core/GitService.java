@@ -590,8 +590,9 @@ public interface GitService {
     void commit(Path workTree, List<FileChange> changes, String message, Instant date, boolean amend);
 
     /**
-     * Whether the last commit of the checked-out branch may be amended: it exists, is on no remote-tracking
-     * branch and no merge (or similar) is in progress.
+     * Whether the last commit of the checked-out branch may be amended: it exists and no merge (or similar)
+     * is in progress. A commit already on a remote-tracking branch can be amended too, but it is reported
+     * as {@link AmendCheck.State#PUSHED}: the branch then needs a force push.
      *
      * @throws GitException if the repository cannot be read
      */
@@ -644,6 +645,34 @@ public interface GitService {
     boolean push(Path workTree, Credentials credentials, Consumer<String> progress);
 
     /**
+     * Like {@link #push}, but replaces the branch on the server even if it has commits that are not
+     * here (after a rebase or amend of commits pushed before). Safe variant only
+     * ({@code --force-with-lease}): the server branch must still be where the last fetch saw it, so
+     * commits someone pushed since then are never lost; otherwise Git refuses
+     * ({@link cz.wingit.core.remote.RemoteFailures.Kind#FORCE_PUSH_STALE}).
+     *
+     * @return {@code false} if there was nothing to push
+     * @throws GitRemoteSetupException    if there is no remote (or no obvious one) or HEAD is detached
+     * @throws GitAuthenticationException if the remote needs (other) credentials
+     * @throws GitCommandException        if Git fails
+     * @throws GitCancelledException      if the calling thread is interrupted
+     */
+    boolean forcePush(Path workTree, Credentials credentials, Consumer<String> progress);
+
+    /**
+     * Like {@link #push}, for local branch {@code branch}, checked out or not: to its upstream (which
+     * creates it again on the server if it was deleted there), or without one to a branch of the same name
+     * on {@code origin} or the only remote, which then becomes its upstream.
+     *
+     * @return {@code false} if there was nothing to push
+     * @throws GitRemoteSetupException    if there is no remote (or no obvious one)
+     * @throws GitAuthenticationException if the remote needs (other) credentials
+     * @throws GitCommandException        if Git fails
+     * @throws GitCancelledException      if the calling thread is interrupted
+     */
+    boolean pushBranch(Path workTree, String branch, Credentials credentials, Consumer<String> progress);
+
+    /**
      * Downloads new commits, branches and tags from the remote of the current branch (else
      * {@code origin} or the only remote; from all remotes if none of them is obvious) and forgets
      * remote branches deleted on the server. Local branches and files do not change.
@@ -658,7 +687,9 @@ public interface GitService {
     /**
      * Like {@link #fetch} but never asks anybody: only saved credentials are used, and where Git or SSH
      * would need an answer (sign-in window, password, SSH passphrase or unknown host key) it fails
-     * instead. Does nothing for a repository without remotes.
+     * instead. Does nothing for a repository without remotes, and nothing for one whose own settings
+     * (its {@code .git/config} or hooks, e.g. {@code core.sshCommand}) would make Git run a program: such a
+     * repository may come from someone else, so Git runs there only when the user asks.
      *
      * @return {@code true} if something was downloaded or removed (remote branches or tags changed)
      * @throws GitException          if the fetch failed (offline, not signed in, ...)

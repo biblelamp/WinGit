@@ -40,6 +40,7 @@ final class AppSettings {
     private static final String GIT_EXECUTABLE = "git.executable";
     private static final String DIFF_FONT_FAMILY = "diff.font.family";
     private static final String DIFF_FONT_SIZE = "diff.font.size";
+    private static final String CHECK_UPDATES = "update.checkAtStart";
 
     private final Path file;
     private final Properties properties = new Properties();
@@ -256,7 +257,8 @@ final class AppSettings {
 
     /** Everything the Settings dialog edits. */
     Preferences preferences() {
-        return new Preferences(appearance(), fetchInterval(), sshKey(), gitExecutable(), editorFont());
+        return new Preferences(appearance(), fetchInterval(), sshKey(), gitExecutable(), editorFont(),
+                Boolean.parseBoolean(properties.getProperty(CHECK_UPDATES, "false").trim()));
     }
 
     /**
@@ -284,6 +286,7 @@ final class AppSettings {
         } else {
             properties.setProperty(DIFF_FONT_SIZE, Integer.toString(font.size()));
         }
+        properties.setProperty(CHECK_UPDATES, Boolean.toString(preferences.checkForUpdates()));
         save();
     }
 

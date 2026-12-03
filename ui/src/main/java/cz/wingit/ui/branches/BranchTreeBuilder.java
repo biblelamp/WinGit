@@ -38,7 +38,8 @@ final class BranchTreeBuilder {
         for (LocalBranch branch : refs.localBranches()) {
             local.add(new DefaultMutableTreeNode(new BranchItem(LOCAL_BRANCH_KEY + branch.name(), branch.name(),
                     trackingDetail(branch), branch.current(),
-                    branch.current() ? null : BranchItem.Target.local(branch.name()), trackingTooltip(branch)), false));
+                    branch.current() ? null : BranchItem.Target.local(branch.name()), trackingTooltip(branch),
+                    branch.upstreamGone()), false));
         }
         root.add(local);
 
@@ -96,10 +97,16 @@ final class BranchTreeBuilder {
         return detail.toString();
     }
 
-    /** E.g. {@code Tracks origin/main, 2 to push, 1 to pull}; {@code null} without upstream. */
+    /**
+     * E.g. {@code Tracks origin/main, 2 to push, 1 to pull}, or that the tracked branch was deleted on the
+     * server; {@code null} without upstream.
+     */
     static String trackingTooltip(LocalBranch branch) {
         if (branch.upstream() == null) {
             return null;
+        }
+        if (branch.upstreamGone()) {
+            return Messages.format("branches.tracking.goneTooltip", branch.upstream());
         }
         StringBuilder tooltip = new StringBuilder(Messages.format("branches.tracking.tooltip", branch.upstream()));
         if (branch.ahead() > 0) {

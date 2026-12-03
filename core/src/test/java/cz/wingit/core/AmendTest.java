@@ -40,10 +40,13 @@ class AmendTest {
         cli.run(repo, List.of("remote", "add", "origin", remote.toString()));
         git.push(repo, null, line -> { });
         assertThat(git.amendCheck(repo).state()).isEqualTo(AmendCheck.State.PUSHED);
+        assertThat(git.amendCheck(repo).possible()).isTrue(); // allowed, with a warning
+        assertThat(git.amendCheck(repo).pushed()).isTrue();
 
         write(repo, "a.txt", "a2");
         git.commit(repo, git.status(repo).changes(), "Second");
         assertThat(git.amendCheck(repo).possible()).isTrue();
+        assertThat(git.amendCheck(repo).pushed()).isFalse();
     }
 
     @Test

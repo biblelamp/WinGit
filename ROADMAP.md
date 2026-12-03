@@ -45,7 +45,8 @@ clarity for Git newcomers first, power-user features second.
   repository list and shown in the history.
 - Branches: create (the dialog shows the commit the branch starts from), rename and delete,
   also on the server; switch. A local branch shows the remote it tracks and the commits to
-  push or pull. Spaces in a pasted branch or tag name become "_".
+  push or pull; one whose branch was deleted on the server is marked, and Pull, Push and its
+  context menu offer to push it again. Spaces in a pasted branch or tag name become "_".
 - Switching with uncommitted changes in the way: WinGit stashes them, switches and brings them
   back; if that ends in a conflict, it can go back to the starting state. Every Git command
   it ran is shown with its output.
@@ -72,12 +73,13 @@ clarity for Git newcomers first, power-user features second.
   an own SSH key of the repository.
 - Clear explanations of SSH errors and failed sign-ins, with what to do.
 - Clear push and pull errors with a one-click fix: the server has new commits (pull, then
-  push again); local changes in the way of a pull (put aside, pull, bring back; a pull with
+  push again, or force push with `--force-with-lease` after a confirmation that lists the
+  commits only on the server); local changes in the way of a pull (put aside, pull, bring back; a pull with
   rebase does this itself with `--autostash` and only asks about new files in the way); pull
   conflicts (abort the merge); a branch not on the server yet (push it); also a protected
   branch, a missing remote or URL, a detached HEAD, nothing to push or pull.
 - Help menu: About window (WinGit, Java and Git versions, copy button), website, issue reporting,
-  check for updates.
+  check for updates (also at start, if chosen in Settings).
 - User interface in English, Russian and Czech.
 - Distribution: GitHub Releases (Windows MSI and portable ZIP; Linux DEB, RPM and tar.gz),
   Microsoft Store, Chocolatey; packaging for other channels is prepared in `packaging/`.
@@ -106,8 +108,8 @@ Everything without which a newcomer gets stuck or loses work.
    the merge window predicts conflicts; a branch switch that ends in a conflict can go back;
    a merge or pull that stops with conflicts lists the files and offers to abort.
 3. ~~**Stash** — save, apply, pop, drop.~~ Done.
-4. ~~**Amend last commit** — message and files; warn if already pushed.~~ Done: only for a commit
-   not pushed yet (otherwise the option is off and says why).
+4. ~~**Amend last commit** — message and files; warn if already pushed.~~ Done: a commit
+   already pushed can be amended too, with a warning that the branch then needs a force push.
 5. **Human-readable errors** — map raw git stderr to plain explanations
    (e.g. "the remote branch has new commits, pull first"). ~~SSH errors and failed
    sign-ins~~, ~~push and pull errors~~ done (push behind the server: pull, then push in
@@ -132,7 +134,7 @@ Everything without which a newcomer gets stuck or loses work.
 5. **Compare** — two commits, two branches, branch vs. working tree.
 6. **Remotes** — ~~change or add the origin URL~~ done (Repository Settings); still to
    do: other remotes, remove; push with branch and upstream choice;
-   `--force-with-lease` with confirmation.
+   ~~`--force-with-lease` with confirmation~~ done (from the refused push).
 7. **Convenience** — ~~add to `.gitignore` from the context menu~~, ~~open in file
    manager / terminal~~, ~~copy hash and message~~ done; still to do: external diff/merge tool.
 

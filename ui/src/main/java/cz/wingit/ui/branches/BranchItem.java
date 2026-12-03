@@ -1,5 +1,7 @@
 package cz.wingit.ui.branches;
 
+import cz.wingit.ui.Messages;
+
 /**
  * Content of one node of the branches tree.
  *
@@ -10,11 +12,19 @@ package cz.wingit.ui.branches;
  * @param current whether this is the checked-out branch (shown bold)
  * @param target  branch checked out on double-click / Enter, or {@code null} if the node has none
  * @param tooltip tooltip text, or {@code null}
+ * @param gone    a local branch whose upstream ({@code detail}) was deleted on the server: the detail is
+ *                struck through and followed by a marker
  */
-record BranchItem(String key, String label, String detail, boolean current, Target target, String tooltip) {
+record BranchItem(String key, String label, String detail, boolean current, Target target, String tooltip,
+                  boolean gone) {
 
     BranchItem(String key, String label, String detail, boolean current, Target target) {
-        this(key, label, detail, current, target, null);
+        this(key, label, detail, current, target, null, false);
+    }
+
+    /** Marker after the struck-through upstream of a {@link #gone} branch. */
+    static String goneMarker() {
+        return Messages.get("branches.tracking.gone");
     }
 
     /**
@@ -36,6 +46,7 @@ record BranchItem(String key, String label, String detail, boolean current, Targ
 
     @Override
     public String toString() {
-        return detail == null ? label : label + " " + detail;
+        String text = detail == null ? label : label + " " + detail;
+        return gone ? text + " " + goneMarker() : text;
     }
 }

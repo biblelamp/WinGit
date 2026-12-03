@@ -10,6 +10,7 @@ import java.util.TreeMap;
 
 import org.eclipse.jgit.api.Git;
 import org.eclipse.jgit.api.errors.GitAPIException;
+import org.eclipse.jgit.lib.BranchConfig;
 import org.eclipse.jgit.lib.BranchTrackingStatus;
 import org.eclipse.jgit.lib.Constants;
 import org.eclipse.jgit.lib.ObjectId;
@@ -42,12 +43,14 @@ public final class RefsReader {
         for (Ref ref : refs.getRefsByPrefix(Constants.R_HEADS)) {
             String name = Repository.shortenRefName(ref.getName());
             BranchTrackingStatus tracking = BranchTrackingStatus.of(repository, name);
-            local.add(new LocalBranch(
-                    name,
-                    tracking == null ? null : Repository.shortenRefName(tracking.getRemoteTrackingBranch()),
-                    tracking == null ? 0 : tracking.getAheadCount(),
-                    tracking == null ? 0 : tracking.getBehindCount(),
-                    ref.getName().equals(head)));
+            boolean current = ref.getName().equals(head);
+            if (tracking != null) {
+                local.add(new LocalBranch(name, Repository.shortenRefName(tracking.getRemoteTrackingBranch()),
+                        tracking.getAheadCount(), tracking.getBehindCount(), current));
+            } else {
+                String gone = goneUpstream(repository, refs, name);
+                local.add(new LocalBranch(name, gone, 0, 0, current, gone != null));
+            }
         }
         local.sort(Comparator.comparing(LocalBranch::name, BY_NAME));
 
@@ -55,6 +58,19 @@ public final class RefsReader {
 
         return new RepositoryRefs(local, detachedAt, remoteBranches(repository, refs), tags(refs),
                 stashes(git), tagSubjects(repository, refs));
+    }
+
+    /**
+     * Short name of the remote branch {@code branch} is set to track (e.g. {@code origin/feature}) when that
+     * remote-tracking branch is missing, i.e. the branch was deleted on the server and a fetch pruned it
+     * ({@code [gone]} in {@code git branch -vv}); {@code null} if the branch tracks nothing on a remote.
+     */
+    private static String goneUpstream(Repository repository, RefDatabase refs, String branch) throws IOException {
+        String tracking = new BranchConfig(repository.getConfig(), branch).getRemoteTrackingBranch();
+        if (tracking == null || !tracking.startsWith(Constants.R_REMOTES) || refs.exactRef(tracking) != null) {
+            return null; // no upstream, a local one, or (unexpectedly) present
+        }
+        return Repository.shortenRefName(tracking);
     }
 
     private static List<RemoteBranches> remoteBranches(Repository repository, RefDatabase refs) throws IOException {

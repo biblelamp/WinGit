@@ -62,7 +62,8 @@ import cz.wingit.ui.tags.TagNameCheck;
 
 /**
  * Modal dialog: choose changed files, write a message, then commit (optionally followed by a push).
- * The last commit, if not pushed yet, can be amended instead (also with no files: only its message).
+ * The last commit can be amended instead (also with no files: only its message); if it is already pushed,
+ * a warning says that the branch will then need a force push.
  * The new commit can get a backdated date and a tag. The Git user who will author the commit is shown
  * below the message. Closing without a commit keeps the message as a draft; a commit clears it.
  */
@@ -84,6 +85,8 @@ final class CommitDialog extends JDialog {
     private final JLabel countLabel = new JLabel();
     private final JTextArea messageArea = new JTextArea(6, 60);
     private final JCheckBox amendBox = new JCheckBox(Messages.get("commit.amend"));
+    /** Shown while amending a commit that is already on the server. */
+    private final JLabel amendWarning = new JLabel(Messages.get("commit.amend.pushedWarning"));
     private final transient AmendCheck amend;
     /** No changed files: the dialog can only amend, so the amend box stays checked. */
     private final boolean amendOnly;
@@ -235,6 +238,8 @@ final class CommitDialog extends JDialog {
         tagBox.setPreferredSize(new Dimension(optionWidth, tagBox.getPreferredSize().height));
         JPanel amendRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         amendRow.add(amendBox);
+        amendRow.add(Box.createHorizontalStrut(UIScale.scale(8)));
+        amendRow.add(amendWarning);
         JPanel options = new JPanel(new GridLayout(0, 1, 0, 4));
         options.add(amendRow);
         options.add(date);
@@ -404,6 +409,10 @@ final class CommitDialog extends JDialog {
 
     private void configureAmend() {
         amendBox.setToolTipText(Messages.get(amendTooltipKey(amend.state(), amendOnly)));
+        Color warning = UIManager.getColor("Component.warning.focusedBorderColor");
+        amendWarning.setForeground(warning != null ? warning : Color.ORANGE.darker());
+        amendWarning.setToolTipText(Messages.get("commit.amend.pushed"));
+        amendWarning.putClientProperty("html.disable", Boolean.TRUE);
         if (amendOnly) {
             amendBox.setSelected(true);
             messageBeforeAmend = messageArea.getText();
@@ -422,6 +431,11 @@ final class CommitDialog extends JDialog {
             }
             updateState();
         });
+    }
+
+    /** Whether to warn that amending will need a force push: amend is chosen and the commit is pushed. */
+    static boolean showsPushedWarning(boolean amending, AmendCheck amend) {
+        return amending && amend.pushed();
     }
 
     /** Tooltip of the amend box: what it does, or why it cannot be used. */
@@ -521,6 +535,7 @@ final class CommitDialog extends JDialog {
         table.setEnabled(!running);
         allBox.setEnabled(!running && total > 0);
         amendBox.setEnabled(!running && amend.possible() && !amendOnly);
+        amendWarning.setVisible(showsPushedWarning(amendBox.isSelected(), amend));
         messageArea.setEditable(!running);
         recentButton.setEnabled(!running && recentButton.popup().getComponentCount() > 0);
         dateBox.setEnabled(!running);

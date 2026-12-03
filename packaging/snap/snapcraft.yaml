@@ -1,0 +1,66 @@
+# Snap Store package of WinGit (see README.md). The release workflow builds it from the
+# portable Linux app image (WinGit-<version>-linux-x64.tar.gz, with its own Java runtime) in a
+# directory laid out like this:
+#   snapcraft.yaml   this file, "version" replaced with the release version
+#   wingit.desktop   menu entry
+#   wingit.png       app/src/jpackage/wingit.png
+#   WinGit/          the unpacked app image
+#
+# Classic confinement: a Git client has to use the system git, ~/.gitconfig, ~/.ssh,
+# credential helpers, external tools and repositories anywhere on disk, which a strict snap
+# cannot. The app image runs on the host libraries, exactly like the tar.gz, so its binaries
+# are not patched to the snap base.
+name: wingit
+title: WinGit
+version: '0.0.0'
+summary: Browse history, review changes and commit with Git
+description: |
+  WinGit is a free, open-source desktop Git client. History graph, side-by-side diffs,
+  staging, branches and merges are all in one window, so everyday Git work does not
+  need the command line.
+
+  Features:
+
+  - Repository list, file tree and commit history with a branch graph
+  - Side-by-side diffs with syntax highlighting
+  - Stage, unstage and discard changes and commit
+  - Branches, tags, merges and stashes
+  - Clone, fetch, pull and push over HTTPS and SSH
+  - Light and dark themes
+
+  WinGit uses the git installed on the system (install it with your distribution's
+  package manager, e.g. "sudo apt install git").
+
+  The "Win" in WinGit stands for window: it is a windowed Git client, not a Windows-only one.
+license: Apache-2.0
+icon: wingit.png
+website: https://wgit.cz/
+source-code: https://github.com/biblelamp/WinGit
+issues: https://github.com/biblelamp/WinGit/issues
+contact: https://github.com/biblelamp/WinGit/issues
+
+base: core22
+grade: stable
+confinement: classic
+architectures:
+  - build-on: [amd64]
+
+apps:
+  wingit:
+    command: bin/WinGit
+    desktop: usr/share/applications/wingit.desktop
+
+parts:
+  wingit:
+    plugin: dump
+    source: WinGit
+    override-build: |
+      craftctl default
+      install -Dm644 "$CRAFT_PROJECT_DIR/wingit.desktop" \
+        "$CRAFT_PART_INSTALL/usr/share/applications/wingit.desktop"
+
+lint:
+  ignore:
+    # the app image is meant to run on the host libraries (see the top of this file)
+    - classic
+    - library

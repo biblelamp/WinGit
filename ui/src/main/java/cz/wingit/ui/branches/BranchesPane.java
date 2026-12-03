@@ -19,6 +19,7 @@ import java.util.concurrent.ExecutionException;
 import javax.swing.AbstractAction;
 import javax.swing.Action;
 import javax.swing.JComponent;
+import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
 import javax.swing.JTree;
 import javax.swing.KeyStroke;
@@ -251,6 +252,22 @@ public final class BranchesPane extends TitledPane {
         return Optional.empty();
     }
 
+    /** Local branch {@code name} as last read, if it is there. */
+    Optional<LocalBranch> localBranch(String name) {
+        return shown == null ? Optional.empty()
+                : shown.localBranches().stream().filter(b -> b.name().equals(name)).findFirst();
+    }
+
+    /** The selected local branch (checked out or not) if its upstream was deleted on the server. */
+    Optional<LocalBranch> selectedGoneBranch() {
+        Optional<String> name = selectedAnyLocalBranch();
+        if (name.isEmpty() || shown == null) {
+            return Optional.empty();
+        }
+        return shown.localBranches().stream()
+                .filter(b -> b.name().equals(name.get()) && b.upstreamGone()).findFirst();
+    }
+
     /** Name of the selected local branch, also when it is the checked-out one. */
     Optional<String> selectedAnyLocalBranch() {
         TreePath selection = tree.getSelectionPath();
@@ -347,6 +364,12 @@ public final class BranchesPane extends TitledPane {
     }
 
     /**
+     * Action value: {@link Boolean#TRUE} hides the action's item in the context menu while it is disabled
+     * (actions that fit only some branches).
+     */
+    public static final String HIDE_WHEN_DISABLED = "wingit.hideWhenDisabled";
+
+    /**
      * Context menu of branch nodes with {@code actions} (right-click selects the node first); F2 runs
      * {@code rename}, the Delete key runs {@code delete}.
      */
@@ -355,7 +378,15 @@ public final class BranchesPane extends TitledPane {
         branchDelete = delete;
         branchPopup = new JPopupMenu();
         for (Action action : actions) {
-            branchPopup.add(action);
+            JMenuItem item = branchPopup.add(action);
+            if (Boolean.TRUE.equals(action.getValue(HIDE_WHEN_DISABLED))) {
+                item.setVisible(action.isEnabled());
+                action.addPropertyChangeListener(e -> {
+                    if ("enabled".equals(e.getPropertyName())) {
+                        item.setVisible(action.isEnabled());
+                    }
+                });
+            }
         }
         branchPopup.add(rename);
         branchPopup.add(delete);
@@ -448,6 +479,11 @@ public final class BranchesPane extends TitledPane {
             }
         }
         throw new IllegalArgumentException("No row " + label);
+    }
+
+    /** Context menu of branch nodes (for tests). */
+    JPopupMenu branchPopupForTest() {
+        return branchPopup;
     }
 
     /** Labels of the visible rows (for tests). */

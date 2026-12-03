@@ -65,6 +65,73 @@ public final class SystemShell {
         openFolder(dir);
     }
 
+    /**
+     * Opens {@code file} for editing in the program the system associates with it. A file the system would
+     * run instead (a {@code .cmd}, {@code .exe}, shortcut, script, ...: it may come from someone else's
+     * branch) is never opened: it is shown in the file manager. Call off the EDT.
+     *
+     * @return {@code false} if the file was only shown in the file manager
+     */
+    public static boolean openForEditing(Path file) throws IOException {
+        if (isRunnable(file.getFileName().toString(), isWindows() ? System.getenv("PATHEXT") : null)) {
+            showInFolder(file);
+            return false;
+        }
+        if (!Desktop.isDesktopSupported()) {
+            throw new IOException("The desktop cannot open files");
+        }
+        Desktop desktop = Desktop.getDesktop();
+        if (desktop.isSupported(Desktop.Action.EDIT)) {
+            try {
+                desktop.edit(file.toFile());
+                return true;
+            } catch (IOException e) {
+                // no "edit" action for this type: open it, which for a non-runnable type means viewing
+            }
+        }
+        if (!desktop.isSupported(Desktop.Action.OPEN)) {
+            throw new IOException("The desktop cannot open files");
+        }
+        desktop.open(file.toFile());
+        return true;
+    }
+
+    /** Extensions the system runs rather than edits, besides those of {@code PATHEXT}. */
+    private static final List<String> RUNNABLE_EXTENSIONS = List.of(
+            ".com", ".exe", ".bat", ".cmd", ".vbs", ".vbe", ".js", ".jse", ".wsf", ".wsh", ".msc", ".cpl",
+            ".scr", ".pif", ".msi", ".msp", ".mst", ".hta", ".ps1", ".psm1", ".reg", ".inf", ".lnk", ".url",
+            ".jar", ".appref-ms", ".application", ".settingcontent-ms", ".library-ms", ".search-ms",
+            ".chm", ".py", ".pyw", ".desktop", ".appimage", ".run");
+
+    /**
+     * Whether opening a file named {@code name} would run it rather than show its text.
+     *
+     * @param pathExt the {@code PATHEXT} variable on Windows ({@code ;}-separated extensions), or null
+     */
+    static boolean isRunnable(String name, String pathExt) {
+        String lower = name.toLowerCase(Locale.ROOT).strip();
+        // Windows ignores trailing dots and spaces: "setup.cmd." runs as "setup.cmd"
+        while (lower.endsWith(".") || lower.endsWith(" ")) {
+            lower = lower.substring(0, lower.length() - 1);
+        }
+        int dot = lower.lastIndexOf('.');
+        if (dot < 0) {
+            return false;
+        }
+        String extension = lower.substring(dot);
+        if (RUNNABLE_EXTENSIONS.contains(extension)) {
+            return true;
+        }
+        if (pathExt != null) {
+            for (String entry : pathExt.split(";")) {
+                if (entry.strip().equalsIgnoreCase(extension)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     /** Opens a terminal window in {@code dir}. Call off the EDT. */
     public static void openTerminal(Path dir) throws IOException {
         String path = System.getenv("PATH");

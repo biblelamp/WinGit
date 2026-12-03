@@ -9,7 +9,9 @@ import javax.swing.tree.DefaultMutableTreeNode;
 import javax.swing.tree.DefaultTreeCellRenderer;
 
 /**
- * Label with an optional dimmed detail; the checked-out branch is bold. No folder/leaf icons.
+ * Label with an optional dimmed detail; the checked-out branch is bold. A branch whose upstream was deleted
+ * on the server has its name in the error (red) colour, the upstream struck through and marked. No folder/leaf
+ * icons.
  */
 final class BranchCellRenderer extends DefaultTreeCellRenderer {
 
@@ -39,6 +41,13 @@ final class BranchCellRenderer extends DefaultTreeCellRenderer {
             return "<html>" + label + "</html>";
         }
         Color dim = UIManager.getColor("Label.disabledForeground"); // readable on the light selection too
+        if (item.gone()) {
+            // red also when selected; the name too, as a long name pushes the detail out of sight
+            Color red = UIManager.getColor("Component.error.focusedBorderColor");
+            String name = "<span style='color:" + hex(red) + "'>" + label + "</span>";
+            return "<html>" + name + " <span style='color:" + hex(red) + "'><s>" + escape(item.detail())
+                    + "</s> " + escape(BranchItem.goneMarker()) + "</span></html>";
+        }
         return "<html>" + label + " <span style='color:" + hex(dim) + "'>" + escape(item.detail()) + "</span></html>";
     }
 

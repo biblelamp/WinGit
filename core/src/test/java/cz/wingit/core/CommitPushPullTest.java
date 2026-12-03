@@ -19,6 +19,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import cz.wingit.core.cli.GitCli;
+import cz.wingit.core.refs.LocalBranch;
 import cz.wingit.core.refs.StashedPull;
 import cz.wingit.core.remote.Credentials;
 import cz.wingit.core.remote.RemoteFailures;
@@ -204,6 +205,42 @@ class CommitPushPullTest {
     }
 
     @Test
+    void branchDeletedOnServerIsMarkedGoneAndCanBePushedAgain() throws Exception {
+        Path remote = tempDir.resolve("gone.git");
+        cli.run(tempDir, List.of("init", "--bare", "-q", remote.toString()));
+        Path repo = createRepo("tracker");
+        cli.run(repo, List.of("remote", "add", "origin", remote.toString()));
+        write(repo, "f.txt", "1");
+        git.commit(repo, git.status(repo).changes(), "1");
+        String main = git.currentBranch(repo).orElseThrow();
+        git.push(repo, null, line -> { });
+        git.createBranch(repo, "feature", true);
+        git.push(repo, null, line -> { });
+        git.createBranch(repo, "other", false);
+        git.pushBranch(repo, "other", null, line -> { }); // not checked out
+        assertThat(cli.run(remote, List.of("branch", "--list", "other")).stdout()).contains("other");
+
+        cli.run(remote, List.of("branch", "-D", "feature", "other")); // deleted on the server by someone else
+        assertThatThrownBy(() -> git.pull(repo, null, line -> { })) // before a fetch notices
+                .isInstanceOfSatisfying(GitCommandException.class, e -> assertThat(RemoteFailures.find(e.stderr()))
+                        .hasValueSatisfying(f -> assertThat(f.kind()).isEqualTo(RemoteFailures.Kind.UPSTREAM_GONE)));
+        git.fetch(repo, null, line -> { });
+
+        assertThat(git.refs(repo).localBranches()).containsExactly(
+                new LocalBranch("feature", "origin/feature", 0, 0, true, true),
+                new LocalBranch(main, "origin/" + main, 0, 0, false, false),
+                new LocalBranch("other", "origin/other", 0, 0, false, true));
+
+        git.pushBranch(repo, "feature", null, line -> { });
+
+        assertThat(git.refs(repo).localBranches()).containsExactly(
+                new LocalBranch("feature", "origin/feature", 0, 0, true, false),
+                new LocalBranch(main, "origin/" + main, 0, 0, false, false),
+                new LocalBranch("other", "origin/other", 0, 0, false, true));
+        assertThat(cli.run(remote, List.of("branch", "--list", "feature")).stdout()).contains("feature");
+    }
+
+    @Test
     void renameRemoteBranchMovesItAndKeepsLocalTracking() throws Exception {
         Path remote = tempDir.resolve("rename.git");
         cli.run(tempDir, List.of("init", "--bare", "-q", remote.toString()));
@@ -273,6 +310,27 @@ class CommitPushPullTest {
         assertThatThrownBy(() -> git.push(pair[0], null, line -> { }))
                 .isInstanceOfSatisfying(GitCommandException.class, e -> assertThat(RemoteFailures.find(e.stderr()))
                         .map(RemoteFailures.RemoteFailure::kind).hasValue(RemoteFailures.Kind.PUSH_BEHIND));
+    }
+
+    @Test
+    void forcePushReplacesTheServerBranchOnlyWithCommitsAlreadySeen() throws Exception {
+        Path[] pair = serverWithTwoClones("force");
+        write(pair[1], "other.txt", "theirs");
+        git.commit(pair[1], git.status(pair[1]).changes(), "theirs");
+        git.push(pair[1], null, line -> { });
+        write(pair[0], "mine.txt", "mine");
+        git.commit(pair[0], git.status(pair[0]).changes(), "mine");
+
+        // their commit was never fetched here: replacing the branch would lose it unseen
+        assertThatThrownBy(() -> git.forcePush(pair[0], null, line -> { }))
+                .isInstanceOfSatisfying(GitCommandException.class, e -> assertThat(RemoteFailures.find(e.stderr()))
+                        .map(RemoteFailures.RemoteFailure::kind).hasValue(RemoteFailures.Kind.FORCE_PUSH_STALE));
+
+        git.fetch(pair[0], null, line -> { }); // now seen, so the user can decide to drop it
+        assertThat(git.forcePush(pair[0], null, line -> { })).isTrue();
+        String server = cli.run(pair[0], List.of("ls-remote", "origin", "refs/heads/master", "refs/heads/main"))
+                .stdout().strip().split("\\s+")[0];
+        assertThat(server).isEqualTo(headCommit(pair[0]).getName());
     }
 
     @Test

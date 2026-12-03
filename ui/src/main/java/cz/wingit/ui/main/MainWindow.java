@@ -30,6 +30,7 @@ import cz.wingit.ui.common.WindowLayout;
 import cz.wingit.ui.about.HelpActions;
 import cz.wingit.ui.branches.BranchesPane;
 import cz.wingit.ui.branches.DeleteBranchAction;
+import cz.wingit.ui.branches.GoneUpstreamAction;
 import cz.wingit.ui.branches.MergeAction;
 import cz.wingit.ui.branches.NewBranchAction;
 import cz.wingit.ui.branches.RenameBranchAction;
@@ -132,7 +133,8 @@ public final class MainWindow extends JFrame {
         Action renameBranch = new RenameBranchAction(git, branchesPane, refresh);
         Action merge = MergeAction.merge(git, repositoriesPane, branchesPane, refresh);
         Action abortMerge = MergeAction.abort(git, repositoriesPane, refresh);
-        branchesPane.installContextActions(renameBranch, deleteBranch, newBranch, merge);
+        branchesPane.installContextActions(renameBranch, deleteBranch, newBranch, merge,
+                new GoneUpstreamAction(git, branchesPane, refresh));
         Action newTag = NewTagAction.onHead(git, repositoriesPane, refresh);
         Action pushTag = SelectedTagAction.push(git, branchesPane, refresh);
         Action renameTag = SelectedTagAction.rename(git, branchesPane, refresh);

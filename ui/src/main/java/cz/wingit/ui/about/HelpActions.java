@@ -79,6 +79,36 @@ public final class HelpActions {
         };
     }
 
+    /**
+     * The check at start (if chosen in Settings): in the background, and only a new release is shown;
+     * being up to date, a development build ({@code appVersion} null) or no connection stay quiet.
+     */
+    public static void checkForUpdatesQuietly(Component parent, String appVersion) {
+        if (appVersion == null) {
+            return; // a development build is never the latest release
+        }
+        new SwingWorker<UpdateCheck.Release, Void>() {
+            @Override
+            protected UpdateCheck.Release doInBackground() throws Exception {
+                return UpdateCheck.latest();
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    UpdateCheck.Release latest = get();
+                    if (UpdateCheck.isNewer(latest.version(), appVersion)) {
+                        showResult(parent, latest, appVersion);
+                    }
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                } catch (ExecutionException ex) {
+                    // offline, GitHub unreachable, ...: the user did not ask now, so no error
+                }
+            }
+        }.execute();
+    }
+
     private static void showResult(Component parent, UpdateCheck.Release latest, String current) {
         String title = Messages.get("update.title");
         if (!UpdateCheck.isNewer(latest.version(), current)) {
@@ -91,7 +121,7 @@ public final class HelpActions {
             message += "\n\n" + Messages.get("update.store");
         }
         Object[] options = { Messages.get("update.openPage"), Messages.get("update.close") };
-        int choice = JOptionPane.showOptionDialog(parent, message, title, JOptionPane.DEFAULT_OPTION,
+        int choice = Dialogs.showOptionDialog(Dialogs.owner(parent), message, title, JOptionPane.DEFAULT_OPTION,
                 JOptionPane.INFORMATION_MESSAGE, null, options, options[0]);
         if (choice == 0) {
             Links.open(parent, latest.url());

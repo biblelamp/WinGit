@@ -38,6 +38,7 @@ import cz.wingit.ui.Messages;
 import cz.wingit.ui.common.Dialogs;
 import cz.wingit.ui.common.Icons;
 import cz.wingit.ui.common.LatestLoader;
+import cz.wingit.ui.common.SystemShell;
 import cz.wingit.ui.common.TitledPane;
 
 /**
@@ -307,10 +308,11 @@ public final class DiffPane extends TitledPane {
         new SwingWorker<Void, Void>() {
             @Override
             protected Void doInBackground() throws Exception {
-                if (!Desktop.isDesktopSupported() || !Desktop.getDesktop().isSupported(Desktop.Action.OPEN)) {
+                if (!Desktop.isDesktopSupported()) {
                     throw new IOException(Messages.get("diff.conflict.openEditor.unsupported"));
                 }
-                Desktop.getDesktop().open(target.toFile());
+                // never runs the file: a conflicted setup.cmd from another branch is shown in Explorer
+                SystemShell.openForEditing(target);
                 return null;
             }
 

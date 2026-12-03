@@ -229,7 +229,7 @@ public final class MergeAction extends AbstractAction {
         String list = Dialogs.pathList(conflicts);
         String later = Messages.get("merge.conflicts.later");
         String abortNow = Messages.get("merge.conflicts.abort");
-        int choice = JOptionPane.showOptionDialog(repositories,
+        int choice = Dialogs.showOptionDialog(Dialogs.owner(repositories),
                 Messages.format("merge.conflicts.message", ref, current, conflicts.size(), list),
                 Messages.get("merge.conflicts.title"), JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE,
                 null, new Object[] {later, abortNow}, later);

@@ -34,7 +34,6 @@ import javax.swing.JPanel;
 import javax.swing.JRadioButton;
 import javax.swing.JScrollPane;
 import javax.swing.KeyStroke;
-import javax.swing.ListCellRenderer;
 import javax.swing.ListSelectionModel;
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
@@ -48,7 +47,7 @@ import cz.wingit.core.merge.MergeConflicts;
 import cz.wingit.core.merge.MergePreview;
 import cz.wingit.ui.Messages;
 import cz.wingit.ui.common.DialogHeader;
-import cz.wingit.ui.history.CommitDates;
+import cz.wingit.ui.history.CommitListRenderer;
 
 /**
  * Modal dialog for merging a branch into the current one. The current branch is fixed; the user picks
@@ -198,7 +197,7 @@ final class MergeDialog extends JDialog {
         center.add(commitsCaption, c);
         commits.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         commits.setVisibleRowCount(6);
-        commits.setCellRenderer(new CommitRenderer());
+        commits.setCellRenderer(new CommitListRenderer());
         commits.setFocusable(false);
         JScrollPane scroll = new JScrollPane(commits);
         scroll.setPreferredSize(new Dimension(UIScale.scale(TEXT_WIDTH), scroll.getPreferredSize().height));
@@ -596,28 +595,4 @@ final class MergeDialog extends JDialog {
     }
 
     /** "Message   author · date" with the details dimmed. */
-    private static final class CommitRenderer implements ListCellRenderer<CommitInfo> {
-
-        private final CommitDates dates = CommitDates.system();
-        private final JPanel panel = new JPanel(new BorderLayout(12, 0));
-        private final JLabel message = new JLabel();
-        private final JLabel details = new JLabel();
-
-        CommitRenderer() {
-            panel.setBorder(BorderFactory.createEmptyBorder(2, 6, 2, 6));
-            panel.add(message, BorderLayout.CENTER);
-            panel.add(details, BorderLayout.EAST);
-        }
-
-        @Override
-        public Component getListCellRendererComponent(JList<? extends CommitInfo> list, CommitInfo commit, int index,
-                                                      boolean isSelected, boolean cellHasFocus) {
-            message.setText(commit.message());
-            details.setText(commit.author() + " · " + dates.format(commit.authorTime()));
-            panel.setBackground(list.getBackground());
-            message.setForeground(list.getForeground());
-            details.setForeground(UIManager.getColor("Label.disabledForeground"));
-            return panel;
-        }
-    }
 }

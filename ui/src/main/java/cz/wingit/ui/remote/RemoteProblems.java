@@ -1,23 +1,34 @@
 package cz.wingit.ui.remote;
 
 import java.awt.Component;
+import java.awt.Dimension;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.ExecutionException;
 
+import javax.swing.JList;
 import javax.swing.JOptionPane;
+import javax.swing.JScrollPane;
 import javax.swing.SwingWorker;
+
+import com.formdev.flatlaf.util.UIScale;
 
 import cz.wingit.core.GitCommandException;
 import cz.wingit.core.GitMergeConflictException;
 import cz.wingit.core.GitRemoteSetupException;
 import cz.wingit.core.GitService;
+import cz.wingit.core.log.CommitInfo;
+import cz.wingit.core.merge.MergePreview;
+import cz.wingit.core.refs.LocalBranch;
 import cz.wingit.core.refs.StashedPull;
 import cz.wingit.core.remote.RemoteFailures;
 import cz.wingit.core.remote.RemoteFailures.RemoteFailure;
 import cz.wingit.ui.Messages;
 import cz.wingit.ui.common.Dialogs;
+import cz.wingit.ui.common.OffEdt;
+import cz.wingit.ui.history.CommitListRenderer;
 
 /**
  * Explains why a push or pull failed in plain words and, where one step fixes it, offers that step:
@@ -65,6 +76,10 @@ final class RemoteProblems {
                         return offerPullThenPush();
                     }
                     break;
+                case FORCE_PUSH_STALE:
+                    Dialogs.showWarning(parent, kind.errorTitle(),
+                            withGitOutput(Messages.get("remote.problem.forceStale"), (GitCommandException) error));
+                    return false;
                 case PUSH_REFUSED_BY_SERVER:
                     Dialogs.showError(parent, kind.errorTitle(), withGitOutput(
                             Messages.format("remote.problem.refused", f.reason() != null ? f.reason() : "?"),
@@ -74,6 +89,14 @@ final class RemoteProblems {
                 case UNTRACKED_IN_WAY:
                     if (kind == RemoteOperation.Kind.PULL) {
                         return offerStashedPull(f);
+                    }
+                    break;
+                case UPSTREAM_GONE:
+                    if (kind == RemoteOperation.Kind.PULL) {
+                        Optional<LocalBranch> current = currentBranch(git, workTree);
+                        if (current.isPresent() && current.get().upstream() != null) {
+                            return offerGone(kind, current.get());
+                        }
                     }
                     break;
                 case UNFINISHED_MERGE:
@@ -93,16 +116,134 @@ final class RemoteProblems {
         return explanation + "\n\n" + Messages.get("ssh.problem.gitOutput") + "\n" + error.stderr().strip();
     }
 
-    /** Push refused because the server has new commits: pull them, then push again. */
+    /**
+     * Push refused because the server has commits that are not here: pull them, then push again; or,
+     * after rewriting pushed commits (rebase, amend), replace the server branch (force push).
+     */
     private boolean offerPullThenPush() {
         String proceed = Messages.get("remote.problem.behind.proceed");
+        String force = Messages.get("remote.problem.behind.force");
         String close = Messages.get("remote.problem.close");
-        if (choose(RemoteOperation.Kind.PUSH.errorTitle(), Messages.get("remote.problem.behind"),
-                JOptionPane.WARNING_MESSAGE, proceed, close) != 0) {
+        int choice = choose(RemoteOperation.Kind.PUSH.errorTitle(), Messages.get("remote.problem.behind"),
+                JOptionPane.WARNING_MESSAGE, proceed, force, close);
+        if (choice == 1) {
+            return confirmForcePush() && operation.runForcePush(workTree);
+        }
+        if (choice != 0) {
             return false;
         }
         return operation.run(RemoteOperation.Kind.PULL, workTree)
                 && operation.run(RemoteOperation.Kind.PUSH, workTree);
+    }
+
+    /** Most commits listed in the force push warning (all of them, unless there are very many). */
+    static final int LOST_LISTED = 1000;
+    /** Rows of the commit list shown at once; more scroll. */
+    private static final int LOST_ROWS = 8;
+
+    /**
+     * Asks before a force push, listing the commits on the server (as of the last fetch) that are not in
+     * the local branch and would disappear from the server branch.
+     */
+    private boolean confirmForcePush() {
+        Optional<ServerOnly> serverOnly = readServerOnly();
+        String branch = serverOnly.map(ServerOnly::branch).orElse("?");
+        List<Object> message = new ArrayList<>();
+        message.add(Messages.format("remote.forcePush.confirm", branch));
+        if (serverOnly.isPresent() && serverOnly.get().count() > 0) {
+            ServerOnly lost = serverOnly.get();
+            message.add(" ");
+            message.add(lostCaption(lost.commits().size(), lost.count()));
+            message.add(lostList(lost.commits()));
+        }
+        String proceed = Messages.get("remote.forcePush.proceed");
+        String cancel = Messages.get("remote.forcePush.cancel");
+        return Dialogs.showOptionDialog(Dialogs.owner(parent), message.toArray(),
+                Messages.get("remote.forcePush.title"),
+                JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE, null, new Object[] {proceed, cancel},
+                cancel) == 0; // the safe answer is the default
+    }
+
+    /** Commits only on the server branch: the newest ones and how many there are. */
+    record ServerOnly(String branch, List<CommitInfo> commits, int count) {
+    }
+
+    /** Reads {@link ServerOnly} off the EDT, waiting for it without freezing the window. */
+    private Optional<ServerOnly> readServerOnly() {
+        try {
+            return OffEdt.call("force-push-check", () -> serverOnly(git, workTree));
+        } catch (RuntimeException e) {
+            return Optional.empty(); // the warning is still shown, only without the list
+        }
+    }
+
+    /** The current branch and the commits of its upstream that it does not contain. */
+    static Optional<ServerOnly> serverOnly(GitService git, Path workTree) {
+        Optional<LocalBranch> current = git.refs(workTree).localBranches().stream()
+                .filter(LocalBranch::current).findFirst();
+        if (current.isEmpty()) {
+            return Optional.empty();
+        }
+        String upstream = current.get().upstream();
+        if (upstream == null) {
+            return Optional.of(new ServerOnly(current.get().name(), List.of(), 0));
+        }
+        MergePreview preview = git.mergePreview(workTree, upstream, LOST_LISTED);
+        return Optional.of(new ServerOnly(current.get().name(), preview.incoming(), preview.incomingCount()));
+    }
+
+    /** "These N commits will be removed", and that only the newest are listed if there are more. */
+    static String lostCaption(int listed, int count) {
+        String caption = Messages.format("remote.forcePush.lost", count);
+        return listed < count ? caption + " " + Messages.format("remote.forcePush.newest", listed) : caption;
+    }
+
+    /** All listed commits in a scrolling list, newest first: message, author and date. */
+    private static JScrollPane lostList(List<CommitInfo> commits) {
+        JList<CommitInfo> list = new JList<>(commits.toArray(new CommitInfo[0])) {
+            private static final long serialVersionUID = 1L;
+
+            @Override
+            public boolean getScrollableTracksViewportWidth() {
+                return true; // long messages are cut, no sideways scrolling
+            }
+        };
+        list.setCellRenderer(new CommitListRenderer());
+        list.setVisibleRowCount(Math.min(LOST_ROWS, commits.size()));
+        list.setFocusable(false);
+        JScrollPane scroll = new JScrollPane(list);
+        scroll.setPreferredSize(new Dimension(UIScale.scale(560), scroll.getPreferredSize().height));
+        return scroll;
+    }
+
+    /**
+     * Pull or push of a branch whose upstream was deleted on the server (usually after it was merged):
+     * explains it and offers to push the branch there again. A push would otherwise quietly create the
+     * deleted branch again; a pull fails with Git's cryptic message.
+     */
+    boolean offerGone(RemoteOperation.Kind kind, LocalBranch branch) {
+        String pushAgain = Messages.get("remote.gone.pushAgain");
+        String close = Messages.get("remote.problem.close");
+        int choice = Dialogs.showOptionDialog(Dialogs.owner(parent),
+                Messages.format("remote.gone", branch.name(), branch.upstream()), kind.title(),
+                JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE, null,
+                new Object[] {pushAgain, close}, close); // nothing happens by just pressing Enter
+        return choice == 0 && operation.runPushAgain(workTree);
+    }
+
+    /** The checked-out branch, if any (read off the EDT). */
+    private static Optional<LocalBranch> currentBranch(GitService git, Path workTree) {
+        try {
+            return OffEdt.call("current-branch", () -> git.refs(workTree).localBranches().stream()
+                    .filter(LocalBranch::current).findFirst());
+        } catch (RuntimeException e) {
+            return Optional.empty();
+        }
+    }
+
+    /** The checked-out branch if its upstream was deleted on the server (as the last fetch saw). */
+    static Optional<LocalBranch> goneCurrentBranch(GitService git, Path workTree) {
+        return currentBranch(git, workTree).filter(LocalBranch::upstreamGone);
     }
 
     /** Pull without upstream: the branch is not on the server yet, so push it (which links them). */
@@ -203,7 +344,7 @@ final class RemoteProblems {
 
     /** Index of the chosen option, the first one being the default; -1 if the dialog was closed. */
     private int choose(String title, String message, int type, String... options) {
-        return JOptionPane.showOptionDialog(parent, message, title, JOptionPane.DEFAULT_OPTION, type, null,
+        return Dialogs.showOptionDialog(Dialogs.owner(parent), message, title, JOptionPane.DEFAULT_OPTION, type, null,
                 options, options[0]);
     }
 }

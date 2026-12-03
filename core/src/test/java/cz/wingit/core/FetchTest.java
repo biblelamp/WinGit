@@ -87,6 +87,50 @@ class FetchTest {
         assertThat(git.unpulledCount(repo, 100)).isZero();
     }
 
+    @Test
+    void remoteNamedLikeAnOptionIsRefusedInsteadOfPassedToGit() throws Exception {
+        Path server = tempDir.resolve("plain.git");
+        cli.run(tempDir, List.of("init", "--bare", "-q", "--initial-branch=main", server.toString()));
+        Path repo = createRepo("hostile", null);
+        commit(repo, "a.txt", "first");
+        Path marker = tempDir.resolve("pwned");
+        try (Git jgit = Git.open(repo.toFile())) {
+            StoredConfig config = jgit.getRepository().getConfig();
+            config.setString("remote", "--upload-pack=mkdir " + marker.toString().replace('\\', '/'), "url",
+                    server.toString());
+            config.save();
+        }
+
+        assertThatThrownBy(() -> git.fetchInBackground(repo)).isInstanceOf(GitException.class)
+                .hasMessageContaining("starts with '-'");
+        assertThatThrownBy(() -> git.fetch(repo, null, line -> { })).isInstanceOf(GitException.class);
+        assertThat(marker).doesNotExist();
+    }
+
+    @Test
+    void backgroundFetchSkipsRepositoryWhoseOwnConfigRunsCommands() throws Exception {
+        Path server = tempDir.resolve("shared.git");
+        cli.run(tempDir, List.of("init", "--bare", "-q", "--initial-branch=main", server.toString()));
+        Path mine = createRepo("downloaded", server);
+        commit(mine, "a.txt", "first");
+        git.push(mine, null, line -> { });
+        Path theirs = tempDir.resolve("pusher");
+        cli.run(tempDir, List.of("clone", "-q", server.toString(), theirs.toString()));
+        configure(theirs);
+        commit(theirs, "b.txt", "second");
+        git.push(theirs, null, line -> { });
+        Path marker = tempDir.resolve("ran");
+        try (Git jgit = Git.open(mine.toFile())) {
+            StoredConfig config = jgit.getRepository().getConfig();
+            config.setString("core", null, "fsmonitor", "mkdir " + marker.toString().replace('\\', '/'));
+            config.save();
+        }
+
+        assertThat(git.fetchInBackground(mine)).isFalse();
+        assertThat(git.unpulledCount(mine, 100)).isZero(); // nothing was fetched
+        assertThat(marker).doesNotExist();
+    }
+
     private String commit(Path repo, String file, String message) throws Exception {
         Files.writeString(repo.resolve(file), message, StandardCharsets.UTF_8);
         nextDate = nextDate.plusSeconds(60);

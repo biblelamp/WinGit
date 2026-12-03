@@ -37,4 +37,23 @@ class SystemShellTest {
         assertThat(SystemShell.findOnPath("other.exe", path)).isEmpty();
         assertThat(SystemShell.findOnPath("tool.exe", null)).isEmpty();
     }
+
+    @Test
+    void filesTheSystemWouldRunAreRecognized() {
+        String pathExt = ".COM;.EXE;.BAT;.CMD;.VBS;.JS;.WSF;.MSC;.TOOL";
+
+        assertThat(SystemShell.isRunnable("setup.cmd", null)).isTrue();
+        assertThat(SystemShell.isRunnable("Setup.CMD", null)).isTrue();
+        assertThat(SystemShell.isRunnable("setup.cmd. ", null)).isTrue();
+        assertThat(SystemShell.isRunnable("installer.exe", null)).isTrue();
+        assertThat(SystemShell.isRunnable("link.lnk", null)).isTrue();
+        assertThat(SystemShell.isRunnable("build.ps1", null)).isTrue();
+        assertThat(SystemShell.isRunnable("x.tool", pathExt)).isTrue();
+
+        assertThat(SystemShell.isRunnable("x.tool", null)).isFalse();
+        assertThat(SystemShell.isRunnable("Main.java", pathExt)).isFalse();
+        assertThat(SystemShell.isRunnable("README.md", pathExt)).isFalse();
+        assertThat(SystemShell.isRunnable("Makefile", pathExt)).isFalse();
+        assertThat(SystemShell.isRunnable("cmd.txt", pathExt)).isFalse();
+    }
 }

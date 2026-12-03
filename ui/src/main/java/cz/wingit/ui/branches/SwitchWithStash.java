@@ -95,7 +95,7 @@ final class SwitchWithStash {
      * to do about them; Git's own message ("resolve your current index first") does not say which files.
      */
     static void explainConflicts(Component parent, String branch, Refusal refusal) {
-        JOptionPane.showMessageDialog(parent, conflictsMessage(branch, refusal.conflicts()),
+        Dialogs.showMessageDialog(Dialogs.owner(parent), conflictsMessage(branch, refusal.conflicts()),
                 Messages.format("branches.switch.error.title", branch), JOptionPane.ERROR_MESSAGE);
     }
 
@@ -144,7 +144,7 @@ final class SwitchWithStash {
         // The safer choice comes first and is the default.
         Object[] options = refusal.clashPredicted() ? new Object[] {keep, restore, cancel}
                 : new Object[] {restore, keep, cancel};
-        int choice = JOptionPane.showOptionDialog(parent, message.toArray(),
+        int choice = Dialogs.showOptionDialog(Dialogs.owner(parent), message.toArray(),
                 Messages.format("switchStash.title", branch), JOptionPane.DEFAULT_OPTION,
                 refusal.clashPredicted() ? JOptionPane.WARNING_MESSAGE : JOptionPane.QUESTION_MESSAGE,
                 null, options, options[0]);

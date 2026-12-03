@@ -10,6 +10,18 @@ import cz.wingit.ui.Messages;
 class CommitAmendTest {
 
     @Test
+    void pushedCommitCanBeAmendedWithAWarning() {
+        AmendCheck pushed = new AmendCheck(AmendCheck.State.PUSHED, "Typo");
+        AmendCheck local = new AmendCheck(AmendCheck.State.POSSIBLE, "Typo");
+
+        assertThat(pushed.possible()).isTrue();
+        assertThat(CommitDialog.showsPushedWarning(true, pushed)).isTrue();
+        assertThat(CommitDialog.showsPushedWarning(false, pushed)).isFalse(); // only while amend is chosen
+        assertThat(CommitDialog.showsPushedWarning(true, local)).isFalse();
+        assertThat(Messages.get("commit.amend.pushedWarning")).isNotBlank();
+    }
+
+    @Test
     void amendTooltipSaysWhyAmendIsNotPossible() {
         assertThat(CommitDialog.amendTooltipKey(AmendCheck.State.POSSIBLE, false)).isEqualTo("commit.amend.tooltip");
         assertThat(CommitDialog.amendTooltipKey(AmendCheck.State.POSSIBLE, true)).isEqualTo("commit.amend.only");

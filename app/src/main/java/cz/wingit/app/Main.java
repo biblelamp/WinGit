@@ -19,6 +19,7 @@ import cz.wingit.core.repo.RepositoryList;
 import cz.wingit.ui.EditorFont;
 import cz.wingit.ui.Messages;
 import cz.wingit.ui.Theme;
+import cz.wingit.ui.about.HelpActions;
 import cz.wingit.ui.common.WindowLayout;
 import cz.wingit.ui.log.LogWindow;
 import cz.wingit.ui.main.MainWindow;
@@ -61,6 +62,9 @@ public final class Main {
                 }
             });
             window.setVisible(true);
+            if (settings.preferences().checkForUpdates()) {
+                HelpActions.checkForUpdatesQuietly(window, version());
+            }
         });
     }
 

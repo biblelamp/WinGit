@@ -3,15 +3,20 @@ package cz.wingit.ui.branches;
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.ExecutionException;
 
 import javax.swing.AbstractAction;
 import javax.swing.JCheckBox;
+import javax.swing.JLabel;
+import javax.swing.UIManager;
 import javax.swing.SwingWorker;
 
 import cz.wingit.core.GitBranchNotMergedException;
 import cz.wingit.core.GitService;
+import cz.wingit.core.refs.LocalBranch;
 import cz.wingit.ui.Messages;
 import cz.wingit.ui.common.Dialogs;
 import cz.wingit.ui.remote.RemoteOperation;
@@ -74,10 +79,19 @@ public final class DeleteBranchAction extends AbstractAction {
     private void confirmLocal(Path repo, String branch) {
         Optional<BranchItem.Target> upstream = pane.upstreamOf(branch);
         JCheckBox alsoRemote = upstream.map(u -> new JCheckBox(
-                Messages.format("deleteBranch.alsoRemote", u.remote(), u.branch()))).orElse(null);
-        String question = Messages.format("deleteBranch.confirm", branch);
-        Object message = alsoRemote == null ? question : new Object[] {question, alsoRemote};
-        if (!Dialogs.confirmWarning(pane, Messages.get("deleteBranch.title"), message)) {
+                Messages.format("deleteBranch.alsoRemote", u.remote()))).orElse(null);
+        List<Object> message = new ArrayList<>();
+        message.add(Dialogs.wrapped(Messages.format("deleteBranch.confirm", branch)));
+        if (alsoRemote != null) {
+            message.add(alsoRemote);
+        } else {
+            // nothing on the server to fall back on
+            JLabel onlyHere = new JLabel(Messages.get(pane.localBranch(branch).map(LocalBranch::upstreamGone)
+                    .orElse(false) ? "deleteBranch.onlyLocal.gone" : "deleteBranch.onlyLocal"));
+            onlyHere.setForeground(UIManager.getColor("Component.error.focusedBorderColor"));
+            message.add(onlyHere);
+        }
+        if (!Dialogs.confirmWarning(pane, Messages.get("deleteBranch.title"), message.toArray())) {
             return;
         }
         if (alsoRemote != null && alsoRemote.isSelected()) {
@@ -129,7 +143,7 @@ public final class DeleteBranchAction extends AbstractAction {
                 } catch (ExecutionException ex) {
                     if (ex.getCause() instanceof GitBranchNotMergedException) {
                         if (Dialogs.confirmWarning(pane, Messages.get("deleteBranch.title"),
-                                Messages.format("deleteBranch.notMerged", branch))) {
+                                Dialogs.wrapped(Messages.format("deleteBranch.notMerged", branch)))) {
                             deleteLocal(repo, branch, true);
                             return;
                         }

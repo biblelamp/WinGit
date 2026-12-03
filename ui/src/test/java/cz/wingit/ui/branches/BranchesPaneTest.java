@@ -6,10 +6,12 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 
 import javax.swing.SwingUtilities;
+import javax.swing.tree.DefaultMutableTreeNode;
 
 import org.eclipse.jgit.api.Git;
 import org.eclipse.jgit.lib.PersonIdent;
@@ -20,6 +22,7 @@ import org.junit.jupiter.api.io.TempDir;
 import cz.wingit.core.DefaultGitService;
 import cz.wingit.core.cli.GitCli;
 import cz.wingit.core.refs.LocalBranch;
+import cz.wingit.core.refs.RepositoryRefs;
 import cz.wingit.ui.Messages;
 import cz.wingit.ui.Theme;
 import cz.wingit.ui.stash.SelectedStashAction;
@@ -85,6 +88,19 @@ class BranchesPaneTest {
                 .isEqualTo("→ origin/main");
         assertThat(BranchTreeBuilder.trackingDetail(new LocalBranch("main", "origin/fix/main", 0, 0, true)))
                 .isEqualTo("→ origin/fix/main");
+    }
+
+    @Test
+    void branchDeletedOnServerKeepsItsUpstreamMarkedAsGone() {
+        LocalBranch gone = new LocalBranch("feature", "origin/feature", 0, 0, false, true);
+        assertThat(BranchTreeBuilder.trackingDetail(gone)).isEqualTo("→ origin");
+        assertThat(BranchTreeBuilder.trackingTooltip(gone))
+                .isEqualTo(Messages.format("branches.tracking.goneTooltip", "origin/feature"));
+        DefaultMutableTreeNode node = (DefaultMutableTreeNode) BranchTreeBuilder.build(new RepositoryRefs(
+                List.of(gone), null, List.of(), List.of(), List.of(), Map.of())).getChildAt(0).getChildAt(0);
+        BranchItem item = (BranchItem) node.getUserObject();
+        assertThat(item.gone()).isTrue();
+        assertThat(item).hasToString("feature → origin " + BranchItem.goneMarker());
     }
 
     @Test
@@ -163,6 +179,57 @@ class BranchesPaneTest {
             assertThat(pane.get().selectedAnyLocalBranch()).contains("main"); // can still be renamed
             assertThat(pane.get().localBranchNames()).containsExactlyInAnyOrder("feature", "main");
         });
+    }
+
+    @Test
+    void goneUpstreamItemsAppearOnlyForBranchesDeletedOnTheServer() throws Exception {
+        Path source = repo.resolve("source");
+        try (Git git = Git.init().setDirectory(source.toFile()).setInitialBranch("main").call()) {
+            Files.writeString(source.resolve("a.txt"), "a", StandardCharsets.UTF_8);
+            git.add().addFilepattern("a.txt").call();
+            git.commit().setMessage("init").setAuthor(IDENT).setCommitter(IDENT).setSign(false).call();
+            git.branchCreate().setName("feature").call();
+        }
+        Path clone = repo.resolve("clone");
+        GitCli cli = new GitCli();
+        DefaultGitService service = new DefaultGitService(cli);
+        service.clone(source.toString(), clone, line -> { });
+        cli.run(clone, List.of("branch", "--track", "feature", "origin/feature"));
+        cli.run(clone, List.of("branch", "solo")); // never on the server
+        cli.run(source, List.of("branch", "-D", "feature"));
+        cli.run(clone, List.of("fetch", "--prune", "-q"));
+
+        AtomicReference<BranchesPane> pane = new AtomicReference<>();
+        SwingUtilities.invokeAndWait(() -> {
+            pane.set(new BranchesPane(service));
+            BranchesPane p = pane.get();
+            p.installContextActions(new DeleteBranchAction(service, p, () -> { }),
+                    new DeleteBranchAction(service, p, () -> { }),
+                    new GoneUpstreamAction(service, p, () -> { }));
+            p.showRepository(Optional.of(clone));
+        });
+        assertThat(awaitRows(pane.get(), 5)).contains("solo");
+
+        SwingUtilities.invokeAndWait(() -> {
+            BranchesPane p = pane.get();
+            p.selectRowForTest("feature");
+            assertThat(goneItemsVisible(p)).containsExactly(true);
+            p.selectRowForTest("solo");
+            assertThat(goneItemsVisible(p)).containsExactly(false);
+            p.selectRowForTest("main");
+            assertThat(goneItemsVisible(p)).containsExactly(false);
+        });
+    }
+
+    /** Visibility of "Push Again to Server" in the branch context menu. */
+    private static List<Boolean> goneItemsVisible(BranchesPane pane) {
+        List<Boolean> visible = new java.util.ArrayList<>();
+        for (java.awt.Component c : pane.branchPopupForTest().getComponents()) {
+            if (c instanceof javax.swing.JMenuItem item && item.getAction() instanceof GoneUpstreamAction) {
+                visible.add(item.isVisible());
+            }
+        }
+        return visible;
     }
 
     @Test

@@ -89,7 +89,7 @@ public final class SettingsAction extends AbstractAction {
     private static void offerRestart(Component owner, Runnable restartNow, Language language) {
         String now = Messages.get(language, "settings.restart.now");
         String later = Messages.get(language, "settings.restart.later");
-        int choice = JOptionPane.showOptionDialog(owner, Messages.get(language, "settings.restart.question"),
+        int choice = Dialogs.showOptionDialog(Dialogs.owner(owner), Messages.get(language, "settings.restart.question"),
                 Messages.get(language, "settings.restart.title"), JOptionPane.DEFAULT_OPTION,
                 JOptionPane.QUESTION_MESSAGE, null, new Object[] {now, later}, now);
         if (choice != 0) {

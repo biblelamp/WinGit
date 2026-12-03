@@ -87,7 +87,8 @@ mvn -q -pl app -am -Picons -DskipTests package   # regenerate app/src/jpackage/w
 
 CI (GitHub Actions, `.github/workflows/`): `ci.yml` runs `mvn verify` on Windows and Linux
 on pushes to main and on PRs; `release.yml` builds the Windows MSI + portable ZIP and the
-Linux DEB, RPM + portable tar.gz — a pushed tag `vX.Y.Z` (or `vX.Y.Z-suffix` for a
+Linux DEB, RPM + portable tar.gz and the snap (`packaging/snap`, uploaded to the Snap Store when
+`SNAPCRAFT_STORE_CREDENTIALS` is set) — a pushed tag `vX.Y.Z` (or `vX.Y.Z-suffix` for a
 pre-release) publishes a GitHub Release, a manual run only uploads the files as workflow
 artifacts. The jpackage version comes from the tag (`-Djpackage.appVersion`), not from the POM.
 Windows files are signed through SignPath when the `SIGNPATH_API_TOKEN` secret is set

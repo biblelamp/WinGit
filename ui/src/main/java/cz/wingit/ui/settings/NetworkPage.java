@@ -13,13 +13,17 @@ import javax.swing.SpinnerNumberModel;
 import cz.wingit.ui.Messages;
 import cz.wingit.ui.common.SshKeyField;
 
-/** Settings page "Auto fetch & SSH": the automatic fetch and the SSH key, both applied at once. */
+/**
+ * Settings page "Network": the automatic fetch and the SSH key (both applied at once), and the check for a
+ * new WinGit version at start.
+ */
 final class NetworkPage implements SettingsPage {
 
     private final JCheckBox fetchBox = new JCheckBox(Messages.get("settings.fetch.enabled"));
     private final JSpinner fetchMinutes = new JSpinner(new SpinnerNumberModel(FetchInterval.DEFAULT.minutes(),
             FetchInterval.MIN_MINUTES, FetchInterval.MAX_MINUTES, 1));
     private final SshKeyField sshKeyField = new SshKeyField(Messages.get("settings.ssh.key.default"));
+    private final JCheckBox updatesBox = new JCheckBox(Messages.get("settings.updates.atStart"));
     private final SettingsForm form = new SettingsForm();
 
     NetworkPage(Preferences saved) {
@@ -29,6 +33,7 @@ final class NetworkPage implements SettingsPage {
         fetchMinutes.setEnabled(fetchBox.isSelected());
         fetchBox.addActionListener(e -> fetchMinutes.setEnabled(fetchBox.isSelected()));
         sshKeyField.setKey(saved.sshKey());
+        updatesBox.setSelected(saved.checkForUpdates());
 
         JPanel fetchRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
         fetchRow.add(fetchBox);
@@ -40,6 +45,9 @@ final class NetworkPage implements SettingsPage {
                 .section(Messages.get("settings.ssh.header"))
                 .row("settings.ssh.key", sshKeyField)
                 .note("settings.ssh.note")
+                .section(Messages.get("settings.updates.header"))
+                .wide(updatesBox, new Insets(0, 0, 0, 0))
+                .note("settings.updates.note")
                 .end();
     }
 
@@ -66,7 +74,8 @@ final class NetworkPage implements SettingsPage {
     public Preferences applyTo(Preferences chosen) {
         return chosen.withFetch(new FetchInterval(fetchBox.isSelected(),
                         FetchInterval.clamp((Integer) fetchMinutes.getValue())))
-                .withSshKey(sshKeyField.key());
+                .withSshKey(sshKeyField.key())
+                .withCheckForUpdates(updatesBox.isSelected());
     }
 
     // For tests.
@@ -76,6 +85,10 @@ final class NetworkPage implements SettingsPage {
 
     JSpinner fetchMinutes() {
         return fetchMinutes;
+    }
+
+    JCheckBox updatesBox() {
+        return updatesBox;
     }
 
     SshKeyField sshKeyField() {

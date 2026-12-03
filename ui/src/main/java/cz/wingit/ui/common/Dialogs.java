@@ -2,15 +2,23 @@ package cz.wingit.ui.common;
 
 import java.awt.Component;
 import java.awt.Dimension;
+import java.awt.Image;
+import java.awt.Window;
 import java.io.File;
 import java.util.List;
 import java.util.concurrent.ExecutionException;
 import java.util.stream.Collectors;
 
+import javax.swing.Icon;
+import javax.swing.JDialog;
 import javax.swing.JOptionPane;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
+import javax.swing.SwingUtilities;
+import javax.swing.UIManager;
 
+import com.formdev.flatlaf.FlatClientProperties;
+import com.formdev.flatlaf.extras.FlatSVGUtils;
 import com.formdev.flatlaf.util.UIScale;
 
 import cz.wingit.core.GitChangedMeanwhileException;
@@ -30,8 +38,68 @@ public final class Dialogs {
     private Dialogs() {
     }
 
+    /**
+     * The window to put a message box over, so it opens in the middle of that window (and not of the
+     * pane or button that asked for it, which may sit at an edge); {@code null} if there is none.
+     */
+    public static Window owner(Component parent) {
+        if (parent == null || parent instanceof Window) {
+            return (Window) parent;
+        }
+        return SwingUtilities.getWindowAncestor(parent);
+    }
+
+    /**
+     * {@link JOptionPane#showOptionDialog} with the app icon in the title bar, like the other windows
+     * (FlatLaf hides it in message boxes).
+     */
+    public static int showOptionDialog(Component parent, Object message, String title, int optionType,
+                                       int messageType, Icon icon, Object[] options, Object initialValue) {
+        JOptionPane pane = new JOptionPane(message, messageType, optionType, icon, options, initialValue);
+        pane.setInitialValue(initialValue);
+        JDialog dialog = pane.createDialog(owner(parent), title);
+        dialog.setIconImages(appIcon());
+        dialog.getRootPane().putClientProperty(FlatClientProperties.TITLE_BAR_SHOW_ICON, true);
+        pane.selectInitialValue();
+        dialog.setVisible(true);
+        dialog.dispose();
+        Object selected = pane.getValue();
+        if (selected == null) {
+            return JOptionPane.CLOSED_OPTION;
+        }
+        if (options == null) {
+            return selected instanceof Integer ? (Integer) selected : JOptionPane.CLOSED_OPTION;
+        }
+        for (int i = 0; i < options.length; i++) {
+            if (options[i].equals(selected)) {
+                return i;
+            }
+        }
+        return JOptionPane.CLOSED_OPTION;
+    }
+
+    /** {@link JOptionPane#showConfirmDialog} with the app icon, see {@link #showOptionDialog}. */
+    public static int showConfirmDialog(Component parent, Object message, String title, int optionType,
+                                        int messageType) {
+        return showOptionDialog(parent, message, title, optionType, messageType, null, null, null);
+    }
+
+    /** {@link JOptionPane#showMessageDialog} with the app icon, see {@link #showOptionDialog}. */
+    public static void showMessageDialog(Component parent, Object message, String title, int messageType) {
+        showOptionDialog(parent, message, title, JOptionPane.DEFAULT_OPTION, messageType, null, null, null);
+    }
+
+    private static List<Image> appIcon;
+
+    private static List<Image> appIcon() {
+        if (appIcon == null) {
+            appIcon = FlatSVGUtils.createWindowIconImages("/cz/wingit/ui/icons/app/wingit.svg");
+        }
+        return appIcon;
+    }
+
     public static void showError(Component parent, String title, String message) {
-        JOptionPane.showMessageDialog(parent, messageComponent(message), title, JOptionPane.ERROR_MESSAGE);
+        showMessageDialog(parent, messageComponent(message), title, JOptionPane.ERROR_MESSAGE);
     }
 
     /** Shows an error; for failed Git commands the Git output is shown instead of a stack-trace text. */
@@ -40,22 +108,53 @@ public final class Dialogs {
     }
 
     public static void showWarning(Component parent, String title, String message) {
-        JOptionPane.showMessageDialog(parent, messageComponent(message), title, JOptionPane.WARNING_MESSAGE);
+        showMessageDialog(parent, messageComponent(message), title, JOptionPane.WARNING_MESSAGE);
     }
 
     public static void showInfo(Component parent, String title, String message) {
-        JOptionPane.showMessageDialog(parent, messageComponent(message), title, JOptionPane.INFORMATION_MESSAGE);
+        showMessageDialog(parent, messageComponent(message), title, JOptionPane.INFORMATION_MESSAGE);
     }
 
     public static boolean confirm(Component parent, String title, String message) {
-        return JOptionPane.showConfirmDialog(parent, message, title, JOptionPane.YES_NO_OPTION,
+        return showConfirmDialog(parent, message, title, JOptionPane.YES_NO_OPTION,
                 JOptionPane.QUESTION_MESSAGE) == JOptionPane.YES_OPTION;
     }
 
     /** Yes/No question with a warning icon, for destructive actions; {@code message} may hold components. */
     public static boolean confirmWarning(Component parent, String title, Object message) {
-        return JOptionPane.showConfirmDialog(parent, message, title, JOptionPane.YES_NO_OPTION,
+        return showConfirmDialog(parent, message, title, JOptionPane.YES_NO_OPTION,
                 JOptionPane.WARNING_MESSAGE) == JOptionPane.YES_OPTION;
+    }
+
+    /** Widest a {@link #wrapped} text gets before it wraps. */
+    private static final int WRAP_WIDTH = 520;
+
+    /**
+     * {@code text} for a message box that wraps instead of making the box as wide as its longest line, e.g.
+     * a question naming a very long branch (which is broken anywhere if it does not fit on a line).
+     */
+    public static JTextArea wrapped(String text) {
+        JTextArea area = new JTextArea(text) {
+            private static final long serialVersionUID = 1L;
+
+            @Override
+            public Dimension getPreferredSize() {
+                int longest = getText().lines().mapToInt(getFontMetrics(getFont())::stringWidth).max().orElse(0);
+                int width = Math.min(longest + 2, UIScale.scale(WRAP_WIDTH));
+                if (getWidth() != width) {
+                    setSize(width, Short.MAX_VALUE); // the height below is then that of the wrapped text
+                }
+                return new Dimension(width, super.getPreferredSize().height);
+            }
+        };
+        area.setEditable(false);
+        area.setFocusable(false);
+        area.setOpaque(false);
+        area.setBorder(null);
+        area.setFont(UIManager.getFont("Label.font"));
+        area.setLineWrap(true);
+        area.setWrapStyleWord(true);
+        return area;
     }
 
     /** Most paths listed by {@link #pathList}. */

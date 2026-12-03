@@ -79,6 +79,7 @@ import cz.wingit.core.refs.SwitchClash;
 import cz.wingit.core.refs.TagNames;
 import cz.wingit.core.remote.AskPass;
 import cz.wingit.core.remote.AuthFailures;
+import cz.wingit.core.remote.CommandSettings;
 import cz.wingit.core.remote.RemoteFailures;
 import cz.wingit.core.remote.Credentials;
 import cz.wingit.core.remote.RemoteTarget;
@@ -1450,11 +1451,10 @@ public final class DefaultGitService implements GitService {
                 if (r.getRepositoryState() != RepositoryState.SAFE) {
                     return AmendCheck.notPossible(AmendCheck.State.OPERATION_IN_PROGRESS);
                 }
-                if (LogReader.isOnRemoteBranch(r, head)) {
-                    return AmendCheck.notPossible(AmendCheck.State.PUSHED);
-                }
+                AmendCheck.State state = LogReader.isOnRemoteBranch(r, head)
+                        ? AmendCheck.State.PUSHED : AmendCheck.State.POSSIBLE;
                 try (RevWalk walk = new RevWalk(r)) {
-                    return new AmendCheck(AmendCheck.State.POSSIBLE, walk.parseCommit(head).getFullMessage());
+                    return new AmendCheck(state, walk.parseCommit(head).getFullMessage());
                 }
             } catch (IOException e) {
                 throw new GitException("Cannot read history of " + workTree + ": " + e.getMessage(), e);
@@ -1495,9 +1495,32 @@ public final class DefaultGitService implements GitService {
 
     @Override
     public boolean push(Path workTree, Credentials credentials, Consumer<String> progress) {
-        RemoteTarget target = readRepository(workTree, RemoteTarget::forPush);
+        return push(workTree, credentials, progress, false);
+    }
+
+    @Override
+    public boolean forcePush(Path workTree, Credentials credentials, Consumer<String> progress) {
+        return push(workTree, credentials, progress, true);
+    }
+
+    @Override
+    public boolean pushBranch(Path workTree, String branch, Credentials credentials, Consumer<String> progress) {
+        return push(workTree, readRepository(workTree, r -> RemoteTarget.forPush(r, branch)), credentials, progress,
+                false);
+    }
+
+    private boolean push(Path workTree, Credentials credentials, Consumer<String> progress, boolean force) {
+        return push(workTree, readRepository(workTree, RemoteTarget::forPush), credentials, progress, force);
+    }
+
+    private boolean push(Path workTree, RemoteTarget target, Credentials credentials, Consumer<String> progress,
+                         boolean force) {
         String source = "refs/heads/" + target.branch();
         List<String> args = new ArrayList<>(List.of("push", "--progress", "--follow-tags"));
+        if (force) {
+            // expects the server branch where our remote-tracking branch says (the last fetch)
+            args.add("--force-with-lease");
+        }
         if (target.hasUpstream()) {
             args.addAll(List.of(target.remote(), source + ":" + target.remoteRef()));
         } else {
@@ -1534,8 +1557,11 @@ public final class DefaultGitService implements GitService {
 
     @Override
     public boolean fetchInBackground(Path workTree) {
-        FetchSource source = readRepository(workTree, FetchSource::read);
+        FetchSource source = readRepository(workTree,
+                repository -> CommandSettings.find(repository).isEmpty() ? FetchSource.read(repository) : null);
         if (source == null) {
+            // no remote, or the repository's own settings would make Git run a program: a downloaded
+            // repository could bring them along, so only a Fetch the user clicks runs Git there
             return false;
         }
         Map<String, String> environment = new HashMap<>(AskPass.storedOnlyEnvironment());
@@ -1554,6 +1580,10 @@ public final class DefaultGitService implements GitService {
      *                   so Git uses plain {@code ssh}
      */
     private record FetchSource(String remote, String url, boolean defaultSsh) {
+
+        FetchSource {
+            RemoteTarget.checkName(remote);
+        }
 
         /** {@code null} for a repository without remotes. */
         static FetchSource read(Repository repository) {
@@ -1766,7 +1796,7 @@ public final class DefaultGitService implements GitService {
 
     private GitResult runRemote(Path workTree, List<String> args, String url, Credentials credentials,
                                 Consumer<String> progress) {
-        List<String> command = credentials == null ? args : AskPass.withOptions(args);
+        List<String> command = credentials == null ? args : AskPass.withOptions(credentials, args);
         Map<String, String> environment = new HashMap<>(credentials == null
                 ? AskPass.storedOnlyEnvironment() : AskPass.environment(credentials));
         environment.putAll(sshEnvironment(readRepository(workTree, r -> sshConfigured(r.getConfig())), false));

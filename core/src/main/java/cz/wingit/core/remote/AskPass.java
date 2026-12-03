@@ -12,38 +12,31 @@ import java.util.Map;
 import cz.wingit.core.GitException;
 
 /**
- * Passes {@link Credentials} to a {@code git} process without putting them on the command line
- * or on disk: Git runs a small {@code GIT_ASKPASS} script that echoes them from environment
- * variables of that process only. Stored credential helpers are switched off for the call,
- * so stale saved credentials do not take precedence over what the user just entered.
+ * Passes {@link Credentials} to a {@code git} process without putting the password on the command line
+ * or on disk: the user name goes to Git as {@code credential.username}, so Git asks only for the password,
+ * and a small {@code GIT_ASKPASS} script echoes it from an environment variable of that process only.
+ * The script never reads its argument: Git's prompt contains the remote URL, which someone else controls,
+ * and expanding it in a {@code .cmd} script could run commands. Stored credential helpers are switched off
+ * for the call, so stale saved credentials do not take precedence over what the user just entered.
  */
 public final class AskPass {
 
-    static final String USERNAME_VARIABLE = "WINGIT_ASKPASS_USERNAME";
     static final String PASSWORD_VARIABLE = "WINGIT_ASKPASS_PASSWORD";
 
     /**
-     * Git asks with "Username for '...': " or "Password for '...': ". Delayed expansion prints
-     * the values literally (also {@code & | < > ^ % !}); code page 65001 keeps non-ASCII as UTF-8.
+     * Delayed expansion prints the value literally (also {@code & | < > ^ % !}); code page 65001 keeps
+     * non-ASCII as UTF-8. No {@code %1}, {@code %*} or other argument expansion.
      */
     private static final String WINDOWS_SCRIPT = String.join("\r\n",
             "@echo off",
             "setlocal EnableDelayedExpansion",
             "chcp 65001 >nul",
-            "set \"WINGIT_PROMPT=%~1\"",
-            "if /i \"!WINGIT_PROMPT:~0,8!\"==\"Username\" (",
-            "  echo(!" + USERNAME_VARIABLE + "!",
-            ") else (",
-            "  echo(!" + PASSWORD_VARIABLE + "!",
-            ")",
+            "echo(!" + PASSWORD_VARIABLE + "!",
             "");
 
     private static final String POSIX_SCRIPT = String.join("\n",
             "#!/bin/sh",
-            "case \"$1\" in",
-            "  Username*) printf '%s\n' \"$" + USERNAME_VARIABLE + "\" ;;",
-            "  *) printf '%s\n' \"$" + PASSWORD_VARIABLE + "\" ;;",
-            "esac",
+            "printf '%s\n' \"$" + PASSWORD_VARIABLE + "\"",
             "");
 
     private static Path script;
@@ -51,9 +44,12 @@ public final class AskPass {
     private AskPass() {
     }
 
-    /** Git options that disable configured credential helpers (must precede the subcommand). */
-    public static List<String> gitOptions() {
-        return List.of("-c", "credential.helper=");
+    /**
+     * Git options (must precede the subcommand) that disable configured credential helpers and give Git
+     * the user name, so it asks the script only for the password.
+     */
+    public static List<String> gitOptions(Credentials credentials) {
+        return List.of("-c", "credential.helper=", "-c", "credential.username=" + credentials.username());
     }
 
     /**
@@ -65,18 +61,17 @@ public final class AskPass {
         return Map.of("GCM_INTERACTIVE", "never");
     }
 
-    /** Environment that makes Git answer its credential prompts with {@code credentials}. */
+    /** Environment that makes Git answer its password prompt with the password of {@code credentials}. */
     public static Map<String, String> environment(Credentials credentials) {
         return Map.of(
                 "GIT_ASKPASS", script().toString(),
-                USERNAME_VARIABLE, credentials.username(),
                 PASSWORD_VARIABLE, credentials.password(),
                 "GCM_INTERACTIVE", "never");
     }
 
-    /** {@link #gitOptions()} followed by {@code args}. */
-    public static List<String> withOptions(List<String> args) {
-        List<String> all = new ArrayList<>(gitOptions());
+    /** {@link #gitOptions(Credentials)} followed by {@code args}. */
+    public static List<String> withOptions(Credentials credentials, List<String> args) {
+        List<String> all = new ArrayList<>(gitOptions(credentials));
         all.addAll(args);
         return all;
     }

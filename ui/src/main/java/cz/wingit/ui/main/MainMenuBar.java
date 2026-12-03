@@ -161,6 +161,7 @@ public final class MainMenuBar extends JMenuBar {
         help.add(reportIssue);
         help.addSeparator();
         help.add(checkForUpdates);
+        help.addSeparator();
         help.add(about);
         add(help);
     }
