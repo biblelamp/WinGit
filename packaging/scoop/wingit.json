@@ -1,13 +1,13 @@
 {
-    "version": "0.3.7",
+    "version": "0.5.2",
     "description": "Free, open-source desktop Git client: history graph, side-by-side diffs, staging, branches and merges.",
     "homepage": "https://wgit.cz/",
     "license": "Apache-2.0",
     "depends": "git",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/biblelamp/WinGit/releases/download/v0.3.7/WinGit-0.3.7-windows-x64.zip",
-            "hash": "58f0234349f4b1b47606b210a50fea9f5bb8971782c25307a8387eebd4c95dd2"
+            "url": "https://github.com/biblelamp/WinGit/releases/download/v0.5.2/WinGit-0.5.2-windows-x64.zip",
+            "hash": "76f5401c54698baa8d634cf0d47d54737fd77de52f454f90044c4f23656672a7"
         }
     },
     "extract_dir": "WinGit",

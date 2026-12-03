@@ -2,6 +2,16 @@
 
 Snap package of WinGit, snap name `wingit`, **classic** confinement.
 
+> **On hold (December 2026).** The name `wingit` is registered and revision 0.5.2 was uploaded,
+> but the store grants classic confinement only to vetted publishers: organizations, long-standing
+> well-known projects or trusted groups, with no exceptions for classic (see "Publisher vetting"
+> in https://snapcraft.io/docs/reference/administration/process-for-aliases-auto-connections-and-tracks/).
+> WinGit does not qualify yet, so no classic request was filed and the `snap` job was removed from
+> `release.yml`. To resume: either wait until the project qualifies and restore the job (git
+> history of `release.yml`, release v0.5.2), or rework the snap for strict confinement (bundled
+> git, manually connected `removable-media` / `ssh-keys`). The steps below describe the classic
+> setup.
+
 | File | Purpose |
 |---|---|
 | `snapcraft.yaml` | Snap definition: the portable Linux app image (own Java runtime) packed as a snap |
@@ -36,8 +46,9 @@ The store website cannot create CI credentials, only `snapcraft export-login` ca
    snapcraft login
    snapcraft register wingit
    ```
-2. Ask for classic confinement: a new topic in the **store-requests** category of
-   https://forum.snapcraft.io/ (text below). Until it is approved the store keeps uploads
+2. Ask for classic confinement: a new topic in the forum category **store-requests →
+   classic-confinement**, https://forum.snapcraft.io/c/store-requests/classic-confinement/26
+   (text below). Until it is approved the store keeps uploads
    in manual review and the `snap` job's upload step fails; the rest of the release is
    not affected.
 3. Credentials for CI (upload only to this snap, valid for a year):

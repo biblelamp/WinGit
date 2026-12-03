@@ -2,9 +2,6 @@
 #   Windows: MSI and a portable ZIP (app image), signed through SignPath when configured;
 #   Linux:   DEB, RPM and a portable tar.gz (app image).
 #   Microsoft Store: an unsigned MSIX, only as the workflow artifact WinGit-<version>-msstore.
-#   Snap Store: a snap (packaging/snap), as the workflow artifact WinGit-<version>-snap; a tag
-#   also uploads it to the store when the secret SNAPCRAFT_STORE_CREDENTIALS is set
-#   (vX.Y.Z -> stable channel, vX.Y.Z-suffix -> beta).
 #
 # - Push a tag like v0.3.0 (or v0.3.0-beta.1 for a pre-release) -> a GitHub Release
 #   with all files attached.
@@ -193,52 +190,6 @@ jobs:
         with:
           name: WinGit-${{ env.VERSION }}-linux-x64
           path: dist/*
-
-  # Snap Store package, built from the Linux app image (the tar.gz) of the linux job.
-  snap:
-    needs: [version, linux]
-    runs-on: ubuntu-22.04
-    env:
-      VERSION: ${{ needs.version.outputs.version }}
-      PRERELEASE: ${{ needs.version.outputs.prerelease }}
-      SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Download the Linux files
-        uses: actions/download-artifact@v4
-        with:
-          name: WinGit-${{ env.VERSION }}-linux-x64
-          path: dist
-
-      - name: Prepare the snap project
-        run: |
-          mkdir snap-build
-          tar -xzf "dist/WinGit-$VERSION-linux-x64.tar.gz" -C snap-build
-          cp packaging/snap/snapcraft.yaml packaging/snap/wingit.desktop snap-build/
-          cp app/src/jpackage/wingit.png snap-build/
-          sed -i "s/^version: .*/version: '$VERSION'/" snap-build/snapcraft.yaml
-          ls -l snap-build
-
-      - name: Build the snap
-        id: build
-        uses: snapcore/action-build@v1
-        with:
-          path: snap-build
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: WinGit-${{ env.VERSION }}-snap
-          path: ${{ steps.build.outputs.snap }}
-
-      # Fails while the store still holds a classic snap for manual review: the GitHub Release
-      # does not depend on this job.
-      - name: Upload to the Snap Store
-        if: github.event_name == 'push' && env.SNAPCRAFT_STORE_CREDENTIALS != ''
-        uses: snapcore/action-publish@v1
-        with:
-          snap: ${{ steps.build.outputs.snap }}
-          release: ${{ env.PRERELEASE == 'true' && 'beta' || 'stable' }}
 
   release:
     if: github.event_name == 'push'
