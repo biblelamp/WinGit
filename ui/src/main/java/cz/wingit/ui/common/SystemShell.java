@@ -11,9 +11,12 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 
+import cz.wingit.core.cli.WslPath;
+
 /**
  * Opens folders in the system file manager and terminals in a folder. The only platform-specific code of
- * these features: Windows (Explorer; Git Bash, Windows Terminal or PowerShell) and Linux/other systems
+ * these features: Windows (Explorer; a WSL shell for folders inside WSL, Git Bash, Windows Terminal or
+ * PowerShell) and Linux/other systems
  * (the desktop's file manager; a common terminal emulator).
  */
 public final class SystemShell {
@@ -136,6 +139,11 @@ public final class SystemShell {
     public static void openTerminal(Path dir) throws IOException {
         String path = System.getenv("PATH");
         if (isWindows()) {
+            Optional<List<String>> wsl = wslTerminal(dir.toString());
+            if (wsl.isPresent()) {
+                start(wsl.get(), Path.of(System.getProperty("user.home"))); // cmd.exe cannot start in a UNC folder
+                return;
+            }
             Optional<Path> gitBash = findOnPath("git.exe", path).flatMap(SystemShell::gitBashFor);
             if (gitBash.isPresent()) {
                 start(List.of(gitBash.get().toString(), "--cd=" + dir), dir);
@@ -159,6 +167,24 @@ public final class SystemShell {
         }
         throw new IOException("No terminal program found (tried x-terminal-emulator, gnome-terminal, konsole, "
                 + "xfce4-terminal, xterm)");
+    }
+
+    /** Characters that {@code cmd.exe} reads as its own syntax, also inside an argument without spaces. */
+    private static final String CMD_SPECIAL = "&|<>^%!\"()";
+
+    /**
+     * For a folder inside WSL ({@code \\wsl.localhost\<distro>\...}): a shell of that distribution in the
+     * folder, in a console window of its own. Empty for other folders, and for names with characters that
+     * {@code cmd.exe} would read (then the usual terminal opens).
+     */
+    static Optional<List<String>> wslTerminal(String dir) {
+        Optional<WslPath> wsl = WslPath.parse(dir);
+        if (wsl.isEmpty() || (wsl.get().distro() + wsl.get().linuxPath()).chars()
+                .anyMatch(ch -> CMD_SPECIAL.indexOf(ch) >= 0)) {
+            return Optional.empty();
+        }
+        return Optional.of(List.of("cmd.exe", "/c", "start", "wsl.exe", "-d", wsl.get().distro(),
+                "--cd", wsl.get().linuxPath()));
     }
 
     /**

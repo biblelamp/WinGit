@@ -11,6 +11,17 @@ import org.junit.jupiter.api.io.TempDir;
 
 class SystemShellTest {
 
+    @Test
+    void wslFolderOpensAShellOfItsDistro() {
+        assertThat(SystemShell.wslTerminal("\\\\wsl.localhost\\Ubuntu\\home\\me\\my repo"))
+                .contains(java.util.List.of("cmd.exe", "/c", "start", "wsl.exe", "-d", "Ubuntu",
+                        "--cd", "/home/me/my repo"));
+        assertThat(SystemShell.wslTerminal("C:\\repo")).isEmpty();
+        // cmd.exe would read these characters: the usual terminal opens instead
+        assertThat(SystemShell.wslTerminal("\\\\wsl$\\Ubuntu\\home\\a&b")).isEmpty();
+        assertThat(SystemShell.wslTerminal("\\\\wsl$\\Ubuntu\\home\\100%")).isEmpty();
+    }
+
     @TempDir
     Path tempDir;
 
