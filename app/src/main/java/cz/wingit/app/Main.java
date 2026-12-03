@@ -40,6 +40,7 @@ public final class Main {
         Appearance appearance = settings.appearance();
         git.setSshKey(settings.sshKey());
         git.setGitExecutable(settings.gitExecutable());
+        git.setWslGit(settings.wslGit());
 
         SwingUtilities.invokeLater(() -> {
             Messages.setLanguage(appearance.language());

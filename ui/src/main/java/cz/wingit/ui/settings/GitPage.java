@@ -1,5 +1,6 @@
 package cz.wingit.ui.settings;
 
+import java.awt.Insets;
 import java.util.Optional;
 import java.util.concurrent.ExecutionException;
 
@@ -13,15 +14,18 @@ import com.formdev.flatlaf.FlatClientProperties;
 import cz.wingit.core.GitIdentity;
 import cz.wingit.core.GitService;
 import cz.wingit.ui.Messages;
+import cz.wingit.ui.common.SystemShell;
 
 /**
- * Settings page "Git": the Git program (applied at once), and the user and the pull mode of the global Git
+ * Settings page "Git": the Git program and, on Windows, Git in WSL (applied at once), and the user and the pull mode of the global Git
  * configuration, read and written with Git in the background.
  */
 final class GitPage implements SettingsPage {
 
     private final transient GitService git;
     private final GitExecutableField gitExecutableField;
+    /** {@code null} on other systems than Windows. */
+    private final WslGitBox wslGitBox;
     private final JTextField nameField = new JTextField();
     private final JTextField emailField = new JTextField();
     /** How pulls join the commits: 0 merge, 1 rebase ({@code pull.rebase} of the global configuration). */
@@ -38,14 +42,21 @@ final class GitPage implements SettingsPage {
         this.git = git;
         this.gitExecutableField = new GitExecutableField(git, onStateChange);
         gitExecutableField.setExecutable(saved.gitExecutable());
+        wslGitBox = SystemShell.isWindows() ? new WslGitBox(git, saved.wslGit()) : null;
         readIdentity();
         readPullMode();
 
         form.section(Messages.get("settings.gitExe.header"))
                 .row("settings.gitExe.path", gitExecutableField)
                 .underField(gitExecutableField.statusLabel())
-                .note("settings.gitExe.note")
-                .section(Messages.get("settings.git.header"))
+                .note("settings.gitExe.note");
+        if (wslGitBox != null) {
+            form.wide(wslGitBox.checkBox(), new Insets(10, 0, 0, 0))
+                    .wide(wslGitBox.statusLabel(), new Insets(2, 0, 0, 0))
+                    .note("settings.wsl.note")
+                    .note("settings.wsl.config");
+        }
+        form.section(Messages.get("settings.git.header"))
                 .row("settings.git.name", nameField)
                 .row("settings.git.email", emailField)
                 .note("settings.git.note")
@@ -73,7 +84,8 @@ final class GitPage implements SettingsPage {
 
     @Override
     public Preferences applyTo(Preferences chosen) {
-        return chosen.withGitExecutable(gitExecutableField.executable());
+        Preferences withGit = chosen.withGitExecutable(gitExecutableField.executable());
+        return wslGitBox == null ? withGit : withGit.withWslGit(wslGitBox.selected());
     }
 
     @Override
@@ -172,6 +184,10 @@ final class GitPage implements SettingsPage {
     }
 
     // For tests.
+    WslGitBox wslGitBox() {
+        return wslGitBox;
+    }
+
     GitExecutableField gitExecutableField() {
         return gitExecutableField;
     }

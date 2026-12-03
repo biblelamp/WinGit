@@ -231,6 +231,7 @@ public final class MainWindow extends JFrame {
             setFetchInterval(chosen.fetch());
             git.setSshKey(chosen.sshKey());
             git.setGitExecutable(chosen.gitExecutable());
+            git.setWslGit(chosen.wslGit());
             EditorFont.setCurrent(chosen.editorFont());
         };
         globalSshKey = () -> load.get().sshKey();
