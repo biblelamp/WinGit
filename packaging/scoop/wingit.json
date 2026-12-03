@@ -17,7 +17,9 @@
             "WinGit"
         ]
     ],
-    "checkver": "github",
+    "checkver": {
+        "github": "https://github.com/biblelamp/WinGit"
+    },
     "autoupdate": {
         "architecture": {
             "64bit": {
