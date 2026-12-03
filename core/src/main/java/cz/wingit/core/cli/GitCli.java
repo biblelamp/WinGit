@@ -5,8 +5,13 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
@@ -24,6 +29,10 @@ import cz.wingit.core.GitException;
  * <p>
  * Output is buffered in memory, so this runner is meant for commands with small output
  * (init, clone, commit, ...). Large outputs such as {@code git log} need a streaming variant.
+ * <p>
+ * With {@link #setWslGit WSL Git} on, a work tree inside a WSL distribution ({@code \\wsl.localhost\...},
+ * see {@link WslPath}) is handled by the Linux {@code git} of that distribution through {@code wsl.exe}.
+ * The variables that WinGit sets go to Linux through {@code WSLENV}.
  */
 public final class GitCli {
 
@@ -33,8 +42,27 @@ public final class GitCli {
 
     private static final long KILL_WAIT_SECONDS = 5;
 
+    /** Variables that every call gets: no terminal prompts, English messages. */
+    private static final Map<String, String> BASE_ENVIRONMENT = Map.of(
+            "GIT_TERMINAL_PROMPT", "0",
+            // Untranslated messages: WinGit recognizes Git's errors by their English text (a localized Git
+            // follows the Windows language). Only the messages: file names and contents are not affected.
+            "LC_MESSAGES", "C");
+
+    /** The Windows program that runs Linux programs in a WSL distribution. */
+    static final String WSL_EXECUTABLE = "wsl.exe";
+
+    /**
+     * Variables whose value is a Windows path: {@code WSLENV} flag {@code /p} tells WSL to change it into the
+     * Linux path (also with a custom {@code automount.root}).
+     */
+    private static final Set<String> WSL_PATH_VARIABLES = Set.of("GIT_ASKPASS");
+
     /** Changed by {@link #setExecutable}; commands already running keep the one they started with. */
     private volatile String executable;
+
+    /** Changed by {@link #setWslGit}: whether the Linux git runs the commands in WSL work trees. */
+    private volatile boolean wslGit;
 
     /** Uses {@code git} from {@code PATH}. */
     public GitCli() {
@@ -55,8 +83,42 @@ public final class GitCli {
         return executable;
     }
 
+    /**
+     * Uses the Linux {@code git} of the WSL distribution for work trees inside that distribution
+     * ({@code true}), or the Windows Git for all work trees ({@code false}, the default).
+     */
+    public void setWslGit(boolean enabled) {
+        this.wslGit = enabled;
+    }
+
+    public boolean wslGit() {
+        return wslGit;
+    }
+
+    /** The WSL folder of {@code workDir} if the Linux git runs the commands there; empty: {@link #executable()}. */
+    public Optional<WslPath> wslLocation(Path workDir) {
+        return wslGit ? WslPath.parse(workDir.toString()) : Optional.empty();
+    }
+
     public GitResult run(Path workDir, List<String> args) {
         return run(workDir, args, null);
+    }
+
+    /**
+     * Runs {@code git <args>} in the home folder of {@code distro} (with {@code null}: of the default WSL
+     * distribution) and waits for it; for commands that need no repository, e.g. {@code --version}.
+     *
+     * @throws GitCommandException on a non-zero exit code
+     * @throws GitException        if {@code wsl.exe} cannot be started
+     */
+    public GitResult runInWsl(String distro, List<String> args) {
+        Invocation invocation = invocation(executable, Optional.of(new WslPath(distro, null)), neutralFolder(),
+                args, Map.of(), System.getenv("WSLENV"), neutralFolder());
+        GitResult result = execute(invocation, null, null);
+        if (result.exitCode() != 0) {
+            throw new GitCommandException(display(args), result.exitCode(), result.stderr());
+        }
+        return result;
     }
 
     /**
@@ -128,25 +190,23 @@ public final class GitCli {
 
     private GitResult execute(Path workDir, List<String> args, Consumer<String> progress,
                               Map<String, String> environment, String stdin) {
-        List<String> command = new ArrayList<>();
-        String git = executable;
-        command.add(git);
-        command.addAll(BASE_OPTIONS);
-        command.addAll(args);
+        return execute(invocation(executable, wslLocation(workDir), workDir, args, environment,
+                System.getenv("WSLENV"), neutralFolder()), progress, stdin);
+    }
 
-        ProcessBuilder builder = new ProcessBuilder(command).directory(workDir.toFile());
-        builder.environment().put("GIT_TERMINAL_PROMPT", "0");
-        // Untranslated messages: WinGit recognizes Git's errors by their English text (a localized Git
-        // follows the Windows language). Only the messages: file names and contents are not affected.
-        builder.environment().put("LC_MESSAGES", "C");
+    private GitResult execute(Invocation invocation, Consumer<String> progress, String stdin) {
+        ProcessBuilder builder = new ProcessBuilder(invocation.command()).directory(invocation.directory().toFile());
         builder.environment().remove("LANGUAGE");
-        builder.environment().putAll(environment);
+        builder.environment().putAll(invocation.environment());
 
         Process process;
         try {
             process = builder.start();
         } catch (IOException e) {
-            throw new GitException("Cannot start Git ('" + git + "'). Is Git installed and on PATH?", e);
+            String program = invocation.command().get(0);
+            throw new GitException(program.equals(WSL_EXECUTABLE)
+                    ? "Cannot start WSL ('" + WSL_EXECUTABLE + "'). Is WSL installed?"
+                    : "Cannot start Git ('" + program + "'). Is Git installed and on PATH?", e);
         }
         StreamPump stdout = new StreamPump("git-stdout", process.getInputStream(), null);
         StreamPump stderr = new StreamPump("git-stderr", process.getErrorStream(), progress);
@@ -166,6 +226,75 @@ public final class GitCli {
         }
 
         return new GitResult(exitCode, stdout.text(), stderr.text());
+    }
+
+    /**
+     * What a call starts: the command line, its working folder and the variables added to the inherited
+     * environment.
+     */
+    record Invocation(List<String> command, Path directory, Map<String, String> environment) {
+    }
+
+    /**
+     * The process that runs {@code git <args>}. Without {@code wsl}: {@code git} in {@code workDir}. With
+     * {@code wsl}: {@code wsl.exe -d <distro> --cd <linuxPath> --exec git ...} ({@code --exec}: no shell reads
+     * the arguments) in {@code neutralDir}, because a process cannot start in a UNC folder on Windows.
+     *
+     * @param wsl             the WSL folder to run in; a {@code null} distro means the default one, a
+     *                        {@code null} Linux path the home folder
+     * @param inheritedWslEnv the {@code WSLENV} of WinGit itself (may be {@code null}); its entries stay
+     */
+    static Invocation invocation(String git, Optional<WslPath> wsl, Path workDir, List<String> args,
+                                 Map<String, String> environment, String inheritedWslEnv, Path neutralDir) {
+        Map<String, String> variables = new LinkedHashMap<>(BASE_ENVIRONMENT);
+        variables.putAll(environment);
+        List<String> command = new ArrayList<>();
+        if (wsl.isEmpty()) {
+            command.add(git);
+            command.addAll(BASE_OPTIONS);
+            command.addAll(args);
+            return new Invocation(command, workDir, variables);
+        }
+        command.add(WSL_EXECUTABLE);
+        if (wsl.get().distro() != null) {
+            command.addAll(List.of("-d", wsl.get().distro()));
+        }
+        command.addAll(List.of("--cd", wsl.get().linuxPath() != null ? wsl.get().linuxPath() : "~"));
+        command.addAll(List.of("--exec", "git"));
+        command.addAll(BASE_OPTIONS);
+        command.addAll(args);
+        variables.put("WSLENV", wslEnv(variables.keySet(), inheritedWslEnv));
+        variables.put("WSL_UTF8", "1"); // messages of wsl.exe itself in UTF-8, not UTF-16
+        return new Invocation(command, neutralDir, variables);
+    }
+
+    /**
+     * {@code inherited} with each of {@code names} added (sorted, {@code /p} for paths); a name that
+     * {@code inherited} already lists keeps its own flags.
+     */
+    static String wslEnv(Set<String> names, String inherited) {
+        Set<String> entries = new LinkedHashSet<>();
+        Set<String> listed = new TreeSet<>();
+        if (inherited != null) {
+            for (String entry : inherited.split(":")) {
+                if (!entry.isBlank()) {
+                    entries.add(entry);
+                    int slash = entry.indexOf('/');
+                    listed.add(slash < 0 ? entry : entry.substring(0, slash));
+                }
+            }
+        }
+        for (String name : new TreeSet<>(names)) {
+            if (!listed.contains(name)) {
+                entries.add(WSL_PATH_VARIABLES.contains(name) ? name + "/p" : name);
+            }
+        }
+        return String.join(":", entries);
+    }
+
+    /** A local folder to start {@code wsl.exe} in. */
+    private static Path neutralFolder() {
+        return Path.of(System.getProperty("user.home"));
     }
 
     /** Sends {@code stdin} (if any) and closes the input; pumps already drain the outputs. */

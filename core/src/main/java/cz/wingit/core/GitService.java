@@ -153,6 +153,21 @@ public interface GitService {
     void setGitExecutable(Optional<Path> executable);
 
     /**
+     * Uses the Linux {@code git} of a WSL distribution for work trees inside that distribution
+     * ({@code \\wsl.localhost\<distro>\...}, {@code \\wsl$\<distro>\...}) from now on ({@code true}), or the
+     * Windows Git for all work trees ({@code false}). Reads (JGit) do not change.
+     */
+    void setWslGit(boolean enabled);
+
+    /**
+     * Version of the {@code git} in the default WSL distribution, e.g. {@code 2.43.0}. Runs a process: call
+     * off the EDT.
+     *
+     * @throws GitException if {@code wsl.exe} cannot be started, or the distribution has no Git
+     */
+    String wslGitVersion();
+
+    /**
      * {@code user.name} and {@code user.email} from the global Git configuration ({@code ~/.gitconfig} or
      * {@code ~/.config/git/config}); values that are not set are empty.
      *

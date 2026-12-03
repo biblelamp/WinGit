@@ -39,7 +39,8 @@ public final class AskPass {
             "printf '%s\n' \"$" + PASSWORD_VARIABLE + "\"",
             "");
 
-    private static Path script;
+    /** The scripts once created: index 0 for Windows ({@code .cmd}), 1 for POSIX shells. */
+    private static final Path[] SCRIPTS = new Path[2];
 
     private AskPass() {
     }
@@ -63,8 +64,16 @@ public final class AskPass {
 
     /** Environment that makes Git answer its password prompt with the password of {@code credentials}. */
     public static Map<String, String> environment(Credentials credentials) {
+        return environment(credentials, !isWindows());
+    }
+
+    /**
+     * {@link #environment(Credentials)} for a Git that runs the script with a POSIX shell ({@code posix}),
+     * also on Windows: the Linux {@code git} in WSL gets the script through {@code /mnt/c/...}.
+     */
+    public static Map<String, String> environment(Credentials credentials, boolean posix) {
         return Map.of(
-                "GIT_ASKPASS", script().toString(),
+                "GIT_ASKPASS", script(posix).toString(),
                 PASSWORD_VARIABLE, credentials.password(),
                 "GCM_INTERACTIVE", "never");
     }
@@ -76,23 +85,36 @@ public final class AskPass {
         return all;
     }
 
-    /** The script is created once per run in the temp folder and removed on exit. */
-    static synchronized Path script() {
-        if (script != null && Files.isRegularFile(script)) {
-            return script;
+    /** The script for this system; see {@link #script(boolean)}. */
+    static Path script() {
+        return script(!isWindows());
+    }
+
+    /**
+     * The script is created once per run in the temp folder and removed on exit: a {@code .cmd} file, or with
+     * {@code posix} a {@code .sh} file with LF line ends. On Windows the POSIX script needs no execute
+     * permission: WSL shows files of Windows drives as executable.
+     */
+    static synchronized Path script(boolean posix) {
+        int index = posix ? 1 : 0;
+        if (SCRIPTS[index] != null && Files.isRegularFile(SCRIPTS[index])) {
+            return SCRIPTS[index];
         }
-        boolean windows = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).startsWith("windows");
         try {
-            Path file = Files.createTempFile("wingit-askpass-", windows ? ".cmd" : ".sh");
-            Files.writeString(file, windows ? WINDOWS_SCRIPT : POSIX_SCRIPT, StandardCharsets.US_ASCII);
-            if (!windows && !file.toFile().setExecutable(true, true)) {
+            Path file = Files.createTempFile("wingit-askpass-", posix ? ".sh" : ".cmd");
+            Files.writeString(file, posix ? POSIX_SCRIPT : WINDOWS_SCRIPT, StandardCharsets.US_ASCII);
+            if (posix && !isWindows() && !file.toFile().setExecutable(true, true)) {
                 throw new IOException("cannot make " + file + " executable");
             }
             file.toFile().deleteOnExit();
-            script = file;
+            SCRIPTS[index] = file;
             return file;
         } catch (IOException e) {
             throw new GitException("Cannot prepare credential prompt script: " + e.getMessage(), e);
         }
+    }
+
+    private static boolean isWindows() {
+        return System.getProperty("os.name", "").toLowerCase(Locale.ROOT).startsWith("windows");
     }
 }
