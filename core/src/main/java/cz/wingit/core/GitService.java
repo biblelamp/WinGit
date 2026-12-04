@@ -17,6 +17,7 @@ import cz.wingit.core.merge.MergeConflicts;
 import cz.wingit.core.merge.MergePreview;
 import cz.wingit.core.merge.MergeResult;
 import cz.wingit.core.merge.MergeState;
+import cz.wingit.core.merge.StashedMerge;
 import cz.wingit.core.refs.RepositoryRefs;
 import cz.wingit.core.refs.Stash;
 import cz.wingit.core.refs.StashedPull;
@@ -251,9 +252,29 @@ public interface GitService {
      * resolved and committed, or aborted with {@link #abortMerge}. The outcome is determined from the
      * repository, not from Git's (possibly translated) messages.
      *
-     * @throws GitCommandException if Git refuses to start (e.g. local changes would be overwritten)
+     * @throws GitCommandException if Git refuses to start (e.g. local changes would be overwritten);
+     *                             {@link LocalFailures} and {@link cz.wingit.core.remote.RemoteFailures}
+     *                             explain the usual reasons
      */
     MergeResult merge(Path workTree, String ref, boolean noFastForward);
+
+    /**
+     * {@link #merge} with the local changes put aside first ({@code git stash}) and brought back after the
+     * merge, for when they are in the way of the merge. If the merge stops with conflicts, the changes wait
+     * in the stash ({@link StashedMerge#STASH_MESSAGE}) until it is finished.
+     *
+     * @param includeUntracked also put new (untracked) files aside, e.g. when they are in the way
+     * @throws GitCommandException if the merge is refused for another reason (the changes are then back)
+     */
+    StashedMerge mergeWithStash(Path workTree, String ref, boolean noFastForward, boolean includeUntracked);
+
+    /**
+     * Replaces {@code paths} in the working tree with their version in the index ({@code git checkout --}),
+     * e.g. files Git could not update because another program had them open.
+     *
+     * @return the files still kept open by another program ({@link LocalFailures#busyFiles})
+     */
+    List<String> restoreFiles(Path workTree, List<String> paths);
 
     /**
      * What {@link #merge} of {@code ref} would do, read without changing anything: whether it would
@@ -465,16 +486,19 @@ public interface GitService {
      * Checks out the local branch {@code branch} ({@code git switch}). Fails, leaving everything
      * as it was, if local changes would be overwritten.
      *
-     * @throws GitCommandException if Git refuses the switch
+     * @return files Git could not update because another program keeps them open
+     *         ({@link LocalFailures#busyFiles}); they now look changed
+     * @throws GitCommandException if Git refuses the switch; {@link LocalFailures} explains the usual reasons
      */
-    void switchBranch(Path workTree, String branch);
+    List<String> switchBranch(Path workTree, String branch);
 
     /**
      * Creates the local branch {@code branch} tracking {@code remote/branch} and checks it out.
      *
+     * @return as for {@link #switchBranch}
      * @throws GitCommandException if the branch already exists or Git refuses the switch
      */
-    void switchToNewTrackingBranch(Path workTree, String remote, String branch);
+    List<String> switchToNewTrackingBranch(Path workTree, String remote, String branch);
 
     /**
      * Switches branches although local changes are in the way, as confirmed by the user: puts the
@@ -723,7 +747,17 @@ public interface GitService {
      *               and brings them back ({@code --autostash}); if they clash with the pulled commits, they
      *               stay in the stash and the files show conflicts.
      */
-    boolean pull(Path workTree, Credentials credentials, Consumer<String> progress, Boolean rebase);
+    default boolean pull(Path workTree, Credentials credentials, Consumer<String> progress, Boolean rebase) {
+        return pull(workTree, credentials, progress, rebase, false);
+    }
+
+    /**
+     * {@link #pull(Path, Credentials, Consumer, Boolean)} that, if {@code allowUnrelated}, also merges a server
+     * branch without any commit in common with the local one ({@code --allow-unrelated-histories}), e.g. one
+     * created on the server with a README while the local repository was started on its own.
+     */
+    boolean pull(Path workTree, Credentials credentials, Consumer<String> progress, Boolean rebase,
+                 boolean allowUnrelated);
 
     /**
      * Whether a pull of the current branch rebases: {@code branch.<name>.rebase}, else {@code pull.rebase}

@@ -35,13 +35,18 @@ myself while it grows.
   changes (F7 / Shift+F7) and search the text (Ctrl+F). A double-click on a file opens its
   diff in a separate, full-screen window.
 - **Commit:** pick the files, write the message (an unfinished one is kept as a draft), set a
-  date or a tag; amend the last commit as long as it has not been pushed.
+  date or a tag; amend the last commit (one already pushed too, with a warning that the branch
+  then needs a force push).
 - **Branches, tags and stash:** create, rename, delete, switch; merge and abort a merge;
   push tags; save and apply stashes. Before a merge, WinGit shows which commits come in,
   how the history will look and whether there will be conflicts.
   A local branch shows the remote it tracks and how many commits are to push or pull.
   When uncommitted changes block a switch to another branch, WinGit can stash them, switch and
-  bring them back, and shows every Git command it ran.
+  bring them back, and shows every Git command it ran; the same works for a merge.
+  When Git refuses a merge or a switch, WinGit says why in plain words and offers the fix where
+  there is one: enter the missing Git user, delete a lock file left by a crashed Git, update the
+  files another program kept open; also a branch open in another worktree, an unfinished merge or
+  rebase, a branch that no longer exists.
 - **Conflicts:** while a merge (or a rebase, cherry-pick, revert) waits for you, a strip above the
   file list says what is in progress and how many files still have conflicts, with buttons to
   finish or abort it. A file with conflicts is shown side by side, one branch on each side;
@@ -52,8 +57,10 @@ myself while it grows.
   rebase, Git puts your uncommitted changes aside and brings them back itself (`--autostash`).
   WinGit asks for a user name and password (or token) when the server needs them and never
   stores them itself (Git's credential helper can remember them). When a push or pull fails,
-  WinGit says why in plain words and offers the fix: pull first and push again, or put
-  local changes aside, pull and bring them back.
+  WinGit says why in plain words and offers the fix: pull first and push again, replace the
+  branch on the server (force push, after showing which commits would be removed), put local
+  changes aside, pull and bring them back, or join a server branch with an unrelated history
+  (e.g. a repository created on the server with a README).
 - **History:** commit graph with branch and tag labels; the main window shows the latest 50
   commits, with a link to the whole history below them. The History button (or a double-click
   on a commit) opens the history window: the whole history of the current branch, shown at
@@ -66,10 +73,11 @@ myself while it grows.
 
 ### Status and plans
 
-- **Status:** early but working; I use it every day. Version 0.5.0 helps resolve merge
-  conflicts right in WinGit: it shows the conflicts side by side and lets you choose what to
-  keep, place by place. A pull can also rebase your commits on top of the others, for a straight
-  history.
+- **Status:** early but working; I use it every day. Since 0.5.0 merge conflicts are resolved
+  right in WinGit, side by side, place by place, and a pull can rebase your commits on top of the
+  others. Version 0.5.3 explains in plain words why a merge or a switch to another branch was
+  refused and offers the fix: put local changes aside, enter the missing Git user, delete a lock
+  file left by a crashed Git, update files another program had open.
 - **Next:** partial (hunk) staging, commit actions in the history (checkout, revert,
   cherry-pick, reset), a built-in three-way merge editor. The full plan is in
   the [roadmap](ROADMAP.md) ([на русском](ROADMAP.ru.md)).

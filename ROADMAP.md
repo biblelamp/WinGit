@@ -78,6 +78,12 @@ clarity for Git newcomers first, power-user features second.
   rebase does this itself with `--autostash` and only asks about new files in the way); pull
   conflicts (abort the merge); a branch not on the server yet (push it); also a protected
   branch, a missing remote or URL, a detached HEAD, nothing to push or pull.
+- Clear merge and switch errors: local changes in the way of a merge (put aside, merge, bring
+  back); a missing Git user for a merge or pull commit (asked for, then the operation runs
+  again); a pull of a server branch with unrelated history (join anyway after a confirmation);
+  a branch open in another worktree, an unfinished merge or rebase, a branch that no longer
+  exists; a lock file left by a crashed Git (deleted on request when no Git program runs);
+  files another program keeps open (listed, updated once that program is closed).
 - Help menu: About window (WinGit, Java and Git versions, copy button), website, issue reporting,
   check for updates (also at start, if chosen in Settings).
 - User interface in English, Russian and Czech.
@@ -94,7 +100,7 @@ Known gaps:
 
 ## Phase 0 — Before the first beta build
 
-Everything without which a newcomer gets stuck or loses work.
+Everything without which a newcomer gets stuck or loses work. Complete since 0.5.3.
 
 1. ~~**Full history** — load commits incrementally, no 50-commit limit, virtualized
    rendering.~~ Done in the history window: commits are read in portions in the background
@@ -110,13 +116,16 @@ Everything without which a newcomer gets stuck or loses work.
 3. ~~**Stash** — save, apply, pop, drop.~~ Done.
 4. ~~**Amend last commit** — message and files; warn if already pushed.~~ Done: a commit
    already pushed can be amended too, with a warning that the branch then needs a force push.
-5. **Human-readable errors** — map raw git stderr to plain explanations
-   (e.g. "the remote branch has new commits, pull first"). ~~SSH errors and failed
-   sign-ins~~, ~~push and pull errors~~ done (push behind the server: pull, then push in
-   one click; local changes in the way of a pull: put aside, pull, bring back; pull
-   conflicts, branch not on the server yet, protected branch, nothing to push or pull);
-   still to do: other errors of merge and switch.
-6. **Settings** — ~~theme~~, ~~auto-fetch interval~~, ~~SSH key~~ done; the Git user
+5. ~~**Human-readable errors** — map raw git stderr to plain explanations
+   (e.g. "the remote branch has new commits, pull first").~~ Done: SSH errors and failed
+   sign-ins; push and pull errors (push behind the server: pull, then push in one click;
+   local changes in the way of a pull: put aside, pull, bring back; pull conflicts, branch
+   not on the server yet, protected branch, nothing to push or pull); merge and switch
+   errors (0.5.3: local changes in the way of a merge, a missing Git user, unrelated
+   histories, a branch open in another worktree, an unfinished merge or rebase, a branch
+   that no longer exists, a lock file left by a crashed Git, files kept open by another
+   program).
+6. ~~**Settings**~~ — ~~theme~~, ~~auto-fetch interval~~, ~~SSH key~~ done; the Git user
    is editable per repository (Repository Settings) and shown in the commit dialog;
    ~~editing the global user~~, ~~checking the user before the first commit~~,
    ~~git executable~~, ~~diff font~~, ~~contrast dark theme~~ done.
@@ -126,8 +135,9 @@ Everything without which a newcomer gets stuck or loses work.
 1. **Partial staging** — hunks and individual lines via `git apply --cached`.
 2. **Commit actions in history** — ~~show files and diff of a commit~~ done (history
    window); ~~context menu: open in the history window, new branch from the commit, copy
-   id / short id / message~~ done; next release: revert and reset (soft / mixed / hard) with
-   explicit warnings; later: checkout, cherry-pick.
+   id / short id / message~~ done; 0.6.0: revert and reset (soft / mixed / hard) with
+   explicit warnings, together with "recover lost work" (reflog, Phase 2); later: checkout,
+   cherry-pick.
 3. **History search and filter** — ~~by message, author, hash~~ done (also by branch or tag);
    still to do: by path.
 4. **File history and blame.**
@@ -145,7 +155,8 @@ Everything without which a newcomer gets stuck or loses work.
    Remote → Pull with Rebase) done.
 2. **Built-in three-way merge editor** — the base version, the result editable in place
    (today: one side or both per conflict, or an external editor).
-3. **Reflog** presented as "recover lost work".
+3. **Reflog** presented as "recover lost work" — planned for 0.6.0: force push, amend of a
+   pushed commit and reset can make commits seem lost, so a way back comes with them.
 4. Submodules, Git LFS, worktrees.
 5. Commit signing (GPG / SSH), visible hook output.
 6. Repository groups, multiple open repositories (tabs), keyboard shortcuts.

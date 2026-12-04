@@ -35,6 +35,14 @@ WinGit is an early but working version, developed in the open at https://github.
 
 ### What's new in this version
 
+Version 0.5.3:
+- Merge with uncommitted changes in the way: WinGit offers to put them aside, merge and bring them back
+- Merge or pull without a Git user: WinGit asks for your name and e-mail once and then finishes the job
+- Pull of a server branch with no commit in common with yours (e.g. a repository created on the server with a README): explained, with a button to join both anyway
+- Switching branches: plain explanations when the branch is open in another working folder, a merge or rebase is not finished, or the branch no longer exists
+- A lock file left behind by a crashed Git (index.lock): explained, and WinGit offers to delete it when no Git program is running
+- Files kept open by another program (an editor, Excel): WinGit lists the files it could not update and updates them once that program is closed
+
 Version 0.5.2:
 - Force push: when the server refuses a push after you changed commits that were already pushed (rebase, amend), you can replace the branch on the server; WinGit first lists the commits that will be removed, and never removes commits you have not seen yet
 - Amend last commit: now also for a commit already pushed, with a warning that the branch then needs a force push
@@ -204,6 +212,14 @@ WinGit — ранняя, но уже рабочая версия; разрабо
 
 ### Что нового в этой версии
 
+Версия 0.5.3:
+- Слиянию мешают незакоммиченные изменения: WinGit предлагает отложить их, выполнить слияние и вернуть обратно
+- Слияние или pull без пользователя Git: WinGit один раз спрашивает имя и почту и доводит дело до конца
+- Pull ветки с сервера, у которой нет общих коммитов с вашей (например, репозиторий создан на сервере с README): понятное объяснение и кнопка, чтобы всё равно объединить
+- Переключение веток: понятные объяснения, если ветка открыта в другой рабочей папке, не завершено слияние или rebase или ветки больше нет
+- Файл блокировки, оставшийся после сбоя Git (index.lock): понятное объяснение, и WinGit предлагает удалить его, если ни одна программа Git не работает
+- Файлы, открытые в другой программе (редактор, Excel): WinGit показывает, какие файлы не удалось обновить, и обновляет их, когда программа закрыта
+
 Версия 0.5.2:
 - Принудительная отправка (force push): если сервер не принял push после того, как вы изменили уже отправленные коммиты (rebase, amend), ветку на сервере можно заменить; WinGit сначала показывает коммиты, которые будут удалены, и никогда не удаляет коммиты, которых вы ещё не видели
 - Исправление последнего коммита (amend): теперь и для уже отправленного коммита, с предупреждением, что ветку потом нужно отправить принудительно
@@ -372,6 +388,14 @@ Požadavky: musí být nainstalován Git pro Windows (https://git-scm.com/downlo
 WinGit je raná, ale funkční verze, vyvíjená otevřeně na https://github.com/biblelamp/WinGit. Hlášení chyb, nápady i pull requesty jsou vítány.
 
 ### Co je nového v této verzi
+
+Verze 0.5.3:
+- Slučování brání necommitnuté změny: WinGit nabídne je odložit, provést merge a vrátit je zpět
+- Merge nebo pull bez uživatele Gitu: WinGit se jednou zeptá na jméno a e-mail a práci dokončí
+- Pull větve ze serveru, která nemá s vaší žádný společný commit (např. repozitář vytvořený na serveru s README): srozumitelné vysvětlení a tlačítko, jak je přesto spojit
+- Přepínání větví: srozumitelná vysvětlení, když je větev otevřená v jiné pracovní složce, není dokončen merge nebo rebase, nebo větev už neexistuje
+- Zamykací soubor, který zůstal po pádu Gitu (index.lock): vysvětlení a WinGit nabídne jeho smazání, když žádný program Gitu neběží
+- Soubory otevřené v jiném programu (editor, Excel): WinGit ukáže, které soubory nemohl aktualizovat, a aktualizuje je, až se program zavře
 
 Verze 0.5.2:
 - Násilné odeslání (force push): když server odmítne push poté, co jste změnili už odeslané commity (rebase, amend), lze větev na serveru nahradit; WinGit nejdřív ukáže commity, které budou odstraněny, a nikdy neodstraní commity, které jste ještě neviděli

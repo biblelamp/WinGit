@@ -7,8 +7,10 @@ import java.util.List;
  *
  * @param outcome   what happened
  * @param conflicts repository-relative paths with conflicts (only for {@link Outcome#CONFLICTS})
+ * @param busyFiles files Git could not update because another program keeps them open
+ *                  ({@link cz.wingit.core.LocalFailures#busyFiles}); they now look changed
  */
-public record MergeResult(Outcome outcome, List<String> conflicts) {
+public record MergeResult(Outcome outcome, List<String> conflicts, List<String> busyFiles) {
 
     /** The possible results of a merge. */
     public enum Outcome {
@@ -24,9 +26,19 @@ public record MergeResult(Outcome outcome, List<String> conflicts) {
 
     public MergeResult {
         conflicts = List.copyOf(conflicts);
+        busyFiles = List.copyOf(busyFiles);
+    }
+
+    public MergeResult(Outcome outcome, List<String> conflicts) {
+        this(outcome, conflicts, List.of());
     }
 
     public static MergeResult of(Outcome outcome) {
         return new MergeResult(outcome, List.of());
+    }
+
+    /** The same result with {@code files} as {@link #busyFiles}. */
+    public MergeResult withBusyFiles(List<String> files) {
+        return new MergeResult(outcome, conflicts, files);
     }
 }

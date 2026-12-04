@@ -18,13 +18,21 @@ import javax.swing.JOptionPane;
 import javax.swing.KeyStroke;
 import javax.swing.SwingWorker;
 
+import cz.wingit.core.GitCommandException;
 import cz.wingit.core.GitService;
+import cz.wingit.core.LocalFailures;
+import cz.wingit.core.LocalFailures.LocalFailure;
 import cz.wingit.core.merge.MergeResult;
+import cz.wingit.core.merge.StashedMerge;
 import cz.wingit.core.refs.LocalBranch;
 import cz.wingit.core.refs.RemoteBranches;
 import cz.wingit.core.refs.RepositoryRefs;
+import cz.wingit.core.remote.RemoteFailures;
+import cz.wingit.core.remote.RemoteFailures.RemoteFailure;
 import cz.wingit.ui.Messages;
+import cz.wingit.ui.commit.GitUserDialog;
 import cz.wingit.ui.common.Dialogs;
+import cz.wingit.ui.common.LocalProblems;
 import cz.wingit.ui.repositories.RepositoriesPane;
 
 /**
@@ -205,10 +213,93 @@ public final class MergeAction extends AbstractAction {
                 } catch (InterruptedException ex) {
                     Thread.currentThread().interrupt();
                 } catch (ExecutionException ex) {
-                    Dialogs.showError(repositories, Messages.format("merge.error.titleFor", choice.ref()), ex);
+                    refused(repo, current, choice, ex.getCause());
                 }
             }
         }.execute();
+    }
+
+    /** The merge did not start: explains why and, where one step fixes it, offers that step. */
+    private void refused(Path repo, String current, MergeDialog.Result choice, Throwable error) {
+        if (error instanceof GitCommandException g) {
+            Optional<RemoteFailure> inWay = RemoteFailures.find(g.stderr())
+                    .filter(f -> f.kind() == RemoteFailures.Kind.LOCAL_CHANGES_IN_WAY
+                            || f.kind() == RemoteFailures.Kind.UNTRACKED_IN_WAY);
+            if (inWay.isPresent()) {
+                offerStashedMerge(repo, current, choice, inWay.get());
+                return;
+            }
+            Optional<LocalFailure> local = LocalFailures.find(g.stderr());
+            if (local.isPresent() && local.get().kind() == LocalFailures.Kind.IDENTITY_MISSING) {
+                // the merge commit needs a Git user: asked once, then the merge runs again
+                if (GitUserDialog.askAndSave(repositories, git, repo)) {
+                    runMerge(repo, current, choice);
+                }
+                return;
+            }
+        }
+        Dialogs.showError(repositories, Messages.format("merge.error.titleFor", choice.ref()), error);
+    }
+
+    /** Merge refused because of local changes: stash them, merge, bring them back. */
+    private void offerStashedMerge(Path repo, String current, MergeDialog.Result choice, RemoteFailure failure) {
+        boolean untracked = failure.kind() == RemoteFailures.Kind.UNTRACKED_IN_WAY;
+        String reason = Messages.get(untracked ? "merge.problem.untracked" : "merge.problem.localChanges");
+        String files = failure.files().isEmpty() ? "" : "\n\n" + Dialogs.pathList(failure.files());
+        String proceed = Messages.get("merge.problem.stash.proceed");
+        String close = Messages.get("remote.problem.close");
+        int answer = Dialogs.showOptionDialog(Dialogs.owner(repositories),
+                reason + files + "\n\n" + Messages.get("merge.problem.stash.offer"),
+                Messages.format("merge.error.titleFor", choice.ref()), JOptionPane.DEFAULT_OPTION,
+                JOptionPane.WARNING_MESSAGE, null, new Object[] {proceed, close}, proceed);
+        if (answer != 0) {
+            return;
+        }
+        busy = true;
+        repositories.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+        new SwingWorker<StashedMerge, Void>() {
+            @Override
+            protected StashedMerge doInBackground() {
+                return git.mergeWithStash(repo, choice.ref(), choice.noFastForward(), untracked);
+            }
+
+            @Override
+            protected void done() {
+                busy = false;
+                repositories.setCursor(null);
+                afterwards.run();
+                try {
+                    reportStashed(repo, current, choice.ref(), get());
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                } catch (ExecutionException ex) {
+                    Dialogs.showError(repositories, Messages.format("merge.error.titleFor", choice.ref()),
+                            ex.getCause());
+                }
+            }
+        }.execute();
+    }
+
+    private void reportStashed(Path repo, String current, String ref, StashedMerge result) {
+        String title = Messages.get("merge.title");
+        switch (result.outcome()) {
+            case RESTORE_CONFLICTS:
+                Dialogs.showWarning(repositories, title, Messages.format("merge.problem.stash.conflicts",
+                        result.conflicts().size(), Dialogs.pathList(result.conflicts()), StashedMerge.STASH_MESSAGE));
+                break;
+            case STASH_KEPT:
+                Dialogs.showWarning(repositories, title,
+                        Messages.format("merge.problem.stash.kept", StashedMerge.STASH_MESSAGE));
+                break;
+            case MERGE_CONFLICTS:
+                showConflicts(repo, current, ref, result.conflicts(),
+                        Messages.format("merge.problem.conflicts.stashed", StashedMerge.STASH_MESSAGE));
+                return;
+            default:
+                report(repo, current, ref, result.merge());
+                return;
+        }
+        LocalProblems.offerBusyFiles(repositories, git, repo, result.merge().busyFiles(), afterwards);
     }
 
     private void report(Path repo, String current, String ref, MergeResult result) {
@@ -218,19 +309,22 @@ public final class MergeAction extends AbstractAction {
                         Messages.format("merge.upToDate", current, ref));
                 break;
             case CONFLICTS:
-                showConflicts(repo, current, ref, result.conflicts());
+                showConflicts(repo, current, ref, result.conflicts(), null);
                 break;
             default:
                 break; // the refreshed history shows the result
         }
+        LocalProblems.offerBusyFiles(repositories, git, repo, result.busyFiles(), afterwards);
     }
 
-    private void showConflicts(Path repo, String current, String ref, List<String> conflicts) {
+    /** @param note added below the message, e.g. where the own changes of the user wait; may be {@code null} */
+    private void showConflicts(Path repo, String current, String ref, List<String> conflicts, String note) {
         String list = Dialogs.pathList(conflicts);
         String later = Messages.get("merge.conflicts.later");
         String abortNow = Messages.get("merge.conflicts.abort");
+        String message = Messages.format("merge.conflicts.message", ref, current, conflicts.size(), list);
         int choice = Dialogs.showOptionDialog(Dialogs.owner(repositories),
-                Messages.format("merge.conflicts.message", ref, current, conflicts.size(), list),
+                note == null ? message : message + "\n\n" + note,
                 Messages.get("merge.conflicts.title"), JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE,
                 null, new Object[] {later, abortNow}, later);
         if (choice == 1) {

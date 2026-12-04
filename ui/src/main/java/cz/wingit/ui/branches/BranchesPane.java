@@ -32,6 +32,7 @@ import javax.swing.tree.TreeNode;
 import javax.swing.tree.TreePath;
 
 import cz.wingit.core.GitCommandException;
+import cz.wingit.core.LocalFailures;
 import cz.wingit.core.GitService;
 import cz.wingit.core.refs.LocalBranch;
 import cz.wingit.core.refs.RemoteBranches;
@@ -40,6 +41,7 @@ import cz.wingit.core.refs.Stash;
 import cz.wingit.ui.Messages;
 import cz.wingit.ui.common.Components;
 import cz.wingit.ui.common.Dialogs;
+import cz.wingit.ui.common.LocalProblems;
 import cz.wingit.ui.common.LatestLoader;
 import cz.wingit.ui.common.PlaceholderTree;
 import cz.wingit.ui.common.TitledPane;
@@ -136,19 +138,20 @@ public final class BranchesPane extends TitledPane {
         switching = true;
         setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
         String remote = createLocal ? target.remote() : null;
-        new SwingWorker<SwitchWithStash.Refusal, Void>() {
-            /** @return {@code null} if switched; else a refusal with local changes (maybe conflicts) */
+        new SwingWorker<SwitchOutcome, Void>() {
             @Override
-            protected SwitchWithStash.Refusal doInBackground() {
+            protected SwitchOutcome doInBackground() {
                 try {
-                    if (createLocal) {
-                        git.switchToNewTrackingBranch(repo, target.remote(), target.branch());
-                    } else {
-                        git.switchBranch(repo, target.branch());
-                    }
-                    return null;
+                    List<String> busy = createLocal
+                            ? git.switchToNewTrackingBranch(repo, target.remote(), target.branch())
+                            : git.switchBranch(repo, target.branch());
+                    return new SwitchOutcome(null, busy);
                 } catch (GitCommandException e) {
-                    return SwitchWithStash.check(git, repo, e, target.branch(), remote).orElseThrow(() -> e);
+                    if (LocalFailures.find(e.stderr()).isPresent()) {
+                        throw e; // not local changes in the way (branch in use elsewhere, merge going on, ...)
+                    }
+                    return new SwitchOutcome(SwitchWithStash.check(git, repo, e, target.branch(), remote)
+                            .orElseThrow(() -> e), List.of());
                 }
             }
 
@@ -156,7 +159,14 @@ public final class BranchesPane extends TitledPane {
             protected void done() {
                 setCursor(null);
                 try {
-                    SwitchWithStash.Refusal refusal = get();
+                    SwitchOutcome outcome = get();
+                    SwitchWithStash.Refusal refusal = outcome.refusal();
+                    if (!outcome.busyFiles().isEmpty()) {
+                        switchFinished();
+                        LocalProblems.offerBusyFiles(BranchesPane.this, git, repo, outcome.busyFiles(),
+                                BranchesPane.this::refresh);
+                        return;
+                    }
                     if (refusal != null && !refusal.conflicts().isEmpty()) {
                         SwitchWithStash.explainConflicts(BranchesPane.this, target.branch(), refusal);
                     } else if (refusal != null) {
@@ -173,6 +183,15 @@ public final class BranchesPane extends TitledPane {
                 switchFinished();
             }
         }.execute();
+    }
+
+    /**
+     * How a switch went.
+     *
+     * @param refusal   {@code null} if switched; else a refusal with local changes (maybe conflicts)
+     * @param busyFiles files Git could not update because another program keeps them open
+     */
+    private record SwitchOutcome(SwitchWithStash.Refusal refusal, List<String> busyFiles) {
     }
 
     /** End of a switch (whether it happened or not): listeners are told, this pane updates right away. */

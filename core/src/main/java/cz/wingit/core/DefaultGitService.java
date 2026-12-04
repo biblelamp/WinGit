@@ -68,6 +68,7 @@ import cz.wingit.core.merge.MergePreview;
 import cz.wingit.core.merge.MergePreviewReader;
 import cz.wingit.core.merge.MergeResult;
 import cz.wingit.core.merge.MergeState;
+import cz.wingit.core.merge.StashedMerge;
 import cz.wingit.core.merge.MergeStateReader;
 import cz.wingit.core.refs.BranchNames;
 import cz.wingit.core.refs.RefsReader;
@@ -566,8 +567,10 @@ public final class DefaultGitService implements GitService {
             throw new IllegalArgumentException("Not a branch: " + ref);
         }
         ObjectId before = readRepository(workTree, DefaultGitService::headId);
+        List<String> busy;
         try {
-            cli.run(workTree, List.of("merge", "--no-edit", noFastForward ? "--no-ff" : "--ff", ref));
+            busy = LocalFailures.busyFiles(
+                    cli.run(workTree, List.of("merge", "--no-edit", noFastForward ? "--no-ff" : "--ff", ref)).stderr());
         } catch (GitCommandException e) {
             if (!mergeInProgress(workTree)) {
                 throw e;
@@ -575,8 +578,12 @@ public final class DefaultGitService implements GitService {
             List<String> conflicts = status(workTree).changes().stream()
                     .filter(c -> c.staged() == ChangeType.CONFLICTED || c.unstaged() == ChangeType.CONFLICTED)
                     .map(FileChange::path).toList();
-            return new MergeResult(MergeResult.Outcome.CONFLICTS, conflicts);
+            return new MergeResult(MergeResult.Outcome.CONFLICTS, conflicts, LocalFailures.busyFiles(e.stderr()));
         }
+        return mergeOutcome(workTree, before).withBusyFiles(busy);
+    }
+
+    private MergeResult mergeOutcome(Path workTree, ObjectId before) {
         return readRepository(workTree, repository -> {
             ObjectId after = headId(repository);
             if (after == null || after.equals(before)) {
@@ -589,6 +596,66 @@ public final class DefaultGitService implements GitService {
                 throw new GitException("Cannot read the merge result: " + e.getMessage(), e);
             }
         });
+    }
+
+    @Override
+    public StashedMerge mergeWithStash(Path workTree, String ref, boolean noFastForward, boolean includeUntracked) {
+        if (ref.isEmpty() || ref.startsWith("-")) {
+            throw new IllegalArgumentException("Not a branch: " + ref);
+        }
+        ObjectId before = readRepository(workTree, DefaultGitService::stashId);
+        List<String> stashArgs = new ArrayList<>(List.of("stash", "push"));
+        if (includeUntracked) {
+            stashArgs.add("--include-untracked");
+        }
+        stashArgs.add("--message=" + StashedMerge.STASH_MESSAGE);
+        cli.run(workTree, stashArgs);
+        ObjectId created = readRepository(workTree, DefaultGitService::stashId);
+        boolean stashed = created != null && !created.equals(before);
+        MergeResult merged;
+        try {
+            merged = merge(workTree, ref, noFastForward);
+        } catch (RuntimeException e) {
+            if (stashed) {
+                popAfterFailedPull(workTree, created); // nothing changed: the changes go back where they were
+            }
+            throw e;
+        }
+        if (merged.outcome() == MergeResult.Outcome.CONFLICTS) {
+            return new StashedMerge(stashed ? StashedMerge.Outcome.MERGE_CONFLICTS : StashedMerge.Outcome.RESTORED,
+                    merged, merged.conflicts());
+        }
+        if (!stashed) {
+            return new StashedMerge(StashedMerge.Outcome.RESTORED, merged, List.of());
+        }
+        if (!created.equals(readRepository(workTree, DefaultGitService::stashId))) {
+            return new StashedMerge(StashedMerge.Outcome.STASH_KEPT, merged, List.of()); // stashed meanwhile
+        }
+        try {
+            cli.run(workTree, List.of("stash", "pop", "stash@{0}"));
+            return new StashedMerge(StashedMerge.Outcome.RESTORED, merged, List.of());
+        } catch (GitCommandException e) {
+            List<String> conflicts = conflicts(workTree);
+            return new StashedMerge(conflicts.isEmpty() ? StashedMerge.Outcome.STASH_KEPT
+                    : StashedMerge.Outcome.RESTORE_CONFLICTS, merged, conflicts);
+        }
+    }
+
+    @Override
+    public List<String> restoreFiles(Path workTree, List<String> paths) {
+        if (paths.isEmpty()) {
+            return List.of();
+        }
+        try {
+            return LocalFailures.busyFiles(cli.run(workTree, List.of("--literal-pathspecs", "checkout",
+                    "--pathspec-from-file=-", "--pathspec-file-nul"), null, Map.of(), nulSeparated(paths)).stderr());
+        } catch (GitCommandException e) {
+            List<String> busy = LocalFailures.busyFiles(e.stderr());
+            if (busy.isEmpty()) {
+                throw e;
+            }
+            return busy;
+        }
     }
 
     @Override
@@ -1029,13 +1096,13 @@ public final class DefaultGitService implements GitService {
     }
 
     @Override
-    public void switchBranch(Path workTree, String branch) {
-        cli.run(workTree, switchArgs(branch, null));
+    public List<String> switchBranch(Path workTree, String branch) {
+        return LocalFailures.busyFiles(cli.run(workTree, switchArgs(branch, null)).stderr());
     }
 
     @Override
-    public void switchToNewTrackingBranch(Path workTree, String remote, String branch) {
-        cli.run(workTree, switchArgs(branch, remote));
+    public List<String> switchToNewTrackingBranch(Path workTree, String remote, String branch) {
+        return LocalFailures.busyFiles(cli.run(workTree, switchArgs(branch, remote)).stderr());
     }
 
     private static List<String> switchArgs(String branch, String remote) {
@@ -1610,7 +1677,8 @@ public final class DefaultGitService implements GitService {
     }
 
     @Override
-    public boolean pull(Path workTree, Credentials credentials, Consumer<String> progress, Boolean rebase) {
+    public boolean pull(Path workTree, Credentials credentials, Consumer<String> progress, Boolean rebase,
+                        boolean allowUnrelated) {
         boolean[] rebaseConfigured = new boolean[1];
         boolean[] configuredRebases = new boolean[1];
         RemoteTarget target = readRepository(workTree, repository -> {
@@ -1633,6 +1701,9 @@ public final class DefaultGitService implements GitService {
             // A rebase refuses any uncommitted change, even with nothing to pull; Git puts them aside
             // and brings them back itself (a merge only stops when the pulled files clash with them).
             args.add("--autostash");
+        }
+        if (allowUnrelated) {
+            args.add("--allow-unrelated-histories");
         }
         try {
             return !pulledNothing(runRemote(workTree, args, target.url(), credentials, progress).stdout());
