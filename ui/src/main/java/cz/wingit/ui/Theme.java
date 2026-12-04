@@ -16,6 +16,8 @@ import com.formdev.flatlaf.FlatLightLaf;
 public final class Theme {
 
     public enum Mode {
+        /** Light or dark as the operating system asks ({@link SystemTheme}); see {@link #resolve}. */
+        SYSTEM,
         LIGHT, DARK,
         /** Near-black backgrounds and bright text ({@link WinGitDarkContrastLaf}). */
         DARK_CONTRAST;
@@ -25,9 +27,9 @@ public final class Theme {
             return name().toLowerCase(Locale.ROOT);
         }
 
-        /** Whether this is one of the dark themes. */
+        /** Whether this is one of the dark themes; {@code false} for {@link #SYSTEM} (resolve it first). */
         public boolean isDark() {
-            return this != LIGHT;
+            return this == DARK || this == DARK_CONTRAST;
         }
 
         /** Parses a {@link #code()}; unknown or missing values give {@link #LIGHT}. */
@@ -62,8 +64,23 @@ public final class Theme {
         return current;
     }
 
-    /** Must be called before any Swing component is created. */
-    public static void install(Mode mode) {
+    /**
+     * {@code mode} itself, or for {@link Mode#SYSTEM} {@link Mode#DARK} or {@link Mode#LIGHT} as the operating
+     * system asks. May run a short process: call it before the window opens, not on every paint.
+     */
+    public static Mode resolve(Mode mode) {
+        if (mode != Mode.SYSTEM) {
+            return mode;
+        }
+        return SystemTheme.prefersDark() ? Mode.DARK : Mode.LIGHT;
+    }
+
+    /**
+     * Must be called before any Swing component is created. {@link Mode#SYSTEM} is resolved here (see
+     * {@link #resolve}); {@link #current()} is then the resolved mode.
+     */
+    public static void install(Mode requested) {
+        Mode mode = resolve(requested);
         if (mode == Mode.DARK_CONTRAST) {
             WinGitDarkContrastLaf.setup();
         } else if (mode == Mode.DARK) {
