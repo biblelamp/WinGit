@@ -34,7 +34,7 @@ public final class SystemTheme {
     public static boolean prefersDark() {
         String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
         if (os.startsWith("windows")) {
-            return windowsDark(output(List.of("reg.exe", "query",
+            return windowsDark(output(List.of(windowsProgram("reg.exe", System.getenv("SystemRoot")), "query",
                     "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
                     "/v", "AppsUseLightTheme")));
         }
@@ -42,6 +42,20 @@ public final class SystemTheme {
             return macDark(output(List.of("defaults", "read", "-g", "AppleInterfaceStyle")));
         }
         return gnomeDark(output(List.of("gsettings", "get", "org.gnome.desktop.interface", "color-scheme")));
+    }
+
+    /**
+     * The full path of a program in {@code System32}. Windows looks for a program given only by name also in
+     * the current folder, so a file with the same name there could run instead.
+     *
+     * @param systemRoot the {@code SystemRoot} variable; {@code null} or blank: {@code C:\Windows}
+     */
+    static String windowsProgram(String name, String systemRoot) {
+        String root = systemRoot == null || systemRoot.isBlank() ? "C:\\Windows" : systemRoot.strip();
+        if (root.endsWith("\\")) {
+            root = root.substring(0, root.length() - 1);
+        }
+        return root + "\\System32\\" + name;
     }
 
     /** {@code true} if the output of {@code reg query ... /v AppsUseLightTheme} has the value 0. */

@@ -32,6 +32,14 @@ class SystemThemeTest {
     }
 
     @Test
+    void windowsProgramsComeFromSystem32() {
+        assertThat(SystemTheme.windowsProgram("reg.exe", "C:\\WINDOWS")).isEqualTo("C:\\WINDOWS\\System32\\reg.exe");
+        assertThat(SystemTheme.windowsProgram("reg.exe", "D:\\Win\\")).isEqualTo("D:\\Win\\System32\\reg.exe");
+        assertThat(SystemTheme.windowsProgram("reg.exe", null)).isEqualTo("C:\\Windows\\System32\\reg.exe");
+        assertThat(SystemTheme.windowsProgram("reg.exe", " ")).isEqualTo("C:\\Windows\\System32\\reg.exe");
+    }
+
+    @Test
     void askingTheSystemNeverFails() {
         // whatever this machine has (or lacks): an answer, no exception
         assertThat(SystemTheme.prefersDark()).isIn(true, false);
