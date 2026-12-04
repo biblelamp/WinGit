@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 
+import cz.wingit.core.cli.WindowsPrograms;
 import cz.wingit.core.cli.WslPath;
 
 /**
@@ -183,8 +184,8 @@ public final class SystemShell {
                 .anyMatch(ch -> CMD_SPECIAL.indexOf(ch) >= 0)) {
             return Optional.empty();
         }
-        return Optional.of(List.of("cmd.exe", "/c", "start", "wsl.exe", "-d", wsl.get().distro(),
-                "--cd", wsl.get().linuxPath()));
+        return Optional.of(List.of(WindowsPrograms.system32("cmd.exe"), "/c", "start",
+                WindowsPrograms.system32("wsl.exe"), "-d", wsl.get().distro(), "--cd", wsl.get().linuxPath()));
     }
 
     /**

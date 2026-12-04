@@ -19,6 +19,7 @@ import java.util.stream.Collectors;
 import cz.wingit.core.GitCancelledException;
 import cz.wingit.core.GitCommandException;
 import cz.wingit.core.GitException;
+import cz.wingit.core.WslUnavailableException;
 
 /**
  * Runs the native {@code git} executable.
@@ -49,8 +50,8 @@ public final class GitCli {
             // follows the Windows language). Only the messages: file names and contents are not affected.
             "LC_MESSAGES", "C");
 
-    /** The Windows program that runs Linux programs in a WSL distribution. */
-    static final String WSL_EXECUTABLE = "wsl.exe";
+    /** The Windows program that runs Linux programs in a WSL distribution, by its full path. */
+    static final String WSL_EXECUTABLE = WindowsPrograms.system32("wsl.exe");
 
     /**
      * Variables whose value is a Windows path: {@code WSLENV} flag {@code /p} tells WSL to change it into the
@@ -119,6 +120,43 @@ public final class GitCli {
             throw new GitCommandException(display(args), result.exitCode(), result.stderr());
         }
         return result;
+    }
+
+    /**
+     * The names of the installed WSL distributions ({@code wsl.exe --list --quiet}).
+     *
+     * @throws WslUnavailableException if {@code wsl.exe} cannot be started or lists no distribution
+     */
+    public List<String> wslDistributions() {
+        ProcessBuilder builder = new ProcessBuilder(WSL_EXECUTABLE, "--list", "--quiet")
+                .directory(neutralFolder().toFile()).redirectErrorStream(true);
+        builder.environment().put("WSL_UTF8", "1");
+        GitResult result;
+        try {
+            Process process = builder.start();
+            process.getOutputStream().close();
+            StreamPump out = new StreamPump("wsl-list", process.getInputStream(), null);
+            out.start();
+            int exitCode = process.waitFor();
+            out.join();
+            result = new GitResult(exitCode, out.text(), "");
+        } catch (IOException e) {
+            throw new WslUnavailableException("Cannot start WSL ('" + WSL_EXECUTABLE + "'). Is WSL installed?", e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new GitCancelledException();
+        }
+        List<String> distributions = result.exitCode() == 0 ? parseDistributions(result.stdout()) : List.of();
+        if (distributions.isEmpty()) {
+            throw new WslUnavailableException("WSL has no Linux distribution: " + result.stdout().strip());
+        }
+        return distributions;
+    }
+
+    /** One name per line; also without {@code WSL_UTF8} (UTF-16 read as bytes: NUL characters, a BOM). */
+    static List<String> parseDistributions(String output) {
+        return output.replace("\0", "").replace("\uFEFF", "").lines().map(String::strip)
+                .filter(line -> !line.isEmpty()).toList();
     }
 
     /**

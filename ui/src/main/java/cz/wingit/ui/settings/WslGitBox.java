@@ -1,6 +1,5 @@
 package cz.wingit.ui.settings;
 
-import java.io.IOException;
 import java.util.concurrent.ExecutionException;
 
 import javax.swing.JCheckBox;
@@ -9,6 +8,7 @@ import javax.swing.SwingWorker;
 import javax.swing.UIManager;
 
 import cz.wingit.core.GitService;
+import cz.wingit.core.WslUnavailableException;
 import cz.wingit.ui.Messages;
 
 /**
@@ -71,8 +71,7 @@ final class WslGitBox {
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                 } catch (ExecutionException e) {
-                    // wsl.exe did not start (an IOException inside the GitException): no WSL at all
-                    show(Messages.get(e.getCause() != null && e.getCause().getCause() instanceof IOException
+                    show(Messages.get(e.getCause() instanceof WslUnavailableException
                             ? "settings.wsl.noWsl" : "settings.wsl.noGit"), true);
                 }
             }

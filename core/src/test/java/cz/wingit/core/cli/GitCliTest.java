@@ -68,7 +68,7 @@ class GitCliTest {
                         "WINGIT_ASKPASS_PASSWORD", "secret", "GIT_AUTHOR_DATE", "@1 +0000"),
                 null, home);
 
-        assertThat(invocation.command()).containsExactly("wsl.exe", "-d", "Ubuntu", "--cd", "/home/me/my repo",
+        assertThat(invocation.command()).containsExactly(GitCli.WSL_EXECUTABLE, "-d", "Ubuntu", "--cd", "/home/me/my repo",
                 "--exec", "git", "-c", "core.quotepath=false", "-c", "core.longpaths=true", "commit", "--file=-");
         assertThat(invocation.directory()).isEqualTo(home); // never a UNC folder
         assertThat(invocation.environment())
@@ -83,7 +83,7 @@ class GitCliTest {
         GitCli.Invocation invocation = GitCli.invocation("git", Optional.of(new WslPath(null, null)),
                 Path.of("home"), List.of("--version"), Map.of(), null, Path.of("home"));
 
-        assertThat(invocation.command()).containsExactly("wsl.exe", "--cd", "~", "--exec", "git",
+        assertThat(invocation.command()).containsExactly(GitCli.WSL_EXECUTABLE, "--cd", "~", "--exec", "git",
                 "-c", "core.quotepath=false", "-c", "core.longpaths=true", "--version");
     }
 
@@ -104,5 +104,18 @@ class GitCliTest {
         cli.setWslGit(true);
         assertThat(cli.wslLocation(workTree)).contains(new WslPath("Ubuntu", "/home/me"));
         assertThat(cli.wslLocation(tempDir)).isEmpty();
+    }
+
+    @Test
+    void wslIsStartedByItsFullPath() {
+        assertThat(GitCli.WSL_EXECUTABLE).endsWith("\\System32\\wsl.exe");
+    }
+
+    @Test
+    void distributionNamesAreReadInUtf8AndUtf16() {
+        assertThat(GitCli.parseDistributions("Ubuntu\r\nDebian\r\n\r\n")).containsExactly("Ubuntu", "Debian");
+        // UTF-16LE output read as single bytes: a NUL after each character and a byte order mark
+        assertThat(GitCli.parseDistributions("\uFEFFU\0b\0u\0n\0t\0u\0\r\0\n\0")).containsExactly("Ubuntu");
+        assertThat(GitCli.parseDistributions("")).isEmpty();
     }
 }

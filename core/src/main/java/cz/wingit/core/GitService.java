@@ -163,7 +163,8 @@ public interface GitService {
      * Version of the {@code git} in the default WSL distribution, e.g. {@code 2.43.0}. Runs a process: call
      * off the EDT.
      *
-     * @throws GitException if {@code wsl.exe} cannot be started, or the distribution has no Git
+     * @throws WslUnavailableException if {@code wsl.exe} cannot be started or no distribution is installed
+     * @throws GitException             if the default distribution has no Git
      */
     String wslGitVersion();
 
@@ -174,6 +175,16 @@ public interface GitService {
      * @throws GitException if Git cannot be run
      */
     GitIdentity globalIdentity();
+
+    /**
+     * {@link #globalIdentity()} of the Git that works in {@code workTree}: for a work tree inside WSL (with
+     * WSL Git on) the global configuration of that distribution. Only reads.
+     *
+     * @throws GitException if Git cannot be run
+     */
+    default GitIdentity globalIdentity(Path workTree) {
+        return globalIdentity();
+    }
 
     /**
      * {@code user.name} and {@code user.email} as commits in {@code workTree} get them (repository settings
@@ -748,6 +759,14 @@ public interface GitService {
 
     /** {@code pull.rebase} of the global Git configuration; empty if not set. */
     Optional<Boolean> globalPullRebase();
+
+    /**
+     * {@link #globalPullRebase()} of the Git that works in {@code workTree}: for a work tree inside WSL (with
+     * WSL Git on) the global configuration of that distribution. Only reads.
+     */
+    default Optional<Boolean> globalPullRebase(Path workTree) {
+        return globalPullRebase();
+    }
 
     /** Sets {@code pull.rebase} in the global Git configuration. */
     void setGlobalPullRebase(boolean rebase);

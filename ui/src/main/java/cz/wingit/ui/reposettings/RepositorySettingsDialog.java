@@ -297,10 +297,10 @@ final class RepositorySettingsDialog extends JDialog {
         reader = new SwingWorker<Current, Void>() {
             @Override
             protected Current doInBackground() {
-                return new Current(git.globalIdentity(), git.repositoryIdentity(repository),
+                return new Current(git.globalIdentity(repository), git.repositoryIdentity(repository),
                         git.remoteUrl(repository, REMOTE).orElse(null),
                         git.repositorySshCommand(repository).orElse(null),
-                        git.globalPullRebase(), git.repositoryPullRebase(repository));
+                        git.globalPullRebase(repository), git.repositoryPullRebase(repository));
             }
 
             @Override

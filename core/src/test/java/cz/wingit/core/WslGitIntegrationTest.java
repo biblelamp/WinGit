@@ -32,6 +32,7 @@ import cz.wingit.core.remote.Credentials;
 @EnabledOnOs(OS.WINDOWS)
 class WslGitIntegrationTest {
 
+    private String distro;
     private String linuxDir;
     private Path root;
     private DefaultGitService git;
@@ -41,6 +42,7 @@ class WslGitIntegrationTest {
         String out = wsl("sh", "-c", "command -v git >/dev/null && echo \"$WSL_DISTRO_NAME\" && mktemp -d");
         List<String> lines = out == null ? List.of() : out.lines().toList();
         assumeThat(lines).as("WSL with git").hasSize(2);
+        distro = lines.get(0).strip();
         linuxDir = lines.get(1).strip();
         root = Path.of("\\\\wsl.localhost\\" + lines.get(0).strip() + linuxDir.replace('/', '\\'));
         GitCli cli = new GitCli();
@@ -117,6 +119,87 @@ class WslGitIntegrationTest {
                 environment, "protocol=https\nhost=example.invalid\n\n").stdout();
 
         assertThat(out.lines()).contains("username=joe", "password=" + credentials.password());
+    }
+
+    @Test
+    void listsTheDistributions() {
+        assertThat(new GitCli().wslDistributions()).contains(distro);
+        assertThat(git.wslGitVersion()).matches("\\d+\\.\\d+.*");
+    }
+
+    @Test
+    void pullModeAndGlobalUserComeFromTheConfigurationOfWsl() throws Exception {
+        Path repo = root.resolve("repo");
+        Files.createDirectories(repo);
+        git.init(repo);
+        git.setRepositoryIdentity(repo, "WSL Test", "wsl@example.invalid");
+        Files.writeString(repo.resolve("a.txt"), "one\n", StandardCharsets.UTF_8);
+        git.commit(repo, git.status(repo).changes(), "first", null);
+        Path copy = root.resolve("copy");
+        git.clone(linuxDir + "/repo", copy, null);
+        git.setRepositoryIdentity(copy, "WSL Test", "wsl@example.invalid");
+
+        // pull.rebase in a file that only Linux reads (JGit on Windows cannot open a Linux include path)
+        Files.writeString(root.resolve("extra.gitconfig"), "[pull]\n\trebase = true\n", StandardCharsets.UTF_8);
+        wsl("git", "-C", linuxDir + "/copy", "config", "--local", "include.path", linuxDir + "/extra.gitconfig");
+        assertThat(git.pullRebases(copy)).isTrue();
+
+        // diverged, no conflict: a pull without a choice rebases as configured (no merge commit)
+        Files.writeString(repo.resolve("b.txt"), "upstream\n", StandardCharsets.UTF_8);
+        git.commit(repo, git.status(repo).changes(), "upstream", null);
+        Files.writeString(copy.resolve("c.txt"), "local\n", StandardCharsets.UTF_8);
+        git.commit(copy, git.status(copy).changes(), "local", null);
+        git.pull(copy, null, null, null);
+        assertThat(git.recentCommits(copy, 1).get(0).parents()).hasSize(1);
+        assertThat(git.recentCommits(copy, 2)).extracting(c -> c.message().strip())
+                .containsExactly("local", "upstream");
+
+        // the global user of WSL, read only
+        String name = wsl("git", "config", "--global", "--get", "user.name");
+        assertThat(git.globalIdentity(copy).name()).isEqualTo(name == null ? "" : name.strip());
+    }
+
+    @Test
+    void clonesFromAWindowsFolderIntoWsl() throws Exception {
+        Path repo = root.resolve("repo");
+        Files.createDirectories(repo);
+        git.init(repo);
+        git.setRepositoryIdentity(repo, "WSL Test", "wsl@example.invalid");
+        Files.writeString(repo.resolve("a.txt"), "from windows\n", StandardCharsets.UTF_8);
+        git.commit(repo, git.status(repo).changes(), "first", null);
+        Path windowsCopy = Files.createTempDirectory("wingit-wsl-source-");
+        try {
+            copyTree(repo, windowsCopy);
+
+            Path clone = root.resolve("clone");
+            git.clone(windowsCopy.toString(), clone, null);
+
+            assertThat(Files.readString(clone.resolve("a.txt"))).isEqualTo("from windows\n");
+        } finally {
+            deleteTree(windowsCopy);
+        }
+    }
+
+    private static void copyTree(Path from, Path to) throws IOException {
+        try (var paths = Files.walk(from)) {
+            for (Path source : (Iterable<Path>) paths::iterator) {
+                Path target = to.resolve(from.relativize(source).toString());
+                if (Files.isDirectory(source)) {
+                    Files.createDirectories(target);
+                } else {
+                    Files.copy(source, target);
+                }
+            }
+        }
+    }
+
+    private static void deleteTree(Path dir) throws IOException {
+        try (var paths = Files.walk(dir)) {
+            for (Path path : paths.sorted(java.util.Comparator.reverseOrder()).toList()) {
+                path.toFile().setWritable(true);
+                Files.deleteIfExists(path);
+            }
+        }
     }
 
     /** Runs a program in the default WSL distribution; {@code null} if WSL does not answer. */

@@ -14,7 +14,8 @@ class SystemShellTest {
     @Test
     void wslFolderOpensAShellOfItsDistro() {
         assertThat(SystemShell.wslTerminal("\\\\wsl.localhost\\Ubuntu\\home\\me\\my repo"))
-                .contains(java.util.List.of("cmd.exe", "/c", "start", "wsl.exe", "-d", "Ubuntu",
+                .contains(java.util.List.of(cz.wingit.core.cli.WindowsPrograms.system32("cmd.exe"), "/c", "start",
+                        cz.wingit.core.cli.WindowsPrograms.system32("wsl.exe"), "-d", "Ubuntu",
                         "--cd", "/home/me/my repo"));
         assertThat(SystemShell.wslTerminal("C:\\repo")).isEmpty();
         // cmd.exe would read these characters: the usual terminal opens instead
