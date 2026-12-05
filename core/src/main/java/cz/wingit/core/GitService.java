@@ -159,12 +159,38 @@ public interface GitService {
     void setGitExecutable(Optional<Path> executable);
 
     /**
+     * Uses the Linux {@code git} of a WSL distribution for work trees inside that distribution
+     * ({@code \\wsl.localhost\<distro>\...}, {@code \\wsl$\<distro>\...}) from now on ({@code true}), or the
+     * Windows Git for all work trees ({@code false}). Reads (JGit) do not change.
+     */
+    void setWslGit(boolean enabled);
+
+    /**
+     * Version of the {@code git} in the default WSL distribution, e.g. {@code 2.43.0}. Runs a process: call
+     * off the EDT.
+     *
+     * @throws WslUnavailableException if {@code wsl.exe} cannot be started or no distribution is installed
+     * @throws GitException             if the default distribution has no Git
+     */
+    String wslGitVersion();
+
+    /**
      * {@code user.name} and {@code user.email} from the global Git configuration ({@code ~/.gitconfig} or
      * {@code ~/.config/git/config}); values that are not set are empty.
      *
      * @throws GitException if Git cannot be run
      */
     GitIdentity globalIdentity();
+
+    /**
+     * {@link #globalIdentity()} of the Git that works in {@code workTree}: for a work tree inside WSL (with
+     * WSL Git on) the global configuration of that distribution. Only reads.
+     *
+     * @throws GitException if Git cannot be run
+     */
+    default GitIdentity globalIdentity(Path workTree) {
+        return globalIdentity();
+    }
 
     /**
      * {@code user.name} and {@code user.email} as commits in {@code workTree} get them (repository settings
@@ -815,6 +841,14 @@ public interface GitService {
 
     /** {@code pull.rebase} of the global Git configuration; empty if not set. */
     Optional<Boolean> globalPullRebase();
+
+    /**
+     * {@link #globalPullRebase()} of the Git that works in {@code workTree}: for a work tree inside WSL (with
+     * WSL Git on) the global configuration of that distribution. Only reads.
+     */
+    default Optional<Boolean> globalPullRebase(Path workTree) {
+        return globalPullRebase();
+    }
 
     /** Sets {@code pull.rebase} in the global Git configuration. */
     void setGlobalPullRebase(boolean rebase);

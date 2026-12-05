@@ -91,4 +91,37 @@ class SshKeyTest {
         assertThat(git.sshEnvironment(true, false)).isEmpty();
         assertThat(git.sshEnvironment(true, true)).isEmpty();
     }
+
+    @Test
+    void wslWorkTreeGetsOnlyAKeyOfItsOwnDistro() {
+        GitCli cli = new GitCli();
+        cli.setWslGit(true);
+        DefaultGitService wslGit = new DefaultGitService(cli);
+        Path workTree = Path.of("\\\\wsl.localhost\\Ubuntu\\home\\me\\repo");
+
+        wslGit.setSshKey(Optional.of(Path.of("\\\\wsl$\\Ubuntu\\home\\me\\.ssh\\id_ed25519")));
+        assertThat(wslGit.sshEnvironment(workTree, false, false))
+                .isEqualTo(Map.of("GIT_SSH_COMMAND", "ssh -i '/home/me/.ssh/id_ed25519' -o IdentitiesOnly=yes"));
+
+        // a key on a Windows drive (mode 0777 in WSL) or in another distro: the distro's own ssh settings
+        wslGit.setSshKey(Optional.of(Path.of("C:\\Users\\me\\.ssh\\id_ed25519")));
+        assertThat(wslGit.sshEnvironment(workTree, false, false)).isEmpty();
+        assertThat(wslGit.sshEnvironment(workTree, false, true))
+                .isEqualTo(Map.of("GIT_SSH_COMMAND", "ssh -o BatchMode=yes"));
+        wslGit.setSshKey(Optional.of(Path.of("\\\\wsl$\\Debian\\home\\me\\key")));
+        assertThat(wslGit.sshEnvironment(workTree, false, false)).isEmpty();
+        assertThat(wslGit.sshEnvironment(workTree, true, true)).isEmpty();
+    }
+
+    @Test
+    void windowsWorkTreeKeepsTheKeyAsChosen() {
+        GitCli cli = new GitCli();
+        cli.setWslGit(true);
+        DefaultGitService wslGit = new DefaultGitService(cli);
+        Path key = Path.of("id_work");
+        wslGit.setSshKey(Optional.of(key));
+
+        assertThat(wslGit.sshEnvironment(repo, false, false))
+                .isEqualTo(Map.of("GIT_SSH_COMMAND", SshCommand.forKey(key, false)));
+    }
 }

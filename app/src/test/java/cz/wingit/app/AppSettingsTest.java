@@ -181,6 +181,17 @@ class AppSettingsTest {
     }
 
     @Test
+    void wslGitIsOffByDefaultAndPersisted() throws Exception {
+        Path file = tempDir.resolve("settings.properties");
+        assertThat(AppSettings.load(file).preferences().wslGit()).isFalse();
+
+        Preferences withWsl = Preferences.DEFAULT.withWslGit(true);
+        AppSettings.load(file).setPreferences(withWsl);
+        assertThat(AppSettings.load(file).wslGit()).isTrue();
+        assertThat(AppSettings.load(file).preferences()).isEqualTo(withWsl);
+    }
+
+    @Test
     void systemThemeIsStoredAsItsCode() throws Exception {
         Path file = tempDir.resolve("settings.properties");
         Appearance chosen = new Appearance(Language.ENGLISH, Theme.Mode.SYSTEM);

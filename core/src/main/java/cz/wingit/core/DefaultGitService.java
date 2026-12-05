@@ -51,6 +51,7 @@ import org.eclipse.jgit.util.SystemReader;
 import cz.wingit.core.cli.GitCli;
 import cz.wingit.core.cli.GitResult;
 import cz.wingit.core.cli.LoggedCommand;
+import cz.wingit.core.cli.WslPath;
 import cz.wingit.core.diff.DiffReader;
 import cz.wingit.core.diff.FileDiff;
 import cz.wingit.core.ignore.GitIgnoreFile;
@@ -169,6 +170,11 @@ public final class DefaultGitService implements GitService {
 
     @Override
     public boolean pullRebases(Path workTree) {
+        if (cli.wslLocation(workTree).isPresent()) {
+            String branch = readRepository(workTree, DefaultGitService::currentBranchName);
+            PullConfig config = wslPullConfig(workTree, branch);
+            return config.rebases();
+        }
         return readRepository(workTree, repository -> {
             StoredConfig config = repository.getConfig();
             String value = null;
@@ -184,6 +190,50 @@ public final class DefaultGitService implements GitService {
         });
     }
 
+    /**
+     * {@code branch.<name>.rebase} and {@code pull.rebase} as Git finds them (each {@code null} if not set).
+     */
+    record PullConfig(String branchRebase, String pullRebase) {
+
+        /** Whether one of the values is set. */
+        boolean configured() {
+            return branchRebase != null || pullRebase != null;
+        }
+
+        /** Whether a pull rebases: the branch value wins over {@code pull.rebase}. */
+        boolean rebases() {
+            return parseRebase(branchRebase != null ? branchRebase : pullRebase);
+        }
+    }
+
+    /** {@link PullConfig} read by the Git in WSL (all its configuration files) for {@code branch} (may be null). */
+    private PullConfig wslPullConfig(Path workTree, String branch) {
+        return new PullConfig(branch == null ? null : configValue(workTree, "branch." + branch + ".rebase"),
+                configValue(workTree, "pull.rebase"));
+    }
+
+    /** {@code git config --get key} in {@code workTree}; {@code null} if the key is not set. */
+    private String configValue(Path workTree, String key) {
+        try {
+            return cli.run(workTree, List.of("config", "--get", key)).stdout().strip();
+        } catch (GitCommandException e) {
+            if (e.exitCode() == 1) {
+                return null;
+            }
+            throw e;
+        }
+    }
+
+    /** The current branch, or {@code null} when HEAD is detached or unreadable. */
+    private static String currentBranchName(Repository repository) {
+        try {
+            String branch = repository.getBranch();
+            return branch == null || ObjectId.isId(branch) ? null : branch;
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
     /** A {@code pull.rebase} value: anything but false/no/off/0 (e.g. {@code true}, {@code merges}) rebases. */
     static boolean parseRebase(String value) {
         if (value == null) {
@@ -196,6 +246,12 @@ public final class DefaultGitService implements GitService {
     @Override
     public Optional<Boolean> globalPullRebase() {
         return readPullRebase(cli, Path.of(System.getProperty("user.home")), "--global", Map.of());
+    }
+
+    @Override
+    public Optional<Boolean> globalPullRebase(Path workTree) {
+        return cli.wslLocation(workTree).isPresent() ? readPullRebase(cli, workTree, "--global", Map.of())
+                : globalPullRebase();
     }
 
     @Override
@@ -289,11 +345,38 @@ public final class DefaultGitService implements GitService {
      * which then wins as in plain Git.
      */
     Map<String, String> sshEnvironment(boolean configured, boolean batch) {
+        return sshKeyEnvironment(sshKey, configured, batch);
+    }
+
+    /**
+     * {@link #sshEnvironment(boolean, boolean)} for the Git that runs in {@code dir}: the Linux {@code ssh} of
+     * a WSL work tree gets the key as a Linux path (see {@link #wslKey}).
+     */
+    Map<String, String> sshEnvironment(Path dir, boolean configured, boolean batch) {
+        Optional<WslPath> wsl = cli.wslLocation(dir);
         Path key = sshKey;
+        return sshKeyEnvironment(wsl.isEmpty() || key == null ? key : wslKey(key, wsl.get().distro()).orElse(null),
+                configured, batch);
+    }
+
+    private static Map<String, String> sshKeyEnvironment(Path key, boolean configured, boolean batch) {
         if (configured || (key == null && !batch)) {
             return Map.of();
         }
         return Map.of("GIT_SSH_COMMAND", SshCommand.forKey(key, batch));
+    }
+
+    /**
+     * The SSH key {@code key} as a Linux path for {@code ssh} in {@code distro}, if it is a file of that
+     * distribution. A key on a Windows drive is not used: WSL shows such files with mode 0777 by default, and
+     * OpenSSH ignores a private key that others can read. Then the {@code ssh} settings of the distribution
+     * apply ({@code ~/.ssh}, the agent).
+     */
+    static Optional<Path> wslKey(Path key, String distro) {
+        if (WslPath.parse(key.toString()).isEmpty()) {
+            return Optional.empty();
+        }
+        return WslPath.toLinux(key.toString(), distro).map(Path::of);
     }
 
     /** Whether {@code config} (or the environment) sets the SSH command Git runs. */
@@ -340,10 +423,23 @@ public final class DefaultGitService implements GitService {
     @Override
     public RepositoryStatus status(Path workTree) {
         try (Git git = Git.open(workTree.toFile())) {
+            ignoreFileModeInWsl(workTree, git.getRepository());
             Status status = git.status().call();
             return StatusMapper.from(status, StagedRenames.find(git.getRepository(), status));
         } catch (IOException | GitAPIException e) {
             throw new GitException("Cannot read status of " + workTree + ": " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * For a work tree inside WSL, JGit on Windows cannot see the execute bit of Linux files, so with
+     * {@code core.filemode=true} (the Linux default) every executable file would look changed. Only the copy in
+     * memory changes: the repository's configuration stays as it is.
+     */
+    static void ignoreFileModeInWsl(Path workTree, Repository repository) {
+        if (WslPath.isWsl(workTree.toString())) {
+            repository.getConfig().setBoolean(ConfigConstants.CONFIG_CORE_SECTION, null,
+                    ConfigConstants.CONFIG_KEY_FILEMODE, false);
         }
     }
 
@@ -459,6 +555,21 @@ public final class DefaultGitService implements GitService {
     }
 
     @Override
+    public void setWslGit(boolean enabled) {
+        cli.setWslGit(enabled);
+    }
+
+    @Override
+    public String wslGitVersion() {
+        cli.wslDistributions(); // WSL itself first: wsl.exe exists also without any distribution
+        String out = cli.runInWsl(null, List.of("--version")).stdout().strip();
+        if (!out.startsWith("git version ")) {
+            throw new GitException("Not Git: 'git --version' in WSL printed " + out);
+        }
+        return parseGitVersion(out);
+    }
+
+    @Override
     public String gitVersion() {
         // any existing folder will do: --version does not look at a repository
         String out = cli.run(Path.of(System.getProperty("user.home")), List.of("--version")).stdout().strip();
@@ -470,10 +581,21 @@ public final class DefaultGitService implements GitService {
         return readGlobalIdentity(cli, Map.of());
     }
 
+    @Override
+    public GitIdentity globalIdentity(Path workTree) {
+        // In a WSL work tree "git config --global" runs in WSL and reads the ~/.gitconfig of the distribution.
+        return cli.wslLocation(workTree).isPresent() ? readGlobalIdentity(cli, workTree, Map.of()) : globalIdentity();
+    }
+
     /** {@code environment} lets tests point {@code GIT_CONFIG_GLOBAL} at their own file. */
     static GitIdentity readGlobalIdentity(GitCli cli, Map<String, String> environment) {
+        return readGlobalIdentity(cli, Path.of(System.getProperty("user.home")), environment);
+    }
+
+    /** The global identity of the Git that runs in {@code dir}. */
+    private static GitIdentity readGlobalIdentity(GitCli cli, Path dir, Map<String, String> environment) {
         try {
-            String out = cli.run(Path.of(System.getProperty("user.home")),
+            String out = cli.run(dir,
                     List.of("config", "--global", "--includes", "-z", "--get-regexp", "^user\\.(name|email)$"),
                     null, environment, null).stdout();
             return parseIdentity(out);
@@ -1466,14 +1588,42 @@ public final class DefaultGitService implements GitService {
             throw new GitException("Cannot create folder " + parent + ": " + e.getMessage(), e);
         }
         try {
-            cli.run(parent, List.of("clone", "--progress", "--", url, absolute.toString()), progress,
-                    sshEnvironment(sshConfiguredOutsideRepositories(), false), null);
+            // The target relative to the parent folder: Git in WSL cannot use a Windows path.
+            Optional<WslPath> wsl = cli.wslLocation(parent);
+            String source = wsl.isPresent() ? wslCloneSource(url, wsl.get().distro()) : url;
+            cli.run(parent, List.of("clone", "--progress", "--", source, absolute.getFileName().toString()), progress,
+                    sshEnvironment(parent, sshConfiguredOutsideRepositories(), false), null);
         } catch (GitException e) {
             if (!existed) {
                 deleteQuietly(absolute);
             }
             throw e;
         }
+    }
+
+    /**
+     * The clone source {@code url} for Git in {@code distro}: a local Windows path ({@code C:\repo},
+     * {@code \\wsl.localhost\<distro>\...}) becomes the Linux path, other URLs stay as they are.
+     *
+     * @throws GitException for a local path that Git in {@code distro} cannot open (a network share, another
+     *                      distribution)
+     */
+    static String wslCloneSource(String url, String distro) {
+        String path = url.strip();
+        if (path.regionMatches(true, 0, "file:///", 0, 8) && isDrivePath(path.substring(8))) {
+            path = path.substring(8);
+        }
+        if (!isDrivePath(path) && !path.startsWith("\\\\") && !path.startsWith("//")) {
+            return url;
+        }
+        return WslPath.toLinux(path, distro).orElseThrow(() -> new GitException(
+                "Git in WSL (" + distro + ") cannot open " + url + ". Use a URL, or clone outside WSL."));
+    }
+
+    /** {@code C:\...} or {@code C:/...}. */
+    private static boolean isDrivePath(String text) {
+        return text.length() >= 3 && Character.isLetter(text.charAt(0)) && text.charAt(1) == ':'
+                && (text.charAt(2) == '\\' || text.charAt(2) == '/');
     }
 
     @Override
@@ -1580,10 +1730,18 @@ public final class DefaultGitService implements GitService {
         }
         Path pathspecFile = null;
         try {
-            pathspecFile = Files.createTempFile("wingit-commit-", ".paths");
+            // Git in WSL cannot read the Windows temp folder by its Windows path: there the file goes to the
+            // repository's own Git folder, which has a Linux path in the same distribution.
+            Optional<WslPath> wsl = cli.wslLocation(workTree);
+            pathspecFile = wsl.isEmpty() ? Files.createTempFile("wingit-commit-", ".paths")
+                    : Files.createTempFile(readRepository(workTree, r -> r.getDirectory().toPath()),
+                            "wingit-commit-", ".paths");
             Files.writeString(pathspecFile, nulSeparated(paths), StandardCharsets.UTF_8);
+            String pathspecArg = wsl.isEmpty() ? pathspecFile.toString()
+                    : WslPath.toLinux(pathspecFile.toAbsolutePath().toString(), wsl.get().distro())
+                            .orElseThrow(() -> new GitException("Git folder of " + workTree + " is not in WSL"));
             List<String> args = new ArrayList<>(List.of("--literal-pathspecs", "commit", "--file=-",
-                    "--pathspec-from-file=" + pathspecFile, "--pathspec-file-nul"));
+                    "--pathspec-from-file=" + pathspecArg, "--pathspec-file-nul"));
             args.addAll(amendArgs);
             cli.run(workTree, args, null, environment, message);
         } catch (IOException e) {
@@ -1760,7 +1918,7 @@ public final class DefaultGitService implements GitService {
         }
         Map<String, String> environment = new HashMap<>(AskPass.storedOnlyEnvironment());
         // OpenSSH would wait for a passphrase or a host key answer nobody sees; fail instead.
-        environment.putAll(sshEnvironment(!source.defaultSsh(), true));
+        environment.putAll(sshEnvironment(workTree, !source.defaultSsh(), true));
         // Git reports updated refs on stderr; nothing there means nothing changed.
         return !cli.run(workTree, source.args(false), null, environment, null).stderr().isBlank();
     }
@@ -1808,15 +1966,25 @@ public final class DefaultGitService implements GitService {
                         boolean allowUnrelated) {
         boolean[] rebaseConfigured = new boolean[1];
         boolean[] configuredRebases = new boolean[1];
+        boolean wsl = cli.wslLocation(workTree).isPresent();
         RemoteTarget target = readRepository(workTree, repository -> {
             RemoteTarget t = RemoteTarget.forPull(repository);
-            StoredConfig config = repository.getConfig();
-            String branchRebase = config.getString(ConfigConstants.CONFIG_BRANCH_SECTION, t.branch(), "rebase");
-            String pullRebase = config.getString("pull", null, "rebase");
-            rebaseConfigured[0] = pullRebase != null || branchRebase != null;
-            configuredRebases[0] = parseRebase(branchRebase != null ? branchRebase : pullRebase);
+            if (!wsl) {
+                StoredConfig config = repository.getConfig();
+                PullConfig pull = new PullConfig(
+                        config.getString(ConfigConstants.CONFIG_BRANCH_SECTION, t.branch(), "rebase"),
+                        config.getString("pull", null, "rebase"));
+                rebaseConfigured[0] = pull.configured();
+                configuredRebases[0] = pull.rebases();
+            }
             return t;
         });
+        if (wsl) {
+            // JGit reads the global configuration of Windows; Git in WSL reads ~/.gitconfig of the distribution.
+            PullConfig pull = wslPullConfig(workTree, target.branch());
+            rebaseConfigured[0] = pull.configured();
+            configuredRebases[0] = pull.rebases();
+        }
         List<String> args = new ArrayList<>(List.of("pull", "--progress", "--no-edit"));
         if (rebase != null) {
             args.add(rebase ? "--rebase" : "--no-rebase");
@@ -1995,9 +2163,11 @@ public final class DefaultGitService implements GitService {
     private GitResult runRemote(Path workTree, List<String> args, String url, Credentials credentials,
                                 Consumer<String> progress) {
         List<String> command = credentials == null ? args : AskPass.withOptions(credentials, args);
-        Map<String, String> environment = new HashMap<>(credentials == null
-                ? AskPass.storedOnlyEnvironment() : AskPass.environment(credentials));
-        environment.putAll(sshEnvironment(readRepository(workTree, r -> sshConfigured(r.getConfig())), false));
+        boolean wsl = cli.wslLocation(workTree).isPresent();
+        Map<String, String> environment = new HashMap<>(credentials == null ? AskPass.storedOnlyEnvironment()
+                : wsl ? AskPass.environment(credentials, true) : AskPass.environment(credentials));
+        environment.putAll(sshEnvironment(workTree, readRepository(workTree, r -> sshConfigured(r.getConfig())),
+                false));
         try {
             return cli.run(workTree, command, progress, environment, null);
         } catch (GitCommandException e) {

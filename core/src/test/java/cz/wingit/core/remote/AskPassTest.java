@@ -30,6 +30,16 @@ class AskPassTest {
     }
 
     @Test
+    void posixScriptForWslHasLfLineEndsOnEverySystem() throws Exception {
+        Path script = AskPass.script(true);
+
+        assertThat(script.getFileName().toString()).endsWith(".sh");
+        assertThat(Files.readString(script)).startsWith("#!/bin/sh\n").doesNotContain("\r");
+        assertThat(AskPass.environment(new Credentials("joe", "pw"), true))
+                .containsEntry("GIT_ASKPASS", script.toString());
+    }
+
+    @Test
     void promptFromTheRemoteUrlIsNeverRunAsCommands() {
         // Git builds its prompt from the URL, which someone else controls. Current Git percent-encodes the
         // user name in it; the script must not depend on that, so it ignores its argument altogether.

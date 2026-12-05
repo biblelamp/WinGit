@@ -41,6 +41,7 @@ final class AppSettings {
     private static final String DIFF_FONT_FAMILY = "diff.font.family";
     private static final String DIFF_FONT_SIZE = "diff.font.size";
     private static final String CHECK_UPDATES = "update.checkAtStart";
+    private static final String WSL_GIT = "git.wsl";
 
     private final Path file;
     private final Properties properties = new Properties();
@@ -258,7 +259,12 @@ final class AppSettings {
     /** Everything the Settings dialog edits. */
     Preferences preferences() {
         return new Preferences(appearance(), fetchInterval(), sshKey(), gitExecutable(), editorFont(),
-                Boolean.parseBoolean(properties.getProperty(CHECK_UPDATES, "false").trim()));
+                Boolean.parseBoolean(properties.getProperty(CHECK_UPDATES, "false").trim()), wslGit());
+    }
+
+    /** Whether the Linux git of WSL runs in repositories inside WSL; off if not set. */
+    boolean wslGit() {
+        return Boolean.parseBoolean(properties.getProperty(WSL_GIT, "false").trim());
     }
 
     /**
@@ -287,6 +293,7 @@ final class AppSettings {
             properties.setProperty(DIFF_FONT_SIZE, Integer.toString(font.size()));
         }
         properties.setProperty(CHECK_UPDATES, Boolean.toString(preferences.checkForUpdates()));
+        properties.setProperty(WSL_GIT, Boolean.toString(preferences.wslGit()));
         save();
     }
 
