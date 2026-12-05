@@ -40,10 +40,12 @@ public final class Main {
         Appearance appearance = settings.appearance();
         git.setSshKey(settings.sshKey());
         git.setGitExecutable(settings.gitExecutable());
+        // Asks the system (a short process) here, not on the event thread.
+        Theme.Mode theme = Theme.resolve(appearance.theme());
 
         SwingUtilities.invokeLater(() -> {
             Messages.setLanguage(appearance.language());
-            Theme.install(appearance.theme());
+            Theme.install(theme);
             EditorFont.setCurrent(settings.editorFont());
             MainWindow window = new MainWindow(git, repositories, new MainWindow.Settings(appearance,
                     settings::preferences, settings::setPreferences,
