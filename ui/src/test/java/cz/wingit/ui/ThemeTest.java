@@ -28,10 +28,26 @@ class ThemeTest {
     }
 
     @Test
-    void onlyLightIsNotDark() {
+    void onlyTheDarkModesAreDark() {
+        assertThat(Theme.Mode.SYSTEM.isDark()).isFalse(); // unknown until resolved
         assertThat(Theme.Mode.LIGHT.isDark()).isFalse();
         assertThat(Theme.Mode.DARK.isDark()).isTrue();
         assertThat(Theme.Mode.DARK_CONTRAST.isDark()).isTrue();
+    }
+
+    @Test
+    void onlySystemIsResolved() {
+        assertThat(Theme.resolve(Theme.Mode.LIGHT)).isEqualTo(Theme.Mode.LIGHT);
+        assertThat(Theme.resolve(Theme.Mode.DARK)).isEqualTo(Theme.Mode.DARK);
+        assertThat(Theme.resolve(Theme.Mode.DARK_CONTRAST)).isEqualTo(Theme.Mode.DARK_CONTRAST);
+        assertThat(Theme.resolve(Theme.Mode.SYSTEM)).isIn(Theme.Mode.LIGHT, Theme.Mode.DARK);
+    }
+
+    @Test
+    void installedSystemModeIsLightOrDark() {
+        Theme.install(Theme.Mode.SYSTEM);
+
+        assertThat(Theme.current()).isIn(Theme.Mode.LIGHT, Theme.Mode.DARK);
     }
 
     @Test

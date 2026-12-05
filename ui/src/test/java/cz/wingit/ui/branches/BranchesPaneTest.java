@@ -25,6 +25,7 @@ import cz.wingit.core.refs.LocalBranch;
 import cz.wingit.core.refs.RepositoryRefs;
 import cz.wingit.ui.Messages;
 import cz.wingit.ui.Theme;
+import cz.wingit.ui.common.PopupMenus;
 import cz.wingit.ui.stash.SelectedStashAction;
 import cz.wingit.ui.tags.SelectedTagAction;
 
@@ -203,9 +204,9 @@ class BranchesPaneTest {
         SwingUtilities.invokeAndWait(() -> {
             pane.set(new BranchesPane(service));
             BranchesPane p = pane.get();
-            p.installContextActions(new DeleteBranchAction(service, p, () -> { }),
-                    new DeleteBranchAction(service, p, () -> { }),
-                    new GoneUpstreamAction(service, p, () -> { }));
+            DeleteBranchAction delete = new DeleteBranchAction(service, p, () -> { });
+            p.installBranchMenu(PopupMenus.of(new GoneUpstreamAction(service, p, () -> { }), delete),
+                    delete, delete);
             p.showRepository(Optional.of(clone));
         });
         assertThat(awaitRows(pane.get(), 5)).contains("solo");
@@ -287,7 +288,7 @@ class BranchesPaneTest {
             push.set(SelectedTagAction.push(service, pane.get(), () -> { }));
             rename.set(SelectedTagAction.rename(service, pane.get(), () -> { }));
             delete.set(SelectedTagAction.delete(service, pane.get(), () -> { }));
-            pane.get().installTagActions(rename.get(), delete.get(), push.get());
+            pane.get().installTagMenu(PopupMenus.of(push.get(), rename.get(), delete.get()), rename.get(), delete.get());
             pane.get().showRepository(Optional.of(repo));
         });
         // Local, main, Tags (1), Stashes
@@ -328,7 +329,7 @@ class BranchesPaneTest {
             pane.set(new BranchesPane(service));
             apply.set(SelectedStashAction.apply(service, pane.get(), () -> { }));
             delete.set(SelectedStashAction.delete(service, pane.get(), () -> { }));
-            pane.get().installStashActions(delete.get(), apply.get());
+            pane.get().installStashMenu(PopupMenus.of(apply.get(), delete.get()), delete.get());
             pane.get().showRepository(Optional.of(repo));
         });
         // Local, main, Tags (0), Stashes (1)

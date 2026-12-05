@@ -17,6 +17,12 @@ import cz.wingit.core.merge.MergeConflicts;
 import cz.wingit.core.merge.MergePreview;
 import cz.wingit.core.merge.MergeResult;
 import cz.wingit.core.merge.MergeState;
+import cz.wingit.core.merge.RevertCheck;
+import cz.wingit.core.merge.RevertResult;
+import cz.wingit.core.merge.StashedMerge;
+import cz.wingit.core.reflog.BranchMove;
+import cz.wingit.core.reflog.LostWorkEvent;
+import cz.wingit.core.reflog.ResetMode;
 import cz.wingit.core.refs.RepositoryRefs;
 import cz.wingit.core.refs.Stash;
 import cz.wingit.core.refs.StashedPull;
@@ -277,9 +283,29 @@ public interface GitService {
      * resolved and committed, or aborted with {@link #abortMerge}. The outcome is determined from the
      * repository, not from Git's (possibly translated) messages.
      *
-     * @throws GitCommandException if Git refuses to start (e.g. local changes would be overwritten)
+     * @throws GitCommandException if Git refuses to start (e.g. local changes would be overwritten);
+     *                             {@link LocalFailures} and {@link cz.wingit.core.remote.RemoteFailures}
+     *                             explain the usual reasons
      */
     MergeResult merge(Path workTree, String ref, boolean noFastForward);
+
+    /**
+     * {@link #merge} with the local changes put aside first ({@code git stash}) and brought back after the
+     * merge, for when they are in the way of the merge. If the merge stops with conflicts, the changes wait
+     * in the stash ({@link StashedMerge#STASH_MESSAGE}) until it is finished.
+     *
+     * @param includeUntracked also put new (untracked) files aside, e.g. when they are in the way
+     * @throws GitCommandException if the merge is refused for another reason (the changes are then back)
+     */
+    StashedMerge mergeWithStash(Path workTree, String ref, boolean noFastForward, boolean includeUntracked);
+
+    /**
+     * Replaces {@code paths} in the working tree with their version in the index ({@code git checkout --}),
+     * e.g. files Git could not update because another program had them open.
+     *
+     * @return the files still kept open by another program ({@link LocalFailures#busyFiles})
+     */
+    List<String> restoreFiles(Path workTree, List<String> paths);
 
     /**
      * What {@link #merge} of {@code ref} would do, read without changing anything: whether it would
@@ -354,6 +380,49 @@ public interface GitService {
 
     /** Abandons the operation in progress and restores the state before it ({@code --abort}). */
     void abortOperation(Path workTree, MergeState.Kind kind);
+
+    /**
+     * What moved the branches and HEAD, newest first, at most {@code limit} events, each with the commit
+     * the branch was at before and how many commits are on no branch any more ("recover lost work").
+     */
+    List<LostWorkEvent> lostWork(Path workTree, int limit);
+
+    /** What moving the checked-out branch to {@code commit} (a commit id) would do; see {@link #moveBranchTo}. */
+    BranchMove branchMove(Path workTree, String commit);
+
+    /**
+     * Moves the checked-out branch to {@code commit} (a commit id) and updates the files to it, keeping
+     * uncommitted changes ({@code git reset --keep}). Git refuses when a changed file differs between the two
+     * commits; nothing is changed then. The old place stays in the reflog, so the move can be undone.
+     *
+     * @return files another program kept open, so Git could not update them (see
+     *         {@link LocalFailures#busyFiles})
+     * @throws GitCommandException if Git refuses (local changes in the way, see {@link LocalFailures})
+     */
+    List<String> moveBranchTo(Path workTree, String commit);
+
+    /**
+     * Resets the checked-out branch to {@code commit} (a commit id): {@code git reset --soft|--mixed|--hard}.
+     * Check {@link #branchMove} first. The old place stays in the reflog ("recover lost work"); with
+     * {@link ResetMode#HARD} uncommitted changes are lost for good.
+     *
+     * @return files another program kept open, so Git could not update them
+     * @throws GitCommandException if Git refuses
+     */
+    List<String> reset(Path workTree, String commit, ResetMode mode);
+
+    /** Whether {@code commit} (a commit id) can be reverted now; see {@link #revert}. */
+    RevertCheck revertCheck(Path workTree, String commit);
+
+    /**
+     * Makes a new commit that undoes {@code commit} (a commit id): {@code git revert --no-edit}, for a merge
+     * commit with {@code -m 1} (the main line stays). With {@code commitNow == false} ({@code --no-commit}) the
+     * undoing changes are only staged and the revert waits to be continued or aborted.
+     *
+     * @return the conflicts (the revert then waits for them) and files another program kept open
+     * @throws GitCommandException if Git refuses (e.g. local changes in the way, see {@code RemoteFailures})
+     */
+    RevertResult revert(Path workTree, String commit, boolean merge, boolean commitNow);
 
     /**
      * Creates the local branch {@code name} at the current commit and, if {@code checkout}, switches
@@ -491,16 +560,19 @@ public interface GitService {
      * Checks out the local branch {@code branch} ({@code git switch}). Fails, leaving everything
      * as it was, if local changes would be overwritten.
      *
-     * @throws GitCommandException if Git refuses the switch
+     * @return files Git could not update because another program keeps them open
+     *         ({@link LocalFailures#busyFiles}); they now look changed
+     * @throws GitCommandException if Git refuses the switch; {@link LocalFailures} explains the usual reasons
      */
-    void switchBranch(Path workTree, String branch);
+    List<String> switchBranch(Path workTree, String branch);
 
     /**
      * Creates the local branch {@code branch} tracking {@code remote/branch} and checks it out.
      *
+     * @return as for {@link #switchBranch}
      * @throws GitCommandException if the branch already exists or Git refuses the switch
      */
-    void switchToNewTrackingBranch(Path workTree, String remote, String branch);
+    List<String> switchToNewTrackingBranch(Path workTree, String remote, String branch);
 
     /**
      * Switches branches although local changes are in the way, as confirmed by the user: puts the
@@ -749,7 +821,17 @@ public interface GitService {
      *               and brings them back ({@code --autostash}); if they clash with the pulled commits, they
      *               stay in the stash and the files show conflicts.
      */
-    boolean pull(Path workTree, Credentials credentials, Consumer<String> progress, Boolean rebase);
+    default boolean pull(Path workTree, Credentials credentials, Consumer<String> progress, Boolean rebase) {
+        return pull(workTree, credentials, progress, rebase, false);
+    }
+
+    /**
+     * {@link #pull(Path, Credentials, Consumer, Boolean)} that, if {@code allowUnrelated}, also merges a server
+     * branch without any commit in common with the local one ({@code --allow-unrelated-histories}), e.g. one
+     * created on the server with a README while the local repository was started on its own.
+     */
+    boolean pull(Path workTree, Credentials credentials, Consumer<String> progress, Boolean rebase,
+                 boolean allowUnrelated);
 
     /**
      * Whether a pull of the current branch rebases: {@code branch.<name>.rebase}, else {@code pull.rebase}

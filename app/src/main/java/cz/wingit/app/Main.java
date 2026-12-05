@@ -41,14 +41,16 @@ public final class Main {
         git.setSshKey(settings.sshKey());
         git.setGitExecutable(settings.gitExecutable());
         git.setWslGit(settings.wslGit());
+        // Asks the system (a short process) here, not on the event thread.
+        Theme.Mode theme = Theme.resolve(appearance.theme());
 
         SwingUtilities.invokeLater(() -> {
             Messages.setLanguage(appearance.language());
-            Theme.install(appearance.theme());
+            Theme.install(theme);
             EditorFont.setCurrent(settings.editorFont());
-            MainWindow window = new MainWindow(git, repositories);
-            window.installSettings(appearance, settings::preferences, settings::setPreferences,
-                    Restarter.currentCommand().map(command -> () -> restart(settings, window, command)));
+            MainWindow window = new MainWindow(git, repositories, new MainWindow.Settings(appearance,
+                    settings::preferences, settings::setPreferences,
+                    Restarter.currentCommand().map(command -> w -> restart(settings, w, command))));
             window.setFetchInterval(settings.fetchInterval());
             window.setVersion(version());
             settings.windowLayout().ifPresent(window::applyLayout);

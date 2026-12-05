@@ -9,11 +9,12 @@ import javax.swing.AbstractAction;
 import cz.wingit.core.GitService;
 import cz.wingit.core.refs.LocalBranch;
 import cz.wingit.ui.Messages;
+import cz.wingit.ui.common.PopupMenus;
 import cz.wingit.ui.remote.RemoteOperation;
 
 /**
  * "Push Again to Server" for a local branch whose upstream was deleted on the server: creates it there
- * again. Enabled, and shown in the context menu ({@link BranchesPane#HIDE_WHEN_DISABLED}), only while such
+ * again. Enabled, and shown in the context menu ({@link PopupMenus#HIDE_WHEN_DISABLED}), only while such
  * a branch is selected.
  */
 public final class GoneUpstreamAction extends AbstractAction {
@@ -28,7 +29,7 @@ public final class GoneUpstreamAction extends AbstractAction {
     /** @param afterwards runs on the EDT when done (also after a failure), e.g. to refresh the panes */
     public GoneUpstreamAction(GitService git, BranchesPane pane, Runnable afterwards) {
         super(Messages.get("menu.branch.pushAgain"));
-        putValue(BranchesPane.HIDE_WHEN_DISABLED, Boolean.TRUE);
+        putValue(PopupMenus.HIDE_WHEN_DISABLED, Boolean.TRUE);
         this.git = git;
         this.pane = pane;
         this.afterwards = afterwards;

@@ -6,7 +6,7 @@
 
     <groupId>cz.wingit</groupId>
     <artifactId>wingit-parent</artifactId>
-    <version>0.5.2-SNAPSHOT</version>
+    <version>0.6.0-SNAPSHOT</version>
     <packaging>pom</packaging>
 
     <name>WinGit</name>
@@ -36,7 +36,7 @@
         <rsyntaxtextarea.version>3.5.3</rsyntaxtextarea.version>
         <java-diff-utils.version>4.15</java-diff-utils.version>
         <junit.version>5.11.3</junit.version>
-        <assertj.version>3.26.3</assertj.version>
+        <assertj.version>3.27.7</assertj.version>
         <!-- must match the slf4j-api line used by JGit -->
         <slf4j.version>2.0.18</slf4j.version>
 

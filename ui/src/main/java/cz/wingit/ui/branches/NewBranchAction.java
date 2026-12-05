@@ -1,5 +1,6 @@
 package cz.wingit.ui.branches;
 
+import java.awt.Component;
 import java.awt.event.ActionEvent;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
@@ -47,6 +48,53 @@ public final class NewBranchAction extends AbstractAction {
     public static NewBranchAction onCommit(GitService git, RepositoriesPane pane, Supplier<Optional<CommitInfo>> commit,
                                            Runnable afterwards) {
         return new NewBranchAction(git, pane, commit, afterwards);
+    }
+
+    /**
+     * Asks for the name of a new branch at {@code commit} and creates it, e.g. from the window that recovers
+     * lost work. {@code afterwards} runs on the EDT once the branch was created. Call on the EDT.
+     */
+    public static void createAt(Component parent, GitService git, Path repo, CommitInfo commit, Runnable afterwards) {
+        new SwingWorker<List<String>, Void>() {
+            @Override
+            protected List<String> doInBackground() {
+                return git.refs(repo).localBranches().stream().map(LocalBranch::name).toList();
+            }
+
+            @Override
+            protected void done() {
+                List<String> existing;
+                try {
+                    existing = get();
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                    return;
+                } catch (ExecutionException ex) {
+                    Dialogs.showError(parent, Messages.get("newBranch.error.title"), ex);
+                    return;
+                }
+                NewBranchDialog.show(parent, existing, NewBranchDialog.Source.chosen(commit))
+                        .ifPresent(request -> new SwingWorker<Void, Void>() {
+                            @Override
+                            protected Void doInBackground() {
+                                git.createBranch(repo, request.name(), commit.id(), request.checkout());
+                                return null;
+                            }
+
+                            @Override
+                            protected void done() {
+                                try {
+                                    get();
+                                    afterwards.run();
+                                } catch (InterruptedException ex) {
+                                    Thread.currentThread().interrupt();
+                                } catch (ExecutionException ex) {
+                                    Dialogs.showError(parent, Messages.get("newBranch.error.title"), ex);
+                                }
+                            }
+                        }.execute());
+            }
+        }.execute();
     }
 
     private NewBranchAction(GitService git, RepositoriesPane pane, Supplier<Optional<CommitInfo>> chosenCommit,

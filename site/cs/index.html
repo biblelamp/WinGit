@@ -24,6 +24,7 @@
   <meta property="og:locale:alternate" content="ru_RU">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="me" href="https://mastodon.social/@javageek_cz">
 </head>
 <body>
   <header class="top">
@@ -66,13 +67,13 @@
       <div class="wrap">
         <h2>Funkce</h2>
         <div class="features">
-          <div class="feature"><h3>Celá historie</h3><p>Větve a merge jako přehledný graf commitů. Okno historie ukáže celou historii větve, soubory a změny každého commitu a rychlý filtr.</p></div>
+          <div class="feature"><h3>Celá historie</h3><p>Větve a merge jako přehledný graf commitů. Okno historie ukáže celou historii větve, soubory a změny každého commitu a rychlý filtr. Commit jde vrátit (revert) nebo větev resetovat na starší; commity ztracené po reset nebo force push jde obnovit.</p></div>
           <div class="feature"><h3>Porovnání ve dvou sloupcích</h3><p>Změny vedle sebe se zvýrazněním syntaxe; změněná slova vyniknou a pruh vedle porovnání ukáže všechny změny souboru.</p></div>
           <div class="feature"><h3>Hledání a celá obrazovka</h3><p>Hledejte text v porovnání pomocí Ctrl+F; dvojklik na soubor otevře porovnání přes celou obrazovku.</p></div>
           <div class="feature"><h3>Stage</h3><p>Přidejte soubory do stage, odeberte je nebo zahoďte změny před commitem.</p></div>
-          <div class="feature"><h3>Commit, push, pull</h3><p>Každodenní práce se vzdálenými repozitáři bez příkazové řádky. Pull se sloučením, nebo s rebase pro rovnou historii; při rebase se necommitnuté změny samy odloží a vrátí. Když push nebo pull selže, WinGit vysvětlí proč a nabídne opravu. Zapomněli jste soubor? Poslední commit jde opravit, dokud není na serveru.</p></div>
+          <div class="feature"><h3>Commit, push, pull</h3><p>Každodenní práce se vzdálenými repozitáři bez příkazové řádky. Pull se sloučením, nebo s rebase pro rovnou historii; při rebase se necommitnuté změny samy odloží a vrátí. Když push nebo pull selže, WinGit vysvětlí proč a nabídne opravu. Zapomněli jste soubor? Poslední commit jde opravit, i když už je na serveru.</p></div>
           <div class="feature"><h3>Konflikty bez obav</h3><p>Když se merge zastaví na konfliktech, WinGit ukáže každý ve dvou sloupcích a nechá vás ponechat jednu verzi nebo obě – místo po místu.</p></div>
-          <div class="feature"><h3>Větve a merge</h3><p>Vytvoření, přejmenování, smazání a merge větví na pár kliknutí. Před merge uvidíte, co přibude, jak bude vypadat historie a zda nastanou konflikty.</p></div>
+          <div class="feature"><h3>Větve a merge</h3><p>Vytvoření, přejmenování, smazání a merge větví na pár kliknutí. Před merge uvidíte, co přibude, jak bude vypadat historie a zda nastanou konflikty. Když Git odmítne merge nebo přepnutí větve, WinGit srozumitelně vysvětlí proč a nabídne opravu.</p></div>
           <div class="feature"><h3>Všechny repozitáře</h3><p>V jednom seznamu; repozitáře se změnami jsou hned vidět a nové commity ze serveru se načítají na pozadí.</p></div>
           <div class="feature"><h3>Váš jazyk, váš motiv</h3><p>WinGit mluví česky, anglicky a rusky: jazykem systému, nebo tím, který si zvolíte v Nastavení. Motiv světlý, tmavý nebo kontrastní tmavý; barvy porovnání se mu přizpůsobí.</p></div>
         </div>
@@ -97,8 +98,8 @@
         <ul>
           <li><strong>Nyní:</strong> raná, ale funkční verze — repozitáře, soubory, větve, historie, porovnání,
             stage, commit a amend, push, pull a merge; česky, anglicky nebo rusky, se světlým nebo tmavým motivem.
-            Novinka ve verzi 0.5.0: konflikty při merge vyřešíte přímo ve WinGitu – pruh ukáže, co probíhá, každý konflikt je vidět ve dvou sloupcích a vy vyberete, co ponechat; pull s rebase (v Nastavení nebo jednorázově z nabídky Server); Nápověda → Zkontrolovat aktualizace.</li>
-          <li><strong>Dále:</strong> stage části souboru, akce s commity v historii a sestavení pro macOS —
+            Novinka ve verzi 0.6.0: vrácení commitu přímo z historie (revert); reset větve na libovolný commit – se zachováním změn nebo bez nich, s jasným varováním; Repozitář → Obnovit ztracenou práci vrátí commity ztracené po reset, opravě commitu nebo force push. Od 0.5.3: srozumitelná vysvětlení, když Git odmítne merge nebo přepnutí větve, s opravou. Od 0.5.0: konflikty při merge vyřešíte přímo ve WinGitu, ve dvou sloupcích.</li>
+          <li><strong>Dále:</strong> přehled příkazů Gitu, které WinGit spouští, stage části souboru a sestavení pro macOS —
             viz <a href="https://github.com/biblelamp/WinGit/blob/main/ROADMAP.md">plán vývoje</a>.</li>
         </ul>
         <p>Chcete pomoci? Stáhněte si WinGit, vyzkoušejte ho na svých repozitářích a dejte vědět, co funguje

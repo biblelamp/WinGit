@@ -19,6 +19,8 @@ import cz.wingit.core.GitCommandException;
 import cz.wingit.core.GitMergeConflictException;
 import cz.wingit.core.GitRemoteSetupException;
 import cz.wingit.core.GitService;
+import cz.wingit.core.LocalFailures;
+import cz.wingit.core.LocalFailures.LocalFailure;
 import cz.wingit.core.log.CommitInfo;
 import cz.wingit.core.merge.MergePreview;
 import cz.wingit.core.refs.LocalBranch;
@@ -26,6 +28,7 @@ import cz.wingit.core.refs.StashedPull;
 import cz.wingit.core.remote.RemoteFailures;
 import cz.wingit.core.remote.RemoteFailures.RemoteFailure;
 import cz.wingit.ui.Messages;
+import cz.wingit.ui.commit.GitUserDialog;
 import cz.wingit.ui.common.Dialogs;
 import cz.wingit.ui.common.OffEdt;
 import cz.wingit.ui.history.CommitListRenderer;
@@ -65,6 +68,16 @@ final class RemoteProblems {
         if (error instanceof GitMergeConflictException conflict) {
             showPullConflicts(conflict.conflicts(), conflict.rebase(), false);
             return false;
+        }
+        if (kind == RemoteOperation.Kind.PULL && error instanceof GitCommandException g) {
+            Optional<LocalFailure> local = LocalFailures.find(g.stderr());
+            if (local.isPresent() && local.get().kind() == LocalFailures.Kind.IDENTITY_MISSING) {
+                // the merge commit of the pull needs a Git user: asked once, then the pull runs again
+                return GitUserDialog.askAndSave(parent, git, workTree) && operation.runPull(workTree, rebase);
+            }
+            if (local.isPresent() && local.get().kind() == LocalFailures.Kind.UNRELATED_HISTORIES) {
+                return offerUnrelatedPull(g);
+            }
         }
         Optional<RemoteFailure> failure = error instanceof GitCommandException g
                 ? RemoteFailures.find(g.stderr()) : Optional.empty();
@@ -255,6 +268,26 @@ final class RemoteProblems {
             return false;
         }
         return operation.run(RemoteOperation.Kind.PUSH, workTree);
+    }
+
+    /**
+     * Pull refused because the server branch has no commit in common with the local one (typically: the
+     * repository was created on the server with a README, and the local one was started on its own).
+     */
+    private boolean offerUnrelatedPull(GitCommandException error) {
+        String proceed = Messages.get("remote.problem.unrelated.proceed");
+        String close = Messages.get("remote.problem.close");
+        if (choose(RemoteOperation.Kind.PULL.errorTitle(),
+                withGitOutput(Messages.get("remote.problem.unrelated"), error), JOptionPane.WARNING_MESSAGE,
+                proceed, close) != 0) {
+            return false;
+        }
+        RemoteOperation.Attempt attempt = operation.attempt(RemoteOperation.Kind.PULL.title(), workTree,
+                (credentials, progress) -> git.pull(workTree, credentials, progress, rebase, true));
+        if (attempt.error() != null) {
+            return handle(RemoteOperation.Kind.PULL, attempt.error());
+        }
+        return attempt.succeeded();
     }
 
     /** Pull refused because of local changes: stash them, pull, bring them back. */

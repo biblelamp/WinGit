@@ -254,16 +254,8 @@ public final class HistoryPane extends TitledPane {
         pendingSelection = select(id) ? null : id;
     }
 
-    /** Context menu of commit rows with {@code actions} ({@code null}: a separator); right-click selects the row first. */
-    public void installContextActions(Action... actions) {
-        JPopupMenu popup = new JPopupMenu();
-        for (Action action : actions) {
-            if (action == null) {
-                popup.addSeparator();
-            } else {
-                popup.add(action);
-            }
-        }
+    /** Context menu of commit rows; right-click selects the row first. */
+    public void installContextMenu(JPopupMenu popup) {
         table.addMouseListener(new MouseAdapter() {
             @Override
             public void mousePressed(MouseEvent e) {

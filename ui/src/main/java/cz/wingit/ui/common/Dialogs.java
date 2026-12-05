@@ -6,6 +6,7 @@ import java.awt.Image;
 import java.awt.Window;
 import java.io.File;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.ExecutionException;
 import java.util.stream.Collectors;
 
@@ -25,6 +26,8 @@ import cz.wingit.core.GitChangedMeanwhileException;
 import cz.wingit.core.GitCommandException;
 import cz.wingit.core.GitMergeConflictException;
 import cz.wingit.core.GitRemoteSetupException;
+import cz.wingit.core.LocalFailures;
+import cz.wingit.core.LocalFailures.LocalFailure;
 import cz.wingit.core.remote.SshFailures;
 import cz.wingit.ui.Messages;
 
@@ -58,8 +61,7 @@ public final class Dialogs {
         JOptionPane pane = new JOptionPane(message, messageType, optionType, icon, options, initialValue);
         pane.setInitialValue(initialValue);
         JDialog dialog = pane.createDialog(owner(parent), title);
-        dialog.setIconImages(appIcon());
-        dialog.getRootPane().putClientProperty(FlatClientProperties.TITLE_BAR_SHOW_ICON, true);
+        showAppIcon(dialog);
         pane.selectInitialValue();
         dialog.setVisible(true);
         dialog.dispose();
@@ -89,6 +91,12 @@ public final class Dialogs {
         showOptionDialog(parent, message, title, JOptionPane.DEFAULT_OPTION, messageType, null, null, null);
     }
 
+    /** Shows the app icon in the title bar of {@code dialog}, like the other windows. */
+    public static void showAppIcon(JDialog dialog) {
+        dialog.setIconImages(appIcon());
+        dialog.getRootPane().putClientProperty(FlatClientProperties.TITLE_BAR_SHOW_ICON, true);
+    }
+
     private static List<Image> appIcon;
 
     private static List<Image> appIcon() {
@@ -104,7 +112,24 @@ public final class Dialogs {
 
     /** Shows an error; for failed Git commands the Git output is shown instead of a stack-trace text. */
     public static void showError(Component parent, String title, Throwable error) {
-        showError(parent, title, describe(error));
+        Throwable t = unwrap(error);
+        if (t instanceof GitCommandException g) {
+            Optional<LocalFailure> failure = LocalFailures.find(g.stderr());
+            if (failure.isPresent() && failure.get().kind() == LocalFailures.Kind.LOCKED) {
+                // a crashed Git left its lock behind: offer to delete it
+                LocalProblems.offerLockRemoval(parent, title, g.stderr(), failure.get().detail());
+                return;
+            }
+        }
+        showError(parent, title, describe(t));
+    }
+
+    private static Throwable unwrap(Throwable error) {
+        Throwable t = error;
+        while (t instanceof ExecutionException && t.getCause() != null) {
+            t = t.getCause();
+        }
+        return t;
     }
 
     public static void showWarning(Component parent, String title, String message) {
@@ -176,10 +201,7 @@ public final class Dialogs {
      * reports a known SSH problem.
      */
     public static String describe(Throwable error) {
-        Throwable t = error;
-        while (t instanceof ExecutionException && t.getCause() != null) {
-            t = t.getCause();
-        }
+        Throwable t = unwrap(error);
         if (t instanceof GitRemoteSetupException setup) {
             return describeSetup(setup);
         }
@@ -193,11 +215,20 @@ public final class Dialogs {
                     conflict.conflicts().size(), pathList(conflict.conflicts()));
         }
         if (t instanceof GitCommandException g && !g.stderr().isBlank()) {
+            String local = LocalProblems.explain(g.stderr());
+            if (local != null) {
+                return withGitOutput(local, g.stderr());
+            }
             return SshFailures.find(g.stderr())
                     .map(failure -> SshFailureText.describe(failure, g.stderr()))
                     .orElse(g.stderr().strip());
         }
         return t.getMessage() != null ? t.getMessage() : t.toString();
+    }
+
+    /** An explanation followed by Git's own output, for those who want the details. */
+    public static String withGitOutput(String explanation, String gitOutput) {
+        return explanation + "\n\n" + Messages.get("ssh.problem.gitOutput") + "\n" + gitOutput.strip();
     }
 
     /** Why a push, pull or fetch could not start, and what to do about it. */
@@ -220,7 +251,7 @@ public final class Dialogs {
         return text != null ? text : "?";
     }
 
-    private static Object messageComponent(String message) {
+    static Object messageComponent(String message) {
         if (message.length() < LONG_MESSAGE && message.lines().count() < 6) {
             return message;
         }

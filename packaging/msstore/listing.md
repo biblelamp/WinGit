@@ -35,6 +35,20 @@ WinGit is an early but working version, developed in the open at https://github.
 
 ### What's new in this version
 
+Version 0.6.0:
+- Undo a commit from the history (Revert Commit): a new commit undoes it, so this is safe also for commits already pushed
+- Reset a branch to an older commit: keep your changes in the files or staged, or delete them; WinGit first says which commits leave the branch and lists the edits a hard reset would lose
+- Recover Lost Work (Repository menu): commits lost after a reset, an amend, a rebase or a force push can be found and brought back, as a new branch or by moving the branch back
+- Plain explanation when an uncommitted change is in the way of moving a branch; nothing is changed then
+
+Version 0.5.3:
+- Merge with uncommitted changes in the way: WinGit offers to put them aside, merge and bring them back
+- Merge or pull without a Git user: WinGit asks for your name and e-mail once and then finishes the job
+- Pull of a server branch with no commit in common with yours (e.g. a repository created on the server with a README): explained, with a button to join both anyway
+- Switching branches: plain explanations when the branch is open in another working folder, a merge or rebase is not finished, or the branch no longer exists
+- A lock file left behind by a crashed Git (index.lock): explained, and WinGit offers to delete it when no Git program is running
+- Files kept open by another program (an editor, Excel): WinGit lists the files it could not update and updates them once that program is closed
+
 Version 0.5.2:
 - Force push: when the server refuses a push after you changed commits that were already pushed (rebase, amend), you can replace the branch on the server; WinGit first lists the commits that will be removed, and never removes commits you have not seen yet
 - Amend last commit: now also for a commit already pushed, with a warning that the branch then needs a force push
@@ -156,6 +170,7 @@ Version 0.3.0:
 - Create, rename, delete and merge branches
 - Before a merge, see the incoming commits, the history after it and any conflicts in advance
 - Switch branches with uncommitted changes: WinGit stashes them, switches and brings them back
+- Undo a commit (revert), reset a branch with clear warnings and bring back lost commits
 - Clone repositories, manage tags and stashes
 - All your repositories in one list, the changed ones stand out
 - Background fetch shows new commits from your remotes
@@ -203,6 +218,20 @@ WinGit работает с установленным у вас Git, с ваши
 WinGit — ранняя, но уже рабочая версия; разработка ведётся открыто на https://github.com/biblelamp/WinGit. Мы будем рады сообщениям об ошибках, идеям и pull request.
 
 ### Что нового в этой версии
+
+Версия 0.6.0:
+- Отмена коммита прямо из истории (revert): новый коммит отменяет выбранный, поэтому так можно отменять и уже отправленные коммиты
+- Сброс ветки на более старый коммит: изменения остаются в файлах или подготовленными либо удаляются; WinGit заранее показывает, какие коммиты уйдут из ветки, и перечисляет правки, которые пропадут при hard reset
+- «Вернуть потерянное» (меню «Репозиторий»): коммиты, потерянные после reset, исправления коммита, rebase или force push, можно найти и вернуть — новой веткой или вернув ветку на место
+- Понятное объяснение, если перемещению ветки мешает незакоммиченное изменение; тогда ничего не меняется
+
+Версия 0.5.3:
+- Слиянию мешают незакоммиченные изменения: WinGit предлагает отложить их, выполнить слияние и вернуть обратно
+- Слияние или pull без пользователя Git: WinGit один раз спрашивает имя и почту и доводит дело до конца
+- Pull ветки с сервера, у которой нет общих коммитов с вашей (например, репозиторий создан на сервере с README): понятное объяснение и кнопка, чтобы всё равно объединить
+- Переключение веток: понятные объяснения, если ветка открыта в другой рабочей папке, не завершено слияние или rebase или ветки больше нет
+- Файл блокировки, оставшийся после сбоя Git (index.lock): понятное объяснение, и WinGit предлагает удалить его, если ни одна программа Git не работает
+- Файлы, открытые в другой программе (редактор, Excel): WinGit показывает, какие файлы не удалось обновить, и обновляет их, когда программа закрыта
 
 Версия 0.5.2:
 - Принудительная отправка (force push): если сервер не принял push после того, как вы изменили уже отправленные коммиты (rebase, amend), ветку на сервере можно заменить; WinGit сначала показывает коммиты, которые будут удалены, и никогда не удаляет коммиты, которых вы ещё не видели
@@ -325,6 +354,7 @@ WinGit — ранняя, но уже рабочая версия; разрабо
 - Создание, переименование, удаление и слияние веток
 - Перед слиянием видно входящие коммиты, историю после него и возможные конфликты
 - Переключение веток с незакоммиченными изменениями: WinGit отложит их, переключится и вернёт
+- Отмена коммита (revert), сброс ветки с понятными предупреждениями и возврат потерянных коммитов
 - Клонирование репозиториев, работа с тегами и stash
 - Все репозитории в одном списке, изменённые сразу видны
 - Фоновый fetch показывает новые коммиты из удалённых репозиториев
@@ -372,6 +402,20 @@ Požadavky: musí být nainstalován Git pro Windows (https://git-scm.com/downlo
 WinGit je raná, ale funkční verze, vyvíjená otevřeně na https://github.com/biblelamp/WinGit. Hlášení chyb, nápady i pull requesty jsou vítány.
 
 ### Co je nového v této verzi
+
+Verze 0.6.0:
+- Vrácení commitu přímo z historie (revert): nový commit ho vrátí, takže lze vracet i commity, které už jsou na serveru
+- Reset větve na starší commit: změny zůstanou v souborech nebo připravené, nebo se smažou; WinGit předem ukáže, které commity z větve odejdou, a vypíše úpravy, které hard reset ztratí
+- Obnovit ztracenou práci (nabídka Repozitář): commity ztracené po reset, opravě commitu, rebase nebo force push jde najít a vrátit – novou větví nebo vrácením větve zpět
+- Srozumitelné vysvětlení, když přesunu větve brání necommitnutá změna; nic se pak nezmění
+
+Verze 0.5.3:
+- Slučování brání necommitnuté změny: WinGit nabídne je odložit, provést merge a vrátit je zpět
+- Merge nebo pull bez uživatele Gitu: WinGit se jednou zeptá na jméno a e-mail a práci dokončí
+- Pull větve ze serveru, která nemá s vaší žádný společný commit (např. repozitář vytvořený na serveru s README): srozumitelné vysvětlení a tlačítko, jak je přesto spojit
+- Přepínání větví: srozumitelná vysvětlení, když je větev otevřená v jiné pracovní složce, není dokončen merge nebo rebase, nebo větev už neexistuje
+- Zamykací soubor, který zůstal po pádu Gitu (index.lock): vysvětlení a WinGit nabídne jeho smazání, když žádný program Gitu neběží
+- Soubory otevřené v jiném programu (editor, Excel): WinGit ukáže, které soubory nemohl aktualizovat, a aktualizuje je, až se program zavře
 
 Verze 0.5.2:
 - Násilné odeslání (force push): když server odmítne push poté, co jste změnili už odeslané commity (rebase, amend), lze větev na serveru nahradit; WinGit nejdřív ukáže commity, které budou odstraněny, a nikdy neodstraní commity, které jste ještě neviděli
@@ -494,6 +538,7 @@ Verze 0.3.0:
 - Vytváření, přejmenování, mazání a slučování větví
 - Před slučováním uvidíte příchozí commity, historii po něm a případné konflikty předem
 - Přepnutí větve s necommitnutými změnami: WinGit je odloží, přepne a vrátí zpět
+- Vrácení commitu (revert), reset větve s jasnými varováními a obnovení ztracených commitů
 - Klonování repozitářů, správa tagů a stashů
 - Všechny repozitáře v jednom seznamu, změněné jsou hned vidět
 - Fetch na pozadí ukazuje nové commity ze vzdálených repozitářů

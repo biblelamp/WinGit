@@ -30,8 +30,8 @@ clarity for Git newcomers first, power-user features second.
   below them a hint links to the history window with the whole history. A double-click on a
   commit opens the history window with that commit selected. A local branch and its remote
   branch on the same commit share one label; long branch names are shortened. Context menu
-  of a commit: open it in the full history, new branch or tag from it, copy its id, short id
-  or message.
+  of a commit: open it in the full history, new branch or tag from it, revert it, reset the
+  branch to it, copy its id, short id or message.
 - History window (the History toolbar button or a double-click on a commit): the whole history
   of the current branch, read in portions in the background, so even 100k+ commits show up
   at once; details, changed files and diff of the selected commit; a filter by message,
@@ -78,6 +78,23 @@ clarity for Git newcomers first, power-user features second.
   rebase does this itself with `--autostash` and only asks about new files in the way); pull
   conflicts (abort the merge); a branch not on the server yet (push it); also a protected
   branch, a missing remote or URL, a detached HEAD, nothing to push or pull.
+- Clear merge and switch errors: local changes in the way of a merge (put aside, merge, bring
+  back); a missing Git user for a merge or pull commit (asked for, then the operation runs
+  again); a pull of a server branch with unrelated history (join anyway after a confirmation);
+  a branch open in another worktree, an unfinished merge or rebase, a branch that no longer
+  exists; a lock file left by a crashed Git (deleted on request when no Git program runs);
+  files another program keeps open (listed, updated once that program is closed).
+- Revert (0.6.0): a new commit that undoes the selected one (for a merge commit what came in
+  by the merge); optionally only staged, to look at first; conflicts stop it like a merge.
+- Reset (0.6.0): the checked-out branch to the selected commit, keeping the changes unstaged
+  (mixed, the default) or staged (soft), or deleting them (hard: the uncommitted edits it would
+  lose are listed and must be confirmed); says which commits leave the branch and warns when it
+  is already on the server.
+- Recover lost work (0.6.0, Repository → Recover Lost Work): what moved the branches (commits,
+  amends, resets, rebases, switches, force pushes), read from the reflog; by default only the
+  events that lost commits, each lost commit once. The commit before an event with its files and
+  diff; create a branch at it, or move the current branch back to it (`reset --keep`, uncommitted
+  changes kept).
 - Help menu: About window (WinGit, Java and Git versions, copy button), website, issue reporting,
   check for updates (also at start, if chosen in Settings).
 - User interface in English, Russian and Czech.
@@ -89,12 +106,12 @@ Known gaps:
 - Conflicts: a place can only be resolved with one side or both; editing the merged lines by
   hand needs an external editor, and the common base version (diff3) is not shown.
 - Rebase is started only by a pull (onto the branch's upstream); rebasing onto another branch,
-  interactive rebase, cherry-pick and revert are not started from WinGit (one that stopped
+  interactive rebase and cherry-pick are not started from WinGit (one that stopped
   with conflicts can still be continued or aborted).
 
 ## Phase 0 — Before the first beta build
 
-Everything without which a newcomer gets stuck or loses work.
+Everything without which a newcomer gets stuck or loses work. Complete since 0.5.3.
 
 1. ~~**Full history** — load commits incrementally, no 50-commit limit, virtualized
    rendering.~~ Done in the history window: commits are read in portions in the background
@@ -110,13 +127,16 @@ Everything without which a newcomer gets stuck or loses work.
 3. ~~**Stash** — save, apply, pop, drop.~~ Done.
 4. ~~**Amend last commit** — message and files; warn if already pushed.~~ Done: a commit
    already pushed can be amended too, with a warning that the branch then needs a force push.
-5. **Human-readable errors** — map raw git stderr to plain explanations
-   (e.g. "the remote branch has new commits, pull first"). ~~SSH errors and failed
-   sign-ins~~, ~~push and pull errors~~ done (push behind the server: pull, then push in
-   one click; local changes in the way of a pull: put aside, pull, bring back; pull
-   conflicts, branch not on the server yet, protected branch, nothing to push or pull);
-   still to do: other errors of merge and switch.
-6. **Settings** — ~~theme~~, ~~auto-fetch interval~~, ~~SSH key~~ done; the Git user
+5. ~~**Human-readable errors** — map raw git stderr to plain explanations
+   (e.g. "the remote branch has new commits, pull first").~~ Done: SSH errors and failed
+   sign-ins; push and pull errors (push behind the server: pull, then push in one click;
+   local changes in the way of a pull: put aside, pull, bring back; pull conflicts, branch
+   not on the server yet, protected branch, nothing to push or pull); merge and switch
+   errors (0.5.3: local changes in the way of a merge, a missing Git user, unrelated
+   histories, a branch open in another worktree, an unfinished merge or rebase, a branch
+   that no longer exists, a lock file left by a crashed Git, files kept open by another
+   program).
+6. ~~**Settings**~~ — ~~theme~~, ~~auto-fetch interval~~, ~~SSH key~~ done; the Git user
    is editable per repository (Repository Settings) and shown in the commit dialog;
    ~~editing the global user~~, ~~checking the user before the first commit~~,
    ~~git executable~~, ~~diff font~~, ~~contrast dark theme~~ done.
@@ -126,8 +146,9 @@ Everything without which a newcomer gets stuck or loses work.
 1. **Partial staging** — hunks and individual lines via `git apply --cached`.
 2. **Commit actions in history** — ~~show files and diff of a commit~~ done (history
    window); ~~context menu: open in the history window, new branch from the commit, copy
-   id / short id / message~~ done; next release: revert and reset (soft / mixed / hard) with
-   explicit warnings; later: checkout, cherry-pick.
+   id / short id / message~~ done; ~~revert and reset (soft / mixed / hard) with explicit
+   warnings~~ done (0.6.0, together with "recover lost work", Phase 2); later: checkout,
+   cherry-pick.
 3. **History search and filter** — ~~by message, author, hash~~ done (also by branch or tag);
    still to do: by path.
 4. **File history and blame.**
@@ -137,6 +158,12 @@ Everything without which a newcomer gets stuck or loses work.
    ~~`--force-with-lease` with confirmation~~ done (from the refused push).
 7. **Convenience** — ~~add to `.gitignore` from the context menu~~, ~~open in file
    manager / terminal~~, ~~copy hash and message~~ done; still to do: external diff/merge tool.
+8. **Git command log** — planned for 0.6.1: every `git` command WinGit runs (time, command
+   without internal options, result, output; addresses with a password or token masked) in
+   a Repository → Git Commands window, the last one in the status bar (a click opens the log).
+   Reads done by JGit run no command; the window says so. Later, dialogs where a choice is
+   made (reset, merge, pull, force push, discard) show a dimmed "will run: …" line, one dialog
+   at a time; no tooltips on single buttons, so the commands are shown everywhere or nowhere.
 
 ## Phase 2 — Medium term
 
@@ -145,7 +172,8 @@ Everything without which a newcomer gets stuck or loses work.
    Remote → Pull with Rebase) done.
 2. **Built-in three-way merge editor** — the base version, the result editable in place
    (today: one side or both per conflict, or an external editor).
-3. **Reflog** presented as "recover lost work".
+3. ~~**Reflog** presented as "recover lost work"~~ — done (0.6.0): force push, amend of a
+   pushed commit and reset can make commits seem lost, so the way back came with them.
 4. Submodules, Git LFS, worktrees.
 5. Commit signing (GPG / SSH), visible hook output.
 6. Repository groups, multiple open repositories (tabs), keyboard shortcuts.

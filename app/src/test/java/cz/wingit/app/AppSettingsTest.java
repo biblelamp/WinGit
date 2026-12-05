@@ -192,6 +192,17 @@ class AppSettingsTest {
     }
 
     @Test
+    void systemThemeIsStoredAsItsCode() throws Exception {
+        Path file = tempDir.resolve("settings.properties");
+        Appearance chosen = new Appearance(Language.ENGLISH, Theme.Mode.SYSTEM);
+
+        AppSettings.load(file).setAppearance(chosen);
+
+        assertThat(Files.readString(file, StandardCharsets.UTF_8)).contains("ui.theme=system");
+        assertThat(AppSettings.load(file).appearance()).isEqualTo(chosen);
+    }
+
+    @Test
     void unknownAppearanceValuesGiveDefaults() throws Exception {
         Path file = tempDir.resolve("settings.properties");
         Files.writeString(file, "ui.language=klingon\nui.theme=purple\n", StandardCharsets.UTF_8);

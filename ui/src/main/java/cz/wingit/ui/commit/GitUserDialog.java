@@ -8,6 +8,7 @@ import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.awt.Window;
 import java.awt.event.KeyEvent;
+import java.nio.file.Path;
 import java.util.Optional;
 
 import javax.swing.BorderFactory;
@@ -24,14 +25,17 @@ import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 
 import cz.wingit.core.GitIdentity;
+import cz.wingit.core.GitService;
 import cz.wingit.ui.Messages;
 import cz.wingit.ui.common.DialogHeader;
+import cz.wingit.ui.common.Dialogs;
+import cz.wingit.ui.common.OffEdt;
 
 /**
  * Asks for the Git user (name and e-mail) before the first commit when it is not set, so the commit does not
  * fail with Git's own error. What is entered is saved globally by the caller.
  */
-final class GitUserDialog extends JDialog {
+public final class GitUserDialog extends JDialog {
 
     private static final long serialVersionUID = 1L;
 
@@ -92,6 +96,35 @@ final class GitUserDialog extends JDialog {
         GitUserDialog dialog = new GitUserDialog(owner, current);
         dialog.setVisible(true);
         return Optional.ofNullable(dialog.result);
+    }
+
+    /**
+     * Git refused to make a commit (e.g. of a merge or pull) because the Git user is not set: asks for it and
+     * saves it globally. Call on the EDT.
+     *
+     * @return {@code true} if it was saved, so the operation can be repeated
+     */
+    public static boolean askAndSave(Component parent, GitService git, Path repo) {
+        GitIdentity current;
+        try {
+            current = OffEdt.call("wingit-git-user", () -> git.repositoryIdentity(repo).identity());
+        } catch (RuntimeException e) {
+            current = GitIdentity.NONE;
+        }
+        Optional<GitIdentity> entered = show(parent, current != null ? current : GitIdentity.NONE);
+        if (entered.isEmpty()) {
+            return false;
+        }
+        try {
+            OffEdt.call("wingit-git-user", () -> {
+                git.setGlobalIdentity(entered.get().name(), entered.get().email());
+                return null;
+            });
+            return true;
+        } catch (RuntimeException e) {
+            Dialogs.showError(parent, Messages.get("gitUser.saveError.title"), e);
+            return false;
+        }
     }
 
     /** Why the values cannot be used, {@code null} if they can. */

@@ -19,7 +19,6 @@ import java.util.concurrent.ExecutionException;
 import javax.swing.AbstractAction;
 import javax.swing.Action;
 import javax.swing.JComponent;
-import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
 import javax.swing.JTree;
 import javax.swing.KeyStroke;
@@ -32,6 +31,7 @@ import javax.swing.tree.TreeNode;
 import javax.swing.tree.TreePath;
 
 import cz.wingit.core.GitCommandException;
+import cz.wingit.core.LocalFailures;
 import cz.wingit.core.GitService;
 import cz.wingit.core.refs.LocalBranch;
 import cz.wingit.core.refs.RemoteBranches;
@@ -40,6 +40,7 @@ import cz.wingit.core.refs.Stash;
 import cz.wingit.ui.Messages;
 import cz.wingit.ui.common.Components;
 import cz.wingit.ui.common.Dialogs;
+import cz.wingit.ui.common.LocalProblems;
 import cz.wingit.ui.common.LatestLoader;
 import cz.wingit.ui.common.PlaceholderTree;
 import cz.wingit.ui.common.TitledPane;
@@ -136,19 +137,20 @@ public final class BranchesPane extends TitledPane {
         switching = true;
         setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
         String remote = createLocal ? target.remote() : null;
-        new SwingWorker<SwitchWithStash.Refusal, Void>() {
-            /** @return {@code null} if switched; else a refusal with local changes (maybe conflicts) */
+        new SwingWorker<SwitchOutcome, Void>() {
             @Override
-            protected SwitchWithStash.Refusal doInBackground() {
+            protected SwitchOutcome doInBackground() {
                 try {
-                    if (createLocal) {
-                        git.switchToNewTrackingBranch(repo, target.remote(), target.branch());
-                    } else {
-                        git.switchBranch(repo, target.branch());
-                    }
-                    return null;
+                    List<String> busy = createLocal
+                            ? git.switchToNewTrackingBranch(repo, target.remote(), target.branch())
+                            : git.switchBranch(repo, target.branch());
+                    return new SwitchOutcome(null, busy);
                 } catch (GitCommandException e) {
-                    return SwitchWithStash.check(git, repo, e, target.branch(), remote).orElseThrow(() -> e);
+                    if (LocalFailures.find(e.stderr()).isPresent()) {
+                        throw e; // not local changes in the way (branch in use elsewhere, merge going on, ...)
+                    }
+                    return new SwitchOutcome(SwitchWithStash.check(git, repo, e, target.branch(), remote)
+                            .orElseThrow(() -> e), List.of());
                 }
             }
 
@@ -156,7 +158,14 @@ public final class BranchesPane extends TitledPane {
             protected void done() {
                 setCursor(null);
                 try {
-                    SwitchWithStash.Refusal refusal = get();
+                    SwitchOutcome outcome = get();
+                    SwitchWithStash.Refusal refusal = outcome.refusal();
+                    if (!outcome.busyFiles().isEmpty()) {
+                        switchFinished();
+                        LocalProblems.offerBusyFiles(BranchesPane.this, git, repo, outcome.busyFiles(),
+                                BranchesPane.this::refresh);
+                        return;
+                    }
                     if (refusal != null && !refusal.conflicts().isEmpty()) {
                         SwitchWithStash.explainConflicts(BranchesPane.this, target.branch(), refusal);
                     } else if (refusal != null) {
@@ -173,6 +182,15 @@ public final class BranchesPane extends TitledPane {
                 switchFinished();
             }
         }.execute();
+    }
+
+    /**
+     * How a switch went.
+     *
+     * @param refusal   {@code null} if switched; else a refusal with local changes (maybe conflicts)
+     * @param busyFiles files Git could not update because another program keeps them open
+     */
+    private record SwitchOutcome(SwitchWithStash.Refusal refusal, List<String> busyFiles) {
     }
 
     /** End of a switch (whether it happened or not): listeners are told, this pane updates right away. */
@@ -364,57 +382,26 @@ public final class BranchesPane extends TitledPane {
     }
 
     /**
-     * Action value: {@link Boolean#TRUE} hides the action's item in the context menu while it is disabled
-     * (actions that fit only some branches).
+     * Context menu of branch nodes (right-click selects the node first); F2 runs {@code rename}, the Delete
+     * key runs {@code delete}.
      */
-    public static final String HIDE_WHEN_DISABLED = "wingit.hideWhenDisabled";
-
-    /**
-     * Context menu of branch nodes with {@code actions} (right-click selects the node first); F2 runs
-     * {@code rename}, the Delete key runs {@code delete}.
-     */
-    public void installContextActions(Action rename, Action delete, Action... actions) {
+    public void installBranchMenu(JPopupMenu popup, Action rename, Action delete) {
+        branchPopup = popup;
         branchRename = rename;
         branchDelete = delete;
-        branchPopup = new JPopupMenu();
-        for (Action action : actions) {
-            JMenuItem item = branchPopup.add(action);
-            if (Boolean.TRUE.equals(action.getValue(HIDE_WHEN_DISABLED))) {
-                item.setVisible(action.isEnabled());
-                action.addPropertyChangeListener(e -> {
-                    if ("enabled".equals(e.getPropertyName())) {
-                        item.setVisible(action.isEnabled());
-                    }
-                });
-            }
-        }
-        branchPopup.add(rename);
-        branchPopup.add(delete);
     }
 
-    /**
-     * Context menu of the Tags group and tags with {@code actions}; on a tag F2 runs {@code rename} and
-     * the Delete key runs {@code delete}.
-     */
-    public void installTagActions(Action rename, Action delete, Action... actions) {
+    /** Context menu of the Tags group and tags; on a tag F2 runs {@code rename} and the Delete key runs {@code delete}. */
+    public void installTagMenu(JPopupMenu popup, Action rename, Action delete) {
+        tagPopup = popup;
         tagRename = rename;
         tagDelete = delete;
-        tagPopup = new JPopupMenu();
-        for (Action action : actions) {
-            tagPopup.add(action);
-        }
-        tagPopup.add(rename);
-        tagPopup.add(delete);
     }
 
-    /** Context menu of the Stashes group and stashes with {@code actions}; on a stash the Delete key runs {@code delete}. */
-    public void installStashActions(Action delete, Action... actions) {
+    /** Context menu of the Stashes group and stashes; on a stash the Delete key runs {@code delete}. */
+    public void installStashMenu(JPopupMenu popup, Action delete) {
+        stashPopup = popup;
         stashDelete = delete;
-        stashPopup = new JPopupMenu();
-        for (Action action : actions) {
-            stashPopup.add(action);
-        }
-        stashPopup.add(delete);
     }
 
     /** Key binding that runs the tag or the branch variant of an action, whichever fits the selection. */

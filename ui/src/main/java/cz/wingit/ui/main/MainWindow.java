@@ -45,6 +45,10 @@ import cz.wingit.ui.files.FilesPane;
 import cz.wingit.ui.history.HistoryPane;
 import cz.wingit.ui.history.CopyCommitAction;
 import cz.wingit.ui.log.LogAction;
+import cz.wingit.ui.lostwork.LostWorkAction;
+import cz.wingit.ui.lostwork.LostWorkWindow;
+import cz.wingit.ui.reset.ResetAction;
+import cz.wingit.ui.revert.RevertAction;
 import cz.wingit.ui.log.LogWindow;
 import cz.wingit.ui.remote.AutoFetch;
 import cz.wingit.ui.remote.RemoteAction;
@@ -79,12 +83,19 @@ public final class MainWindow extends JFrame {
     private final CommitAction commitAction;
     private Optional<Path> openedRepository = Optional.empty();
     private String version;
-    /** The SSH key of the application settings, once they are installed. */
-    private transient Supplier<Optional<Path>> globalSshKey = Optional::empty;
     /** Normal bounds and maximized state, for saving and restoring. */
     private final transient FrameGeometry geometry;
 
-    public MainWindow(GitService git, RepositoryList repositories) {
+    /**
+     * The application settings: {@code active} is what this run uses, {@code load}/{@code save} access the
+     * stored settings ({@code save} may throw {@link java.io.UncheckedIOException}); {@code restart}, if this
+     * run can restart itself, saves the state of the given window, starts a new instance and exits.
+     */
+    public record Settings(Appearance active, Supplier<Preferences> load, Consumer<Preferences> save,
+                           Optional<Consumer<MainWindow>> restart) {
+    }
+
+    public MainWindow(GitService git, RepositoryList repositories, Settings settings) {
         super(Messages.get("mainWindow.title"));
         this.git = git;
         setIconImages(FlatSVGUtils.createWindowIconImages("/cz/wingit/ui/icons/app/wingit.svg"));
@@ -92,7 +103,6 @@ public final class MainWindow extends JFrame {
 
         repositoriesPane = new RepositoriesPane(git, repositories);
         RemoveRepositoryAction removeRepository = new RemoveRepositoryAction(repositoriesPane);
-        repositoriesPane.installRemoveAction(removeRepository);
         filesPane = new FilesPane(git);
         BranchesPane branchesPane = new BranchesPane(git);
         HistoryPane historyPane = new HistoryPane(git);
@@ -109,6 +119,7 @@ public final class MainWindow extends JFrame {
             diffPane.refresh();
             DiffWindow.refreshAll();
             LogWindow.refreshAll();
+            LostWorkWindow.refreshAll();
             repositoriesPane.openedRepository().ifPresent(repositoriesPane::refreshBranch);
         };
         AutoRefresh autoRefresh = new AutoRefresh(git, refresh);
@@ -133,50 +144,67 @@ public final class MainWindow extends JFrame {
         Action renameBranch = new RenameBranchAction(git, branchesPane, refresh);
         Action merge = MergeAction.merge(git, repositoriesPane, branchesPane, refresh);
         Action abortMerge = MergeAction.abort(git, repositoriesPane, refresh);
-        branchesPane.installContextActions(renameBranch, deleteBranch, newBranch, merge,
-                new GoneUpstreamAction(git, branchesPane, refresh));
         Action newTag = NewTagAction.onHead(git, repositoriesPane, refresh);
         Action pushTag = SelectedTagAction.push(git, branchesPane, refresh);
         Action renameTag = SelectedTagAction.rename(git, branchesPane, refresh);
         Action deleteTag = SelectedTagAction.delete(git, branchesPane, refresh);
-        branchesPane.installTagActions(renameTag, deleteTag, newTag, pushTag);
         Action stash = new StashAction(git, repositoriesPane, refresh);
         Action applyStash = SelectedStashAction.apply(git, branchesPane, refresh);
         Action popStash = SelectedStashAction.pop(git, branchesPane, refresh);
         Action deleteStash = SelectedStashAction.delete(git, branchesPane, refresh);
-        branchesPane.installStashActions(deleteStash, stash, applyStash, popStash);
-        historyPane.installContextActions(
-                LogAction.onCommit(git, repositoriesPane, this, historyPane::selectedCommit),
-                null,
-                NewBranchAction.onCommit(git, repositoriesPane, historyPane::selectedCommit, refresh),
-                NewTagAction.onCommit(git, repositoriesPane, historyPane::selectedCommit, refresh),
-                null,
-                CopyCommitAction.id(historyPane::selectedCommit),
-                CopyCommitAction.shortId(historyPane::selectedCommit),
-                CopyCommitAction.message(historyPane::selectedCommit, git, repositoriesPane::openedRepository));
         historyPane.addOpenListener(opened -> repositoriesPane.openedRepository()
                 .ifPresent(repo -> LogWindow.open(this, git, repo, Optional.of(opened.id()))));
         Action history = new LogAction(git, repositoriesPane, this);
         historyPane.setShowAllAction(history);
-        MainMenuBar menuBar = new MainMenuBar(
-                new AddRepositoryAction(git, repositoriesPane),
-                new CloneAction(git, repositoriesPane),
-                new CloseRepositoryAction(repositoriesPane),
-                removeRepository, commit, fetch, pull, push, newBranch, renameBranch, deleteBranch, merge, abortMerge,
-                newTag, pushTag, renameTag, deleteTag, List.of(stash, applyStash, popStash, deleteStash),
-                stage, unstage, discard, deleteFiles);
-        menuBar.addHelpMenu(HelpActions.website(this), HelpActions.reportIssue(this),
-                HelpActions.checkForUpdates(this, () -> version), HelpActions.about(this, git, () -> version));
         RepositorySettingsAction repositorySettings = new RepositorySettingsAction(repositoriesPane, git,
-                () -> globalSshKey.get());
-        menuBar.addRepositorySettingsAction(repositorySettings);
-        menuBar.addPullOtherWay(pull, RemoteAction.pullOtherWay(git, repositoriesPane, refresh));
-        repositoriesPane.addContextAction(repositorySettings);
+                () -> settings.load().get().sshKey());
         Action openFolder = OpenRepositoryAction.folder(repositoriesPane);
         Action openTerminal = OpenRepositoryAction.terminal(repositoriesPane);
-        menuBar.addOpenActions(openFolder, openTerminal);
-        repositoriesPane.addContextAction(openFolder);
-        repositoriesPane.addContextAction(openTerminal, false);
+        MainMenuBar menuBar = new MainMenuBar(
+                new MainMenuBar.RepositoryItems(
+                        new AddRepositoryAction(git, repositoriesPane),
+                        new CloneAction(git, repositoriesPane),
+                        new CloseRepositoryAction(repositoriesPane),
+                        removeRepository,
+                        repositorySettings,
+                        new LostWorkAction(git, repositoriesPane, this, refresh),
+                        openFolder,
+                        openTerminal,
+                        settingsAction(settings)),
+                new MainMenuBar.LocalItems(commit,
+                        List.of(stage, unstage, discard, deleteFiles),
+                        List.of(stash, applyStash, popStash, deleteStash)),
+                new MainMenuBar.BranchItems(newBranch, renameBranch, deleteBranch,
+                        merge, abortMerge,
+                        ResetAction.forMainWindow("menu.branch.reset", git, repositoriesPane,
+                                historyPane::selectedCommit, this, refresh),
+                        newTag, pushTag, renameTag, deleteTag),
+                new MainMenuBar.RemoteItems(fetch, pull, RemoteAction.pullOtherWay(git, repositoriesPane, refresh),
+                        push),
+                new MainMenuBar.HelpItems(HelpActions.website(this), HelpActions.reportIssue(this),
+                        HelpActions.checkForUpdates(this, () -> version), HelpActions.about(this, git, () -> version)));
+        // Context menus; their layouts are in ContextMenus.
+        repositoriesPane.installContextMenu(
+                ContextMenus.repositories(removeRepository, repositorySettings, openFolder, openTerminal),
+                removeRepository);
+        branchesPane.installBranchMenu(
+                ContextMenus.branches(newBranch, merge, new GoneUpstreamAction(git, branchesPane, refresh),
+                        renameBranch, deleteBranch),
+                renameBranch, deleteBranch);
+        branchesPane.installTagMenu(ContextMenus.tags(newTag, pushTag, renameTag, deleteTag), renameTag, deleteTag);
+        branchesPane.installStashMenu(ContextMenus.stashes(stash, applyStash, popStash, deleteStash), deleteStash);
+        historyPane.installContextMenu(ContextMenus.history(
+                LogAction.onCommit(git, repositoriesPane, this, historyPane::selectedCommit),
+                NewBranchAction.onCommit(git, repositoriesPane, historyPane::selectedCommit, refresh),
+                NewTagAction.onCommit(git, repositoriesPane, historyPane::selectedCommit, refresh),
+                RevertAction.forMainWindow(git, repositoriesPane, historyPane::selectedCommit, this, refresh),
+                ResetAction.forMainWindow("history.menu.reset", git, repositoriesPane, historyPane::selectedCommit,
+                        this, refresh),
+                CopyCommitAction.id(historyPane::selectedCommit),
+                CopyCommitAction.shortId(historyPane::selectedCommit),
+                CopyCommitAction.message(historyPane::selectedCommit, git, repositoriesPane::openedRepository)));
+        filesPane.installContextMenu(ContextMenus.files(stage, unstage, discard, deleteFiles,
+                new IgnoreMenu(git, filesPane, refresh), new ShowInFolderAction(filesPane)), deleteFiles);
         commitAction.setOpenRepositorySettings(repositorySettings::open); // the Git user icon of the commit dialog
         MergeBanner mergeBanner = new MergeBanner(git, filesPane,
                 () -> commitAction.actionPerformed(new ActionEvent(this, ActionEvent.ACTION_PERFORMED, "finish")),
@@ -184,8 +212,6 @@ public final class MainWindow extends JFrame {
         filesPane.setBanner(mergeBanner);
         diffPane.setAfterChange(refresh);
         setJMenuBar(menuBar);
-        filesPane.installContextActions(deleteFiles, stage, unstage, null, discard, deleteFiles, null,
-                new IgnoreMenu(git, filesPane, refresh), new ShowInFolderAction(filesPane));
         // Other repositories are not watched; re-check them when the user comes back to the window.
         addWindowFocusListener(new WindowAdapter() {
             @Override
@@ -218,25 +244,18 @@ public final class MainWindow extends JFrame {
         geometry = new FrameGeometry(this);
     }
 
-    /** Application version shown in the title, e.g. {@code 0.3.0}; {@code null} if unknown. Call on the EDT. */
-    /**
-     * Adds Repository → Settings…; {@code active} is what this run uses, {@code load}/{@code save} access the
-     * stored settings ({@code save} may throw {@link java.io.UncheckedIOException}); {@code restart}, if this
-     * run can restart itself, saves the state, starts a new instance and exits.
-     */
-    public void installSettings(Appearance active, Supplier<Preferences> load, Consumer<Preferences> save,
-                                Optional<Runnable> restart) {
+    /** Repository → Settings…, which saves the choice and applies what can be applied without a restart. */
+    private Action settingsAction(Settings settings) {
         Consumer<Preferences> saveAndApply = chosen -> {
-            save.accept(chosen);
+            settings.save().accept(chosen);
             setFetchInterval(chosen.fetch());
             git.setSshKey(chosen.sshKey());
             git.setGitExecutable(chosen.gitExecutable());
             git.setWslGit(chosen.wslGit());
             EditorFont.setCurrent(chosen.editorFont());
         };
-        globalSshKey = () -> load.get().sshKey();
-        SettingsAction settings = new SettingsAction(this, active, load, git, saveAndApply, restart);
-        ((MainMenuBar) getJMenuBar()).addSettingsAction(settings);
+        Optional<Runnable> restart = settings.restart().map(r -> () -> r.accept(this));
+        return new SettingsAction(this, settings.active(), settings.load(), git, saveAndApply, restart);
     }
 
     /** How often all repositories are fetched in the background (or never). Call on the EDT. */
@@ -244,6 +263,7 @@ public final class MainWindow extends JFrame {
         autoFetch.setInterval(interval.duration());
     }
 
+    /** Application version shown in the title, e.g. {@code 0.3.0}; {@code null} if unknown. Call on the EDT. */
     public void setVersion(String version) {
         this.version = version;
         updateTitle();
