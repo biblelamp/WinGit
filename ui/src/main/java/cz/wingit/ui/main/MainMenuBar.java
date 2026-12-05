@@ -17,94 +17,148 @@ import javax.swing.SwingUtilities;
 
 import cz.wingit.ui.Messages;
 import cz.wingit.ui.remote.RemoteAction;
-import cz.wingit.ui.reposettings.RepositorySettingsAction;
 
 /**
  * Main menu. Only items that actually work are added; menus grow with the features.
+ * Each menu is laid out in one method below.
  */
 public final class MainMenuBar extends JMenuBar {
 
     private static final long serialVersionUID = 1L;
 
-    private final JMenu repositoryMenu;
-    private final JMenu remoteMenu;
-    private final Action removeRepository;
+    /** Items of the Repository menu; {@code settings} is the application Settings…. */
+    public record RepositoryItems(Action addOrCreate, Action cloneRepository, Action close, Action remove,
+                                  Action repositorySettings, Action lostWork,
+                                  Action openFolder, Action openTerminal, Action settings) {
+    }
 
-    public MainMenuBar(Action addOrCreateRepository, Action cloneRepository, Action closeRepository,
-                       Action removeRepository, Action commit, Action fetch, Action pull, Action push,
-                       Action newBranch,
-                       Action renameBranch, Action deleteBranch, Action merge, Action abortMerge,
-                       Action newTag, Action pushTag, Action renameTag, Action deleteTag,
-                       List<Action> stashActions, Action... fileActions) {
-        JMenu repository = new JMenu(Messages.get("menu.repository"));
-        repositoryMenu = repository;
-        this.removeRepository = removeRepository;
-        repository.setMnemonic(KeyEvent.VK_R);
-        repository.add(addOrCreateRepository);
-        repository.add(cloneRepository);
-        repository.addSeparator();
-        repository.add(closeRepository);
-        repository.add(removeRepository);
-        repository.addSeparator();
-        repository.add(exitItem());
-        add(repository);
+    /** Items of the Local menu; a group with no actions is left out together with its separator. */
+    public record LocalItems(Action commit, List<Action> fileActions, List<Action> stashActions) {
+    }
 
-        JMenu local = new JMenu(Messages.get("menu.local"));
-        local.setMnemonic(KeyEvent.VK_L);
-        local.add(commit);
-        if (fileActions.length > 0) {
-            local.addSeparator();
-            for (Action action : fileActions) {
-                local.add(action);
-            }
-        }
-        if (!stashActions.isEmpty()) {
-            local.addSeparator();
-            stashActions.forEach(local::add);
-        }
-        add(local);
+    /** Items of the Branch menu. */
+    public record BranchItems(Action newBranch, Action renameBranch, Action deleteBranch,
+                              Action merge, Action abortMerge, Action reset,
+                              Action newTag, Action pushTag, Action renameTag, Action deleteTag) {
+    }
 
-        JMenu branch = new JMenu(Messages.get("menu.branch"));
-        branch.setMnemonic(KeyEvent.VK_B);
-        branch.add(newBranch);
-        branch.add(renameBranch);
-        branch.add(deleteBranch);
-        branch.addSeparator();
-        branch.add(merge);
-        branch.add(abortMerge);
-        branch.addSeparator();
-        branch.add(newTag);
-        branch.add(pushTag);
-        branch.add(renameTag);
-        branch.add(deleteTag);
-        add(branch);
+    /** Items of the Remote menu; the name of {@code pullOtherWay} is read again whenever the menu opens. */
+    public record RemoteItems(Action fetch, Action pull, RemoteAction pullOtherWay, Action push) {
+    }
 
-        JMenu remote = new JMenu(Messages.get("menu.remote"));
-        remoteMenu = remote;
-        remote.setMnemonic(KeyEvent.VK_M);
-        remote.add(fetch);
-        remote.add(pull);
-        remote.add(push);
-        add(remote);
+    /** Items of the Help menu. */
+    public record HelpItems(Action website, Action reportIssue, Action checkForUpdates, Action about) {
+    }
+
+    public MainMenuBar(RepositoryItems repository, LocalItems local, BranchItems branch, RemoteItems remote,
+                       HelpItems help) {
+        add(repositoryMenu(repository, exitItem()));
+        add(localMenu(local));
+        add(branchMenu(branch));
+        add(remoteMenu(remote));
+        add(helpMenu(help));
     }
 
     /**
-     * Adds the pull of the other way (with rebase, or with merge) right below Pull; its name is read again
-     * whenever the Remote menu opens.
+     * <pre>
+     * Add or Create…, Clone…
+     * ───
+     * Close, Remove from List, Repository Settings…, Recover Lost Work…
+     * ───
+     * Open in Explorer, Open in Terminal
+     * ───
+     * Settings…
+     * ───
+     * Exit
+     * </pre>
      */
-    public void addPullOtherWay(Action pull, RemoteAction otherWay) {
-        int index = remoteMenu.getMenuComponentCount();
-        for (int i = 0; i < remoteMenu.getMenuComponentCount(); i++) {
-            if (remoteMenu.getMenuComponent(i) instanceof JMenuItem item && item.getAction() == pull) {
-                index = i + 1;
-                break;
-            }
+    private static JMenu repositoryMenu(RepositoryItems items, JMenuItem exit) {
+        JMenu menu = new JMenu(Messages.get("menu.repository"));
+        menu.setMnemonic(KeyEvent.VK_R);
+        menu.add(items.addOrCreate());
+        menu.add(items.cloneRepository());
+        menu.addSeparator();
+        menu.add(items.close());
+        menu.add(items.remove());
+        menu.add(items.repositorySettings());
+        menu.add(items.lostWork());
+        menu.addSeparator();
+        menu.add(items.openFolder());
+        menu.add(items.openTerminal());
+        menu.addSeparator();
+        menu.add(items.settings());
+        menu.addSeparator();
+        menu.add(exit);
+        return menu;
+    }
+
+    /**
+     * <pre>
+     * Commit…
+     * ───
+     * Stage, Unstage, Discard Changes…, Delete…
+     * ───
+     * Stash Changes…, Apply Stash, Apply and Delete Stash, Delete Stash…
+     * </pre>
+     */
+    private static JMenu localMenu(LocalItems items) {
+        JMenu menu = new JMenu(Messages.get("menu.local"));
+        menu.setMnemonic(KeyEvent.VK_L);
+        menu.add(items.commit());
+        if (!items.fileActions().isEmpty()) {
+            menu.addSeparator();
+            items.fileActions().forEach(menu::add);
         }
-        remoteMenu.insert(otherWay, index);
-        remoteMenu.addMenuListener(new MenuListener() {
+        if (!items.stashActions().isEmpty()) {
+            menu.addSeparator();
+            items.stashActions().forEach(menu::add);
+        }
+        return menu;
+    }
+
+    /**
+     * <pre>
+     * New Branch…, Rename Branch…, Delete Branch…
+     * ───
+     * Merge…, Abort Merge…, Reset…
+     * ───
+     * New Tag…, Push Tag, Rename Tag…, Delete Tag…
+     * </pre>
+     */
+    private static JMenu branchMenu(BranchItems items) {
+        JMenu menu = new JMenu(Messages.get("menu.branch"));
+        menu.setMnemonic(KeyEvent.VK_B);
+        menu.add(items.newBranch());
+        menu.add(items.renameBranch());
+        menu.add(items.deleteBranch());
+        menu.addSeparator();
+        menu.add(items.merge());
+        menu.add(items.abortMerge());
+        menu.add(items.reset());
+        menu.addSeparator();
+        menu.add(items.newTag());
+        menu.add(items.pushTag());
+        menu.add(items.renameTag());
+        menu.add(items.deleteTag());
+        return menu;
+    }
+
+    /**
+     * <pre>
+     * Fetch, Pull, Pull with Rebase / with Merge (the other way), Push
+     * </pre>
+     */
+    private static JMenu remoteMenu(RemoteItems items) {
+        JMenu menu = new JMenu(Messages.get("menu.remote"));
+        menu.setMnemonic(KeyEvent.VK_M);
+        menu.add(items.fetch());
+        menu.add(items.pull());
+        menu.add(items.pullOtherWay());
+        menu.add(items.push());
+        menu.addMenuListener(new MenuListener() {
             @Override
             public void menuSelected(MenuEvent e) {
-                otherWay.updatePullMode();
+                items.pullOtherWay().updatePullMode();
             }
 
             @Override
@@ -117,53 +171,29 @@ public final class MainMenuBar extends JMenuBar {
                 // nothing to do
             }
         });
+        return menu;
     }
 
-    /** Adds Settings… to the Repository menu, in its own group just above Exit. */
-    /** Adds "Repository Settings…" below "Remove from List". */
-    public void addRepositorySettingsAction(Action repositorySettings) {
-        for (int i = 0; i < repositoryMenu.getMenuComponentCount(); i++) {
-            if (repositoryMenu.getMenuComponent(i) instanceof JMenuItem item && item.getAction() == removeRepository) {
-                repositoryMenu.insert(repositorySettings, i + 1);
-                return;
-            }
-        }
-        repositoryMenu.add(repositorySettings);
-    }
-
-    /** Adds "Open in Explorer" and "Open in Terminal" in their own group below "Repository Settings…". */
-    public void addOpenActions(Action... actions) {
-        int index = repositoryMenu.getMenuComponentCount();
-        for (int i = 0; i < repositoryMenu.getMenuComponentCount(); i++) {
-            if (repositoryMenu.getMenuComponent(i) instanceof JMenuItem item
-                    && item.getAction() instanceof RepositorySettingsAction) {
-                index = i + 1;
-                break;
-            }
-        }
-        repositoryMenu.insertSeparator(index++);
-        for (Action action : actions) {
-            repositoryMenu.insert(action, index++);
-        }
-    }
-
-    public void addSettingsAction(Action settings) {
-        int exitIndex = repositoryMenu.getMenuComponentCount() - 1;
-        repositoryMenu.insert(settings, exitIndex);
-        repositoryMenu.insertSeparator(exitIndex + 1);
-    }
-
-    /** Help menu, last on the bar: website, report an issue, check for updates, About. */
-    public void addHelpMenu(Action website, Action reportIssue, Action checkForUpdates, Action about) {
-        JMenu help = new JMenu(Messages.get("menu.help"));
-        help.setMnemonic(KeyEvent.VK_H);
-        help.add(website);
-        help.add(reportIssue);
-        help.addSeparator();
-        help.add(checkForUpdates);
-        help.addSeparator();
-        help.add(about);
-        add(help);
+    /**
+     * Last on the bar:
+     * <pre>
+     * Website, Report an Issue
+     * ───
+     * Check for Updates
+     * ───
+     * About
+     * </pre>
+     */
+    private static JMenu helpMenu(HelpItems items) {
+        JMenu menu = new JMenu(Messages.get("menu.help"));
+        menu.setMnemonic(KeyEvent.VK_H);
+        menu.add(items.website());
+        menu.add(items.reportIssue());
+        menu.addSeparator();
+        menu.add(items.checkForUpdates());
+        menu.addSeparator();
+        menu.add(items.about());
+        return menu;
     }
 
     private JMenuItem exitItem() {

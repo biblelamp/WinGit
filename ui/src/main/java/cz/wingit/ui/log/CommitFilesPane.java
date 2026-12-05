@@ -33,15 +33,15 @@ import cz.wingit.ui.common.PlaceholderTable;
 import cz.wingit.ui.common.TitledPane;
 import cz.wingit.ui.files.FileChangeTableModel;
 
-/** Files changed by the selected commit: name with a status icon, change, folder. One file can be selected. */
-final class CommitFilesPane extends TitledPane {
+/** Files changed by a commit (the log window, recover lost work): name with a status icon, change, folder. One file can be selected. */
+public final class CommitFilesPane extends TitledPane {
 
     private static final long serialVersionUID = 1L;
 
     private final FilesModel model;
     private final PlaceholderTable table;
 
-    CommitFilesPane() {
+    public CommitFilesPane() {
         this(new FilesModel());
     }
 
@@ -64,14 +64,14 @@ final class CommitFilesPane extends TitledPane {
     }
 
     /** No files, with a dimmed hint (none selected, loading, error). Call on the EDT. */
-    void showMessage(String message) {
+    public void showMessage(String message) {
         model.setFiles(List.of());
         setTitle(Messages.get("files.title"));
         table.setPlaceholder(message);
     }
 
     /** Shows the files of a commit; the first one is selected. Call on the EDT. */
-    void showFiles(List<CommitFile> files) {
+    public void showFiles(List<CommitFile> files) {
         model.setFiles(files);
         setTitle(Messages.format("log.files.count", files.size()));
         table.setPlaceholder(Messages.get("log.files.empty"));
@@ -81,7 +81,7 @@ final class CommitFilesPane extends TitledPane {
     }
 
     /** Notified (on the EDT) with the selected file whenever the selection changes, empty for none. */
-    void addSelectionListener(Consumer<Optional<CommitFile>> listener) {
+    public void addSelectionListener(Consumer<Optional<CommitFile>> listener) {
         table.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) {
                 listener.accept(selectedFile());
@@ -93,7 +93,7 @@ final class CommitFilesPane extends TitledPane {
      * Notified (on the EDT) when a file is double-clicked or Enter is pressed on the selected one, e.g. to
      * show its diff in a window of its own.
      */
-    void addOpenListener(Consumer<CommitFile> listener) {
+    public void addOpenListener(Consumer<CommitFile> listener) {
         // Enter opens the selected file (JTable would move to the next row)
         table.getInputMap(JComponent.WHEN_FOCUSED).put(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0), "openFile");
         table.getActionMap().put("openFile", new AbstractAction() {

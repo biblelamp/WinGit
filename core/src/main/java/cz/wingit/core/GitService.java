@@ -17,7 +17,12 @@ import cz.wingit.core.merge.MergeConflicts;
 import cz.wingit.core.merge.MergePreview;
 import cz.wingit.core.merge.MergeResult;
 import cz.wingit.core.merge.MergeState;
+import cz.wingit.core.merge.RevertCheck;
+import cz.wingit.core.merge.RevertResult;
 import cz.wingit.core.merge.StashedMerge;
+import cz.wingit.core.reflog.BranchMove;
+import cz.wingit.core.reflog.LostWorkEvent;
+import cz.wingit.core.reflog.ResetMode;
 import cz.wingit.core.refs.RepositoryRefs;
 import cz.wingit.core.refs.Stash;
 import cz.wingit.core.refs.StashedPull;
@@ -349,6 +354,49 @@ public interface GitService {
 
     /** Abandons the operation in progress and restores the state before it ({@code --abort}). */
     void abortOperation(Path workTree, MergeState.Kind kind);
+
+    /**
+     * What moved the branches and HEAD, newest first, at most {@code limit} events, each with the commit
+     * the branch was at before and how many commits are on no branch any more ("recover lost work").
+     */
+    List<LostWorkEvent> lostWork(Path workTree, int limit);
+
+    /** What moving the checked-out branch to {@code commit} (a commit id) would do; see {@link #moveBranchTo}. */
+    BranchMove branchMove(Path workTree, String commit);
+
+    /**
+     * Moves the checked-out branch to {@code commit} (a commit id) and updates the files to it, keeping
+     * uncommitted changes ({@code git reset --keep}). Git refuses when a changed file differs between the two
+     * commits; nothing is changed then. The old place stays in the reflog, so the move can be undone.
+     *
+     * @return files another program kept open, so Git could not update them (see
+     *         {@link LocalFailures#busyFiles})
+     * @throws GitCommandException if Git refuses (local changes in the way, see {@link LocalFailures})
+     */
+    List<String> moveBranchTo(Path workTree, String commit);
+
+    /**
+     * Resets the checked-out branch to {@code commit} (a commit id): {@code git reset --soft|--mixed|--hard}.
+     * Check {@link #branchMove} first. The old place stays in the reflog ("recover lost work"); with
+     * {@link ResetMode#HARD} uncommitted changes are lost for good.
+     *
+     * @return files another program kept open, so Git could not update them
+     * @throws GitCommandException if Git refuses
+     */
+    List<String> reset(Path workTree, String commit, ResetMode mode);
+
+    /** Whether {@code commit} (a commit id) can be reverted now; see {@link #revert}. */
+    RevertCheck revertCheck(Path workTree, String commit);
+
+    /**
+     * Makes a new commit that undoes {@code commit} (a commit id): {@code git revert --no-edit}, for a merge
+     * commit with {@code -m 1} (the main line stays). With {@code commitNow == false} ({@code --no-commit}) the
+     * undoing changes are only staged and the revert waits to be continued or aborted.
+     *
+     * @return the conflicts (the revert then waits for them) and files another program kept open
+     * @throws GitCommandException if Git refuses (e.g. local changes in the way, see {@code RemoteFailures})
+     */
+    RevertResult revert(Path workTree, String commit, boolean merge, boolean commitNow);
 
     /**
      * Creates the local branch {@code name} at the current commit and, if {@code checkout}, switches

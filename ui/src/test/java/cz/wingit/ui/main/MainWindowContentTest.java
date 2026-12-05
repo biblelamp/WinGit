@@ -33,6 +33,7 @@ import cz.wingit.core.GitService;
 import cz.wingit.core.cli.GitCli;
 import cz.wingit.core.repo.RepositoryList;
 import cz.wingit.ui.Theme;
+import cz.wingit.ui.about.HelpActions;
 import cz.wingit.ui.branches.BranchesPane;
 import cz.wingit.ui.branches.DeleteBranchAction;
 import cz.wingit.ui.branches.MergeAction;
@@ -44,12 +45,16 @@ import cz.wingit.ui.files.FileAction;
 import cz.wingit.ui.files.FilesPane;
 import cz.wingit.ui.common.WindowLayout;
 import cz.wingit.ui.history.HistoryPane;
+import cz.wingit.ui.lostwork.LostWorkAction;
 import cz.wingit.ui.remote.RemoteAction;
+import cz.wingit.ui.reposettings.RepositorySettingsAction;
 import cz.wingit.ui.repositories.AddRepositoryAction;
 import cz.wingit.ui.repositories.CloneAction;
 import cz.wingit.ui.repositories.CloseRepositoryAction;
+import cz.wingit.ui.repositories.OpenRepositoryAction;
 import cz.wingit.ui.repositories.RemoveRepositoryAction;
 import cz.wingit.ui.repositories.RepositoriesPane;
+import cz.wingit.ui.reset.ResetAction;
 import cz.wingit.ui.stash.SelectedStashAction;
 import cz.wingit.ui.stash.StashAction;
 import cz.wingit.ui.tags.NewTagAction;
@@ -201,33 +206,58 @@ class MainWindowContentTest {
     void menuHasRepositoryLocalAndRemoteMenus() {
         FilesPane filesPane = new FilesPane(git);
         MainMenuBar menuBar = new MainMenuBar(
-                new AddRepositoryAction(git, repositoriesPane),
-                new CloneAction(git, repositoriesPane),
-                new CloseRepositoryAction(repositoriesPane),
-                new RemoveRepositoryAction(repositoriesPane),
-                new CommitAction(git, repositoriesPane, filesPane::selectedChanges, () -> { }),
-                RemoteAction.fetch(git, repositoriesPane, () -> { }),
-                RemoteAction.pull(git, repositoriesPane, () -> { }),
-                RemoteAction.push(git, repositoriesPane, () -> { }),
-                new NewBranchAction(git, repositoriesPane, () -> { }),
-                new RenameBranchAction(git, new BranchesPane(git), () -> { }),
-                new DeleteBranchAction(git, new BranchesPane(git), () -> { }),
-                MergeAction.merge(git, repositoriesPane, new BranchesPane(git), () -> { }),
-                MergeAction.abort(git, repositoriesPane, () -> { }),
-                NewTagAction.onHead(git, repositoriesPane, () -> { }),
-                SelectedTagAction.push(git, new BranchesPane(git), () -> { }),
-                SelectedTagAction.rename(git, new BranchesPane(git), () -> { }),
-                SelectedTagAction.delete(git, new BranchesPane(git), () -> { }),
-                List.of(new StashAction(git, repositoriesPane, () -> { }),
-                        SelectedStashAction.apply(git, new BranchesPane(git), () -> { }),
-                        SelectedStashAction.pop(git, new BranchesPane(git), () -> { }),
-                        SelectedStashAction.delete(git, new BranchesPane(git), () -> { })),
-                FileAction.stage(git, filesPane, () -> { }),
-                FileAction.unstage(git, filesPane, () -> { }),
-                FileAction.discard(git, filesPane, () -> { }),
-                FileAction.delete(git, filesPane, () -> { }));
+                new MainMenuBar.RepositoryItems(
+                        new AddRepositoryAction(git, repositoriesPane),
+                        new CloneAction(git, repositoriesPane),
+                        new CloseRepositoryAction(repositoriesPane),
+                        new RemoveRepositoryAction(repositoriesPane),
+                        new RepositorySettingsAction(repositoriesPane, git, Optional::empty),
+                        new LostWorkAction(git, repositoriesPane, null, () -> { }),
+                        OpenRepositoryAction.folder(repositoriesPane),
+                        OpenRepositoryAction.terminal(repositoriesPane),
+                        new javax.swing.AbstractAction("Settings…") {
+                            private static final long serialVersionUID = 1L;
 
-        assertThat(menuBar.getMenuCount()).isEqualTo(4);
+                            @Override
+                            public void actionPerformed(java.awt.event.ActionEvent e) {
+                                // not run in the test
+                            }
+                        }),
+                new MainMenuBar.LocalItems(
+                        new CommitAction(git, repositoriesPane, filesPane::selectedChanges, () -> { }),
+                        List.of(FileAction.stage(git, filesPane, () -> { }),
+                                FileAction.unstage(git, filesPane, () -> { }),
+                                FileAction.discard(git, filesPane, () -> { }),
+                                FileAction.delete(git, filesPane, () -> { })),
+                        List.of(new StashAction(git, repositoriesPane, () -> { }),
+                                SelectedStashAction.apply(git, new BranchesPane(git), () -> { }),
+                                SelectedStashAction.pop(git, new BranchesPane(git), () -> { }),
+                                SelectedStashAction.delete(git, new BranchesPane(git), () -> { }))),
+                new MainMenuBar.BranchItems(
+                        new NewBranchAction(git, repositoriesPane, () -> { }),
+                        new RenameBranchAction(git, new BranchesPane(git), () -> { }),
+                        new DeleteBranchAction(git, new BranchesPane(git), () -> { }),
+                        MergeAction.merge(git, repositoriesPane, new BranchesPane(git), () -> { }),
+                        MergeAction.abort(git, repositoriesPane, () -> { }),
+                        ResetAction.forMainWindow("menu.branch.reset", git, repositoriesPane, Optional::empty,
+                                null, () -> { }),
+                        NewTagAction.onHead(git, repositoriesPane, () -> { }),
+                        SelectedTagAction.push(git, new BranchesPane(git), () -> { }),
+                        SelectedTagAction.rename(git, new BranchesPane(git), () -> { }),
+                        SelectedTagAction.delete(git, new BranchesPane(git), () -> { })),
+                new MainMenuBar.RemoteItems(
+                        RemoteAction.fetch(git, repositoriesPane, () -> { }),
+                        RemoteAction.pull(git, repositoriesPane, () -> { }),
+                        RemoteAction.pullOtherWay(git, repositoriesPane, () -> { }),
+                        RemoteAction.push(git, repositoriesPane, () -> { })),
+                new MainMenuBar.HelpItems(
+                        HelpActions.website(null),
+                        HelpActions.reportIssue(null),
+                        HelpActions.checkForUpdates(null, () -> "1.0.0"),
+                        HelpActions.about(null, git, () -> "1.0.0")));
+
+        assertThat(menuBar.getMenuCount()).isEqualTo(5);
+        assertThat(menuBar.getMenu(4).getText()).isEqualTo("Help");
         JMenu branch = menuBar.getMenu(2);
         assertThat(branch.getText()).isEqualTo("Branch");
         assertThat(branch.getItem(0).getText()).isEqualTo("New Branch…");
@@ -242,16 +272,17 @@ class MainWindowContentTest {
         assertThat(branch.getItem(4).getAccelerator()).isEqualTo(KeyStroke.getKeyStroke("ctrl shift M"));
         assertThat(branch.getItem(4).isEnabled()).isFalse(); // no repository open
         assertThat(branch.getItem(5).getText()).isEqualTo("Abort Merge…");
-        assertThat(branch.getItem(6)).isNull(); // separator
-        assertThat(branch.getItem(7).getText()).isEqualTo("New Tag…");
-        assertThat(branch.getItem(7).getAccelerator()).isEqualTo(KeyStroke.getKeyStroke("ctrl shift T"));
-        assertThat(branch.getItem(7).isEnabled()).isFalse(); // no repository open
-        assertThat(branch.getItem(8).getText()).isEqualTo("Push Tag");
-        assertThat(branch.getItem(8).isEnabled()).isFalse(); // no tag selected
-        assertThat(branch.getItem(9).getText()).isEqualTo("Rename Tag…");
-        assertThat(branch.getItem(9).isEnabled()).isFalse();
-        assertThat(branch.getItem(10).getText()).isEqualTo("Delete Tag…");
+        assertThat(branch.getItem(6).getAction()).isInstanceOf(ResetAction.class);
+        assertThat(branch.getItem(7)).isNull(); // separator
+        assertThat(branch.getItem(8).getText()).isEqualTo("New Tag…");
+        assertThat(branch.getItem(8).getAccelerator()).isEqualTo(KeyStroke.getKeyStroke("ctrl shift T"));
+        assertThat(branch.getItem(8).isEnabled()).isFalse(); // no repository open
+        assertThat(branch.getItem(9).getText()).isEqualTo("Push Tag");
+        assertThat(branch.getItem(9).isEnabled()).isFalse(); // no tag selected
+        assertThat(branch.getItem(10).getText()).isEqualTo("Rename Tag…");
         assertThat(branch.getItem(10).isEnabled()).isFalse();
+        assertThat(branch.getItem(11).getText()).isEqualTo("Delete Tag…");
+        assertThat(branch.getItem(11).isEnabled()).isFalse();
         JMenu local = menuBar.getMenu(1);
         assertThat(local.getText()).isEqualTo("Local");
         assertThat(local.getItem(0).getText()).isEqualTo("Commit…");
@@ -277,9 +308,10 @@ class MainWindowContentTest {
         assertThat(remote.getItem(0).isEnabled()).isFalse(); // no repository open
         assertThat(remote.getItem(1).getText()).isEqualTo("Pull");
         assertThat(remote.getItem(1).getAccelerator()).isEqualTo(KeyStroke.getKeyStroke("ctrl T"));
-        assertThat(remote.getItem(2).getText()).isEqualTo("Push");
-        assertThat(remote.getItem(2).getAccelerator()).isEqualTo(KeyStroke.getKeyStroke("ctrl shift K"));
-        assertThat(remote.getItem(2).isEnabled()).isFalse();
+        assertThat(remote.getItem(2).getAction()).isInstanceOf(RemoteAction.class); // pull the other way
+        assertThat(remote.getItem(3).getText()).isEqualTo("Push");
+        assertThat(remote.getItem(3).getAccelerator()).isEqualTo(KeyStroke.getKeyStroke("ctrl shift K"));
+        assertThat(remote.getItem(3).isEnabled()).isFalse();
 
         JMenu repository = menuBar.getMenu(0);
         assertThat(repository.getText()).isEqualTo("Repository");
@@ -288,19 +320,27 @@ class MainWindowContentTest {
         assertThat(repository.getItem(2)).isNull(); // separator
         assertThat(repository.getItem(3).getText()).isEqualTo("Close");
         assertThat(repository.getItem(4).getText()).isEqualTo("Remove from List");
-        assertThat(repository.getItem(5)).isNull(); // separator
-        assertThat(repository.getItem(6).getText()).isEqualTo("Exit");
+        assertThat(repository.getItem(5).getText()).isEqualTo("Repository Settings…");
+        assertThat(repository.getItem(6).getText()).isEqualTo("Recover Lost Work…");
+        assertThat(repository.getItem(7)).isNull(); // separator
+        // Item 8 is Open in Explorer or Open in File Manager, by platform.
+        assertThat(repository.getItem(9).getText()).isEqualTo("Open in Terminal");
+        assertThat(repository.getItem(10)).isNull(); // separator
+        assertThat(repository.getItem(11).getText()).isEqualTo("Settings…");
+        assertThat(repository.getItem(12)).isNull(); // separator
+        assertThat(repository.getItem(13).getText()).isEqualTo("Exit");
+        assertThat(repository.getItemCount()).isEqualTo(14);
 
         assertThat(repository.getItem(0).getAccelerator()).isEqualTo(KeyStroke.getKeyStroke("ctrl O"));
         assertThat(repository.getItem(1).getAccelerator()).isEqualTo(KeyStroke.getKeyStroke("ctrl shift O"));
         assertThat(repository.getItem(3).getAccelerator()).isEqualTo(KeyStroke.getKeyStroke("ctrl W"));
         assertThat(repository.getItem(4).getAccelerator()).isNull();
-        assertThat(repository.getItem(6).getAccelerator()).isEqualTo(KeyStroke.getKeyStroke("alt X"));
+        assertThat(repository.getItem(13).getAccelerator()).isEqualTo(KeyStroke.getKeyStroke("alt X"));
         assertThat(repository.getItem(0).getMnemonic()).isEqualTo('A');
         assertThat(repository.getItem(1).getMnemonic()).isEqualTo('C');
         assertThat(repository.getItem(3).getMnemonic()).isEqualTo('O');
         assertThat(repository.getItem(4).getMnemonic()).isEqualTo('R');
-        assertThat(repository.getItem(6).getMnemonic()).isEqualTo('X');
+        assertThat(repository.getItem(13).getMnemonic()).isEqualTo('X');
         // Nothing is open yet, so there is nothing to close.
         assertThat(repository.getItem(3).isEnabled()).isFalse();
     }

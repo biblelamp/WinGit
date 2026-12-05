@@ -68,8 +68,14 @@ import cz.wingit.core.merge.MergePreview;
 import cz.wingit.core.merge.MergePreviewReader;
 import cz.wingit.core.merge.MergeResult;
 import cz.wingit.core.merge.MergeState;
+import cz.wingit.core.merge.RevertCheck;
+import cz.wingit.core.merge.RevertResult;
 import cz.wingit.core.merge.StashedMerge;
 import cz.wingit.core.merge.MergeStateReader;
+import cz.wingit.core.reflog.BranchMove;
+import cz.wingit.core.reflog.LostWorkEvent;
+import cz.wingit.core.reflog.LostWorkReader;
+import cz.wingit.core.reflog.ResetMode;
 import cz.wingit.core.refs.BranchNames;
 import cz.wingit.core.refs.RefsReader;
 import cz.wingit.core.refs.RepositoryRefs;
@@ -877,6 +883,127 @@ public final class DefaultGitService implements GitService {
             return repository.resolve(Constants.HEAD);
         } catch (IOException e) {
             throw new GitException("Cannot read HEAD: " + e.getMessage(), e);
+        }
+    }
+
+    @Override
+    public List<LostWorkEvent> lostWork(Path workTree, int limit) {
+        return readRepository(workTree, r -> {
+            try {
+                return LostWorkReader.read(r, limit);
+            } catch (IOException e) {
+                throw new GitException("Cannot read the reflog of " + workTree + ": " + e.getMessage(), e);
+            }
+        });
+    }
+
+    @Override
+    public BranchMove branchMove(Path workTree, String commit) {
+        requireCommitId(commit);
+        return readRepository(workTree, r -> {
+            try {
+                String branch = localBranch(r);
+                if (branch == null) {
+                    return new BranchMove(null, BranchMove.State.DETACHED, 0, 0, false);
+                }
+                if (r.getRepositoryState() != RepositoryState.SAFE) {
+                    return new BranchMove(branch, BranchMove.State.OPERATION_IN_PROGRESS, 0, 0, false);
+                }
+                ObjectId head = r.resolve(Constants.HEAD);
+                ObjectId target = r.resolve(commit + "^{commit}");
+                if (target == null) {
+                    throw new GitException("No such commit: " + commit);
+                }
+                if (target.equals(head)) {
+                    return new BranchMove(branch, BranchMove.State.ALREADY_THERE, 0, 0, false);
+                }
+                int leaving = head == null ? 0 : onlyIn(r, head, target);
+                int coming = onlyIn(r, target, head);
+                boolean pushed = head != null && LogReader.isOnRemoteBranch(r, head);
+                return new BranchMove(branch, BranchMove.State.POSSIBLE, leaving, coming, pushed);
+            } catch (IOException e) {
+                throw new GitException("Cannot read history of " + workTree + ": " + e.getMessage(), e);
+            }
+        });
+    }
+
+    /** Commits reachable from {@code from} but not from {@code other} ({@code null}: none), counted up to a limit. */
+    private static int onlyIn(Repository repository, ObjectId from, ObjectId other) throws IOException {
+        try (RevWalk walk = new RevWalk(repository)) {
+            walk.setRetainBody(false);
+            walk.markStart(walk.parseCommit(from));
+            if (other != null) {
+                walk.markUninteresting(walk.parseCommit(other));
+            }
+            int count = 0;
+            for (RevCommit ignored : walk) {
+                if (++count >= LostWorkReader.MAX_COUNTED) {
+                    break;
+                }
+            }
+            return count;
+        }
+    }
+
+    @Override
+    public List<String> moveBranchTo(Path workTree, String commit) {
+        requireCommitId(commit);
+        return LocalFailures.busyFiles(cli.run(workTree, List.of("reset", "--keep", commit)).stderr());
+    }
+
+    @Override
+    public List<String> reset(Path workTree, String commit, ResetMode mode) {
+        requireCommitId(commit);
+        return LocalFailures.busyFiles(cli.run(workTree, List.of("reset", "-q", mode.option(), commit)).stderr());
+    }
+
+    @Override
+    public RevertCheck revertCheck(Path workTree, String commit) {
+        requireCommitId(commit);
+        return readRepository(workTree, r -> {
+            try (RevWalk walk = new RevWalk(r)) {
+                RevCommit target = walk.parseCommit(r.resolve(commit + "^{commit}"));
+                boolean merge = target.getParentCount() > 1;
+                if (r.getRepositoryState() != RepositoryState.SAFE) {
+                    return new RevertCheck(RevertCheck.State.OPERATION_IN_PROGRESS, merge);
+                }
+                ObjectId head = r.resolve(Constants.HEAD);
+                if (head == null || !walk.isMergedInto(target, walk.parseCommit(head))) {
+                    return new RevertCheck(RevertCheck.State.NOT_IN_BRANCH, merge);
+                }
+                return new RevertCheck(RevertCheck.State.POSSIBLE, merge);
+            } catch (IOException e) {
+                throw new GitException("Cannot read commit " + commit + ": " + e.getMessage(), e);
+            }
+        });
+    }
+
+    @Override
+    public RevertResult revert(Path workTree, String commit, boolean merge, boolean commitNow) {
+        requireCommitId(commit);
+        List<String> args = new ArrayList<>(List.of("revert", "--no-edit"));
+        if (merge) {
+            args.add("-m");
+            args.add("1");
+        }
+        if (!commitNow) {
+            args.add("--no-commit");
+        }
+        args.add(commit);
+        try {
+            return new RevertResult(List.of(), LocalFailures.busyFiles(cli.run(workTree, args).stderr()));
+        } catch (GitCommandException e) {
+            List<String> conflicts = conflicts(workTree);
+            if (conflicts.isEmpty()) {
+                throw e;
+            }
+            return new RevertResult(conflicts, LocalFailures.busyFiles(e.stderr()));
+        }
+    }
+
+    private static void requireCommitId(String commit) {
+        if (commit == null || !commit.matches("[0-9a-fA-F]{4,64}")) {
+            throw new IllegalArgumentException("Not a commit id: " + commit);
         }
     }
 

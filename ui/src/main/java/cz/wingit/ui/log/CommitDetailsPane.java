@@ -26,14 +26,14 @@ import cz.wingit.ui.common.TitledPane;
  * Id, author, committer (if someone else or at another time), parents and the full message of the
  * selected commit, as read-only text that can be selected and copied.
  */
-final class CommitDetailsPane extends TitledPane {
+public final class CommitDetailsPane extends TitledPane {
 
     private static final long serialVersionUID = 1L;
 
     private final JTextPane text;
     private final transient DateTimeFormatter dates;
 
-    CommitDetailsPane() {
+    public CommitDetailsPane() {
         this(new JTextPane());
     }
 
@@ -51,13 +51,13 @@ final class CommitDetailsPane extends TitledPane {
     }
 
     /** A dimmed hint instead of a commit (none selected, loading, error). Call on the EDT. */
-    void showMessage(String message) {
+    public void showMessage(String message) {
         text.setText("");
         append(message, dimmed(false));
     }
 
     /** Shows {@code details}. Call on the EDT. */
-    void showCommit(CommitDetails details) {
+    public void showCommit(CommitDetails details) {
         text.setText("");
         line("log.details.commit", details.id());
         line("log.details.author", person(details.author()) + ", " + dates.format(details.authorTime()));

@@ -15,11 +15,14 @@ import cz.wingit.core.log.CommitInfo;
 import cz.wingit.ui.Messages;
 import cz.wingit.ui.branches.BranchesPane;
 import cz.wingit.ui.common.LatestLoader;
+import cz.wingit.ui.common.PopupMenus;
 import cz.wingit.ui.common.SplitPanes;
 import cz.wingit.ui.common.WindowLayout;
 import cz.wingit.ui.diff.DiffPane;
 import cz.wingit.ui.diff.DiffWindow;
 import cz.wingit.ui.history.HistoryPane;
+import cz.wingit.ui.reset.ResetAction;
+import cz.wingit.ui.revert.RevertAction;
 
 /**
  * Panes of the log window:
@@ -65,6 +68,11 @@ final class LogContent extends JPanel {
         diffPane = new DiffPane(git);
         loader = new LatestLoader<>(this::showDetails, this::showError);
         historyPane.addSelectionListener(this::showCommit);
+        historyPane.installContextMenu(PopupMenus.of(
+                new RevertAction(git, () -> Optional.ofNullable(repository), historyPane::selectedCommit, this,
+                        this::refresh),
+                new ResetAction(Messages.get("history.menu.reset"), git,
+                        () -> Optional.ofNullable(repository), historyPane::selectedCommit, this, this::refresh)));
         filesPane.addOpenListener(file -> {
             if (shownCommit != null && repository != null) {
                 DiffWindow.openCommitFile(this, git, repository, shownCommit, file);

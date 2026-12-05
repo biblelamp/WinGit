@@ -19,7 +19,6 @@ import java.util.concurrent.ExecutionException;
 import javax.swing.AbstractAction;
 import javax.swing.Action;
 import javax.swing.JComponent;
-import javax.swing.JMenuItem;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.JTextField;
@@ -293,22 +292,12 @@ public final class FilesPane extends TitledPane {
     }
 
     /**
-     * Context menu with {@code items}: actions, menu items (e.g. a submenu) and {@code null} for a separator;
-     * a right-click on an unselected row selects it first. The Delete key runs {@code delete}.
+     * Context menu of the file rows; a right-click on an unselected row selects it first. The Delete key runs
+     * {@code delete}.
      */
-    public void installContextActions(Action delete, Object... items) {
+    public void installContextMenu(JPopupMenu popup, Action delete) {
         table.getInputMap(JComponent.WHEN_FOCUSED).put(KeyStroke.getKeyStroke(KeyEvent.VK_DELETE, 0), "deleteFiles");
         table.getActionMap().put("deleteFiles", delete);
-        JPopupMenu popup = new JPopupMenu();
-        for (Object item : items) {
-            if (item == null) {
-                popup.addSeparator();
-            } else if (item instanceof JMenuItem menuItem) {
-                popup.add(menuItem);
-            } else {
-                popup.add((Action) item);
-            }
-        }
         table.addMouseListener(new MouseAdapter() {
             @Override
             public void mousePressed(MouseEvent e) {

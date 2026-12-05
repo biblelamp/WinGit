@@ -61,8 +61,7 @@ public final class Dialogs {
         JOptionPane pane = new JOptionPane(message, messageType, optionType, icon, options, initialValue);
         pane.setInitialValue(initialValue);
         JDialog dialog = pane.createDialog(owner(parent), title);
-        dialog.setIconImages(appIcon());
-        dialog.getRootPane().putClientProperty(FlatClientProperties.TITLE_BAR_SHOW_ICON, true);
+        showAppIcon(dialog);
         pane.selectInitialValue();
         dialog.setVisible(true);
         dialog.dispose();
@@ -90,6 +89,12 @@ public final class Dialogs {
     /** {@link JOptionPane#showMessageDialog} with the app icon, see {@link #showOptionDialog}. */
     public static void showMessageDialog(Component parent, Object message, String title, int messageType) {
         showOptionDialog(parent, message, title, JOptionPane.DEFAULT_OPTION, messageType, null, null, null);
+    }
+
+    /** Shows the app icon in the title bar of {@code dialog}, like the other windows. */
+    public static void showAppIcon(JDialog dialog) {
+        dialog.setIconImages(appIcon());
+        dialog.getRootPane().putClientProperty(FlatClientProperties.TITLE_BAR_SHOW_ICON, true);
     }
 
     private static List<Image> appIcon;

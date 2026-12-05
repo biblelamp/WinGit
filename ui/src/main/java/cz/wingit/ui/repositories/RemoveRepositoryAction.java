@@ -22,7 +22,7 @@ public final class RemoveRepositoryAction extends AbstractAction {
     public RemoveRepositoryAction(RepositoriesPane pane) {
         super(Messages.get("menu.repository.remove"));
         // No accelerator on purpose: a global Delete would fire while typing in text fields.
-        // The repository list binds Delete itself (see RepositoriesPane#installRemoveAction).
+        // The repository list binds Delete itself (see RepositoriesPane#installContextMenu).
         putValue(MNEMONIC_KEY, KeyEvent.VK_R);
         this.pane = pane;
         updateEnabled();

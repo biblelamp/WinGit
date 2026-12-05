@@ -66,6 +66,12 @@ myself while it grows.
   on a commit) opens the history window: the whole history of the current branch, shown at
   once even with 100k+ commits; the details, changed files and diff of each commit; a filter
   by message, author, commit id, branch or tag. A double-click on a branch there switches to it.
+  From the context menu of a commit: revert it (a new commit that undoes it, safe also for
+  pushed commits) or reset the branch to it (keep the changes unstaged or staged, or delete
+  them; a hard reset first lists the uncommitted edits it would lose).
+- **Recover lost work:** Repository → Recover Lost Work lists what moved your branches (resets,
+  amends, rebases, force pushes, switches) and finds the commits that are on no branch any
+  more; create a branch at one, or move the current branch back to it.
 - **Git user:** name and e-mail for commits, globally in Settings or per repository; before the
   first commit without them, WinGit asks for them.
 - Changes made outside WinGit are picked up automatically; Help → Check for Updates tells
@@ -73,13 +79,13 @@ myself while it grows.
 
 ### Status and plans
 
-- **Status:** early but working; I use it every day. Since 0.5.0 merge conflicts are resolved
-  right in WinGit, side by side, place by place, and a pull can rebase your commits on top of the
-  others. Version 0.5.3 explains in plain words why a merge or a switch to another branch was
-  refused and offers the fix: put local changes aside, enter the missing Git user, delete a lock
-  file left by a crashed Git, update files another program had open.
-- **Next:** partial (hunk) staging, commit actions in the history (checkout, revert,
-  cherry-pick, reset), a built-in three-way merge editor. The full plan is in
+- **Status:** early but working; I use it every day. Version 0.6.0 undoes commits from the
+  history (revert), resets a branch to any commit with clear warnings, and brings back commits
+  lost after a reset, an amend, a rebase or a force push. Since 0.5.3 WinGit explains in plain
+  words why a merge or a switch was refused and offers the fix; since 0.5.0 merge conflicts are
+  resolved right in WinGit, side by side.
+- **Next:** a log of every Git command WinGit runs (0.6.1), partial (hunk) staging, checkout and
+  cherry-pick from the history, a built-in three-way merge editor. The full plan is in
   the [roadmap](ROADMAP.md) ([на русском](ROADMAP.ru.md)).
 
 Want to help test WinGit or contribute? Open an issue. Feedback, bug reports,

@@ -29,7 +29,12 @@ public final class LocalFailures {
         /** The branch or other reference no longer exists; the detail is its name. */
         MISSING_REF,
         /** A lock file of another (maybe crashed) Git process is in the way; the detail is its path. */
-        LOCKED
+        LOCKED,
+        /**
+         * Moving the branch ({@code reset --keep}) refused: an uncommitted change is in a file that differs
+         * between the two commits; the detail is the file.
+         */
+        CHANGES_IN_WAY
     }
 
     /**
@@ -48,6 +53,7 @@ public final class LocalFailures {
             "cannot switch branch (?:while (merging|rebasing|cherry-picking|reverting|bisecting)"
                     + "|in the middle of an (am) session)");
     private static final Pattern MISSING = Pattern.compile("invalid reference: (\\S+)");
+    private static final Pattern NOT_UP_TO_DATE = Pattern.compile("Entry '([^'\\n]+)' not uptodate\\. Cannot merge");
     private static final Pattern LOCK = Pattern.compile("Unable to create '([^'\\n]+\\.lock)': File exists");
     /** Files Git could not replace or delete because another program holds them open (Windows). */
     private static final Pattern BUSY = Pattern.compile(
@@ -79,6 +85,10 @@ public final class LocalFailures {
         if (inProgress.find()) {
             String what = inProgress.group(1) != null ? inProgress.group(1) : inProgress.group(2);
             return Optional.of(new LocalFailure(Kind.OPERATION_IN_PROGRESS, what));
+        }
+        Matcher notUpToDate = NOT_UP_TO_DATE.matcher(stderr);
+        if (notUpToDate.find()) {
+            return Optional.of(new LocalFailure(Kind.CHANGES_IN_WAY, notUpToDate.group(1)));
         }
         Matcher missing = MISSING.matcher(stderr);
         if (missing.find()) {

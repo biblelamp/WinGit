@@ -48,6 +48,8 @@ public final class LocalProblems {
                 return Messages.get("local.problem.inProgress." + inProgressKey(failure.detail()));
             case MISSING_REF:
                 return Messages.format("local.problem.missingRef", failure.detail());
+            case CHANGES_IN_WAY:
+                return Messages.format("local.problem.changesInWay", nativePath(failure.detail()));
             default:
                 return Messages.format("local.problem.locked", nativePath(failure.detail()));
         }
