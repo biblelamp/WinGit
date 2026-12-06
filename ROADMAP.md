@@ -63,9 +63,11 @@ clarity for Git newcomers first, power-user features second.
 - Tags: create, rename (also on the server), delete, push.
 - Stash: save (optionally with new files), apply, apply and delete, delete.
 - File watcher with automatic refresh.
-- Settings dialog (sections listed on the left, one page each): language, theme (light, dark,
-  contrast dark), the diff font, automatic fetch interval (or off),
+- Settings dialog (sections listed on the left, one page each): language, theme (system, light,
+  dark, contrast dark; "system" follows the light or dark mode of the OS at start), the diff
+  font, automatic fetch interval (or off),
   the Git program (git from PATH or a chosen git.exe, its version checked at once),
+  on Windows the Git inside WSL for repositories stored in WSL (0.6.1),
   SSH private key, the global Git user (editable). Before the first commit without a Git user, WinGit asks
   for one and saves it globally.
 - Repository Settings: the Git user for commits of the repository (editable), the origin
@@ -95,6 +97,14 @@ clarity for Git newcomers first, power-user features second.
   events that lost commits, each lost commit once. The commit before an event with its files and
   diff; create a branch at it, or move the current branch back to it (`reset --keep`, uncommitted
   changes kept).
+- WSL repositories (0.6.1, Settings → Git, off by default; contributed by Jan Voňavka): for a
+  repository opened as `\\wsl.localhost\<distro>\...` or `\\wsl$\...` the writes and network
+  commands run with the Linux git of that distribution (`wsl.exe --exec git`): no "dubious
+  ownership" errors, the distribution's own `~/.gitconfig`, SSH keys and credentials; Repository
+  Settings show its user and pull mode; Open in Terminal opens a WSL shell.
+- Git command log (0.6.1, Repository → Git Command Log): every `git` command WinGit ran in the
+  session with its result, duration and output (passwords and tokens masked), filtered by
+  repository or text; the last command is shown in the status bar, a click opens the log.
 - Help menu: About window (WinGit, Java and Git versions, copy button), website, issue reporting,
   check for updates (also at start, if chosen in Settings).
 - User interface in English, Russian and Czech.
@@ -108,6 +118,8 @@ Known gaps:
 - Rebase is started only by a pull (onto the branch's upstream); rebasing onto another branch,
   interactive rebase and cherry-pick are not started from WinGit (one that stopped
   with conflicts can still be continued or aborted).
+- WSL repositories: changes made outside WinGit show up when its window gets focus, not at
+  once (the file watcher cannot watch `\\wsl.localhost`); reads (JGit) still go over the file share.
 
 ## Phase 0 — Before the first beta build
 
@@ -139,7 +151,8 @@ Everything without which a newcomer gets stuck or loses work. Complete since 0.5
 6. ~~**Settings**~~ — ~~theme~~, ~~auto-fetch interval~~, ~~SSH key~~ done; the Git user
    is editable per repository (Repository Settings) and shown in the commit dialog;
    ~~editing the global user~~, ~~checking the user before the first commit~~,
-   ~~git executable~~, ~~diff font~~, ~~contrast dark theme~~ done.
+   ~~git executable~~, ~~diff font~~, ~~contrast dark theme~~ done;
+   ~~theme that follows the system~~ done (0.6.1).
 
 ## Phase 1 — Next releases: core client functionality
 
@@ -158,12 +171,12 @@ Everything without which a newcomer gets stuck or loses work. Complete since 0.5
    ~~`--force-with-lease` with confirmation~~ done (from the refused push).
 7. **Convenience** — ~~add to `.gitignore` from the context menu~~, ~~open in file
    manager / terminal~~, ~~copy hash and message~~ done; still to do: external diff/merge tool.
-8. **Git command log** — planned for 0.6.1: every `git` command WinGit runs (time, command
+8. ~~**Git command log**~~ — done (0.6.1): every `git` command WinGit runs (time, command
    without internal options, result, output; addresses with a password or token masked) in
-   a Repository → Git Commands window, the last one in the status bar (a click opens the log).
-   Reads done by JGit run no command; the window says so. Later, dialogs where a choice is
-   made (reset, merge, pull, force push, discard) show a dimmed "will run: …" line, one dialog
-   at a time; no tooltips on single buttons, so the commands are shown everywhere or nowhere.
+   a Repository → Git Command Log window, the last one in the status bar (a click opens the log).
+   Reads done by JGit run no command; the window says so. Dialogs where a choice is made show a
+   dimmed "will run: …" line, one dialog at a time: ~~reset~~ done (0.6.1); still to do: merge,
+   pull, force push, discard; no tooltips on single buttons, so the commands are shown everywhere or nowhere.
 
 ## Phase 2 — Medium term
 

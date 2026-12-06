@@ -7,7 +7,7 @@ Use Git easily and simply
 
 WinGit is a free, open-source desktop Git client written in Java (Swing).
 It runs on Windows and Linux; macOS builds are planned. The user interface is available
-in English, Russian and Czech, with a light and a dark theme.
+in English, Russian and Czech, with a light and a dark theme, or one that follows the system.
 
 The "Win" in WinGit stands for *window*: a windowed Git client, not a Windows-only one.
 
@@ -72,6 +72,10 @@ myself while it grows.
 - **Recover lost work:** Repository → Recover Lost Work lists what moved your branches (resets,
   amends, rebases, force pushes, switches) and finds the commits that are on no branch any
   more; create a branch at one, or move the current branch back to it.
+- **Git command log:** Repository → Git Command Log lists every Git command WinGit ran in the
+  session, with its result, duration and output (passwords and tokens hidden); the status bar
+  shows the last one. An error of a Git command offers to show it there, and Copy for Report
+  copies the list for a bug report. The Reset dialog shows the command it will run.
 - **Git user:** name and e-mail for commits, globally in Settings or per repository; before the
   first commit without them, WinGit asks for them.
 - Changes made outside WinGit are picked up automatically; Help → Check for Updates tells
@@ -79,13 +83,16 @@ myself while it grows.
 
 ### Status and plans
 
-- **Status:** early but working; I use it every day. Version 0.6.0 undoes commits from the
-  history (revert), resets a branch to any commit with clear warnings, and brings back commits
-  lost after a reset, an amend, a rebase or a force push. Since 0.5.3 WinGit explains in plain
-  words why a merge or a switch was refused and offers the fix; since 0.5.0 merge conflicts are
-  resolved right in WinGit, side by side.
-- **Next:** a log of every Git command WinGit runs (0.6.1), partial (hunk) staging, checkout and
-  cherry-pick from the history, a built-in three-way merge editor. The full plan is in
+- **Status:** early but working; I use it every day. Version 0.6.1 shows every Git command
+  WinGit runs, with its output, in a Git command log; it also adds a theme that follows
+  the system and lets repositories stored in WSL use the Git of their Linux distribution (both
+  contributed by Jan Voňavka). Version 0.6.0 undoes commits from the history (revert), resets
+  a branch to any commit with clear warnings, and brings back commits lost after a reset, an
+  amend, a rebase or a force push. Since 0.5.3 WinGit explains in plain words why a merge or a
+  switch was refused and offers the fix; since 0.5.0 merge conflicts are resolved right in
+  WinGit, side by side.
+- **Next:** partial (hunk) staging, checkout and cherry-pick from the history, the command to
+  be run shown in more dialogs, a built-in three-way merge editor. The full plan is in
   the [roadmap](ROADMAP.md) ([на русском](ROADMAP.ru.md)).
 
 Want to help test WinGit or contribute? Open an issue. Feedback, bug reports,

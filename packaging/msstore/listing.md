@@ -27,13 +27,22 @@ Commit, push, pull, branch and merge without the command line. Keep all your rep
 
 WinGit works with the Git you have installed and with your existing repositories, settings and credentials (Git Credential Manager, OpenSSH). It collects no data, needs no account and shows no ads.
 
-The interface is available in English, Russian and Czech, with a light, dark or contrast dark theme.
+The interface is available in English, Russian and Czech, with a light, dark or contrast dark theme, or one that follows Windows.
 
 Requirements: Git for Windows must be installed (https://git-scm.com/download/win).
 
 WinGit is an early but working version, developed in the open at https://github.com/biblelamp/WinGit. Bug reports, ideas and pull requests are welcome.
 
 ### What's new in this version
+
+Version 0.6.1:
+- Git Command Log (Repository menu): every Git command WinGit ran, with its result and output (passwords hidden); the status bar shows the last one
+- An error of a Git command can show it in the log; Copy for Report copies the list for a bug report
+- The Reset dialog shows the Git command it will run
+- New theme "System": WinGit is light or dark like Windows (Settings → Appearance)
+- Repositories stored in WSL (\\wsl.localhost\...) can use the Git of their Linux distribution: faster, and no "dubious ownership" errors (Settings → Git, off by default)
+- Open in Terminal opens a WSL shell for a repository stored in WSL
+- Thanks to Jan Voňavka, who contributed both features
 
 Version 0.6.0:
 - Undo a commit from the history (Revert Commit): a new commit undoes it, so this is safe also for commits already pushed
@@ -171,6 +180,7 @@ Version 0.3.0:
 - Before a merge, see the incoming commits, the history after it and any conflicts in advance
 - Switch branches with uncommitted changes: WinGit stashes them, switches and brings them back
 - Undo a commit (revert), reset a branch with clear warnings and bring back lost commits
+- See every Git command WinGit runs, with its output, in the Git command log
 - Clone repositories, manage tags and stashes
 - All your repositories in one list, the changed ones stand out
 - Background fetch shows new commits from your remotes
@@ -211,13 +221,22 @@ WinGit — бесплатный настольный Git-клиент с отк�
 
 WinGit работает с установленным у вас Git, с вашими репозиториями, настройками и учётными данными (Git Credential Manager, OpenSSH). Программа не собирает данные, не требует учётной записи и не показывает рекламу.
 
-Интерфейс доступен на русском, английском и чешском языках, со светлой, тёмной или контрастной тёмной темой.
+Интерфейс доступен на русском, английском и чешском языках, со светлой, тёмной или контрастной тёмной темой либо с темой, как в Windows.
 
 Требования: должен быть установлен Git для Windows (https://git-scm.com/download/win).
 
 WinGit — ранняя, но уже рабочая версия; разработка ведётся открыто на https://github.com/biblelamp/WinGit. Мы будем рады сообщениям об ошибках, идеям и pull request.
 
 ### Что нового в этой версии
+
+Версия 0.6.1:
+- Журнал команд Git (меню «Репозиторий»): каждая команда Git, которую выполнил WinGit, с результатом и выводом (пароли скрыты); последняя видна в строке состояния
+- Из окна ошибки команды Git можно открыть её в журнале; «Копировать для отчёта» копирует список для сообщения об ошибке
+- Окно сброса ветки показывает команду Git, которая будет выполнена
+- Новая тема «Как в системе»: WinGit светлый или тёмный, как Windows (Настройки → Внешний вид)
+- Репозитории, хранящиеся в WSL (\\wsl.localhost\...), могут работать через Git своего дистрибутива Linux: быстрее и без ошибок «dubious ownership» (Настройки → Git, по умолчанию выключено)
+- «Открыть в терминале» для репозитория в WSL открывает оболочку WSL
+- Спасибо Яну Воньявке (Jan Voňavka), который предложил обе функции
 
 Версия 0.6.0:
 - Отмена коммита прямо из истории (revert): новый коммит отменяет выбранный, поэтому так можно отменять и уже отправленные коммиты
@@ -355,6 +374,7 @@ WinGit — ранняя, но уже рабочая версия; разрабо
 - Перед слиянием видно входящие коммиты, историю после него и возможные конфликты
 - Переключение веток с незакоммиченными изменениями: WinGit отложит их, переключится и вернёт
 - Отмена коммита (revert), сброс ветки с понятными предупреждениями и возврат потерянных коммитов
+- Каждая команда Git, которую выполняет WinGit, видна вместе с выводом в журнале команд
 - Клонирование репозиториев, работа с тегами и stash
 - Все репозитории в одном списке, изменённые сразу видны
 - Фоновый fetch показывает новые коммиты из удалённых репозиториев
@@ -395,13 +415,22 @@ Provádějte commit, push a pull, vytvářejte větve a slučujte je bez příka
 
 WinGit pracuje s vaším nainstalovaným Gitem, s vašimi repozitáři, nastavením a přihlašovacími údaji (Git Credential Manager, OpenSSH). Neshromažďuje žádná data, nevyžaduje účet a nezobrazuje reklamy.
 
-Rozhraní je k dispozici v češtině, angličtině a ruštině, se světlým, tmavým nebo kontrastním tmavým motivem.
+Rozhraní je k dispozici v češtině, angličtině a ruštině, se světlým, tmavým nebo kontrastním tmavým motivem, nebo s motivem podle Windows.
 
 Požadavky: musí být nainstalován Git pro Windows (https://git-scm.com/download/win).
 
 WinGit je raná, ale funkční verze, vyvíjená otevřeně na https://github.com/biblelamp/WinGit. Hlášení chyb, nápady i pull requesty jsou vítány.
 
 ### Co je nového v této verzi
+
+Verze 0.6.1:
+- Protokol příkazů Gitu (nabídka Repozitář): každý příkaz Gitu, který WinGit spustil, s výsledkem a výstupem (hesla jsou skrytá); poslední ukáže stavový řádek
+- Z okna chyby příkazu Gitu ho lze otevřít v protokolu; Kopírovat pro hlášení zkopíruje seznam pro hlášení chyby
+- Okno resetu větve ukáže příkaz Gitu, který spustí
+- Nový motiv Podle systému: WinGit je světlý nebo tmavý podle Windows (Nastavení → Vzhled)
+- Repozitáře uložené ve WSL (\\wsl.localhost\...) mohou používat Git své linuxové distribuce: rychleji a bez chyb „dubious ownership“ (Nastavení → Git, ve výchozím stavu vypnuto)
+- Otevřít v terminálu otevře pro repozitář ve WSL shell WSL
+- Díky Janu Voňavkovi, který obě funkce přispěl
 
 Verze 0.6.0:
 - Vrácení commitu přímo z historie (revert): nový commit ho vrátí, takže lze vracet i commity, které už jsou na serveru
@@ -539,6 +568,7 @@ Verze 0.3.0:
 - Před slučováním uvidíte příchozí commity, historii po něm a případné konflikty předem
 - Přepnutí větve s necommitnutými změnami: WinGit je odloží, přepne a vrátí zpět
 - Vrácení commitu (revert), reset větve s jasnými varováními a obnovení ztracených commitů
+- Každý příkaz Gitu, který WinGit spustí, uvidíte i s výstupem v protokolu příkazů
 - Klonování repozitářů, správa tagů a stashů
 - Všechny repozitáře v jednom seznamu, změněné jsou hned vidět
 - Fetch na pozadí ukazuje nové commity ze vzdálených repozitářů

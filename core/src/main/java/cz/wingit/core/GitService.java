@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
 
+import cz.wingit.core.cli.CommandLog;
 import cz.wingit.core.diff.FileDiff;
 import cz.wingit.core.log.CommitDetails;
 import cz.wingit.core.log.CommitFile;
@@ -380,6 +381,12 @@ public interface GitService {
 
     /** Abandons the operation in progress and restores the state before it ({@code --abort}). */
     void abortOperation(Path workTree, MergeState.Kind kind);
+
+    /**
+     * The {@code git} commands WinGit ran in this session (the Git command log). Reads done by JGit run no
+     * command and are not listed.
+     */
+    CommandLog commandLog();
 
     /**
      * What moved the branches and HEAD, newest first, at most {@code limit} events, each with the commit

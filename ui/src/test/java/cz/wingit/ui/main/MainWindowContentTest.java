@@ -84,7 +84,7 @@ class MainWindowContentTest {
 
     @Test
     void contentBuildsWithAllPanes() {
-        JPanel content = MainWindow.createContent(Map.of(), mainContent());
+        JPanel content = MainWindow.createContent(Map.of(), mainContent(), new StatusBar());
         assertThat(content.getComponentCount()).isEqualTo(3);
     }
 
@@ -213,6 +213,7 @@ class MainWindowContentTest {
                         new RemoveRepositoryAction(repositoriesPane),
                         new RepositorySettingsAction(repositoriesPane, git, Optional::empty),
                         new LostWorkAction(git, repositoriesPane, null, () -> { }),
+                        new cz.wingit.ui.gitcommands.GitCommandsAction(git, repositoriesPane, null),
                         OpenRepositoryAction.folder(repositoriesPane),
                         OpenRepositoryAction.terminal(repositoriesPane),
                         new javax.swing.AbstractAction("Settings…") {
@@ -321,26 +322,28 @@ class MainWindowContentTest {
         assertThat(repository.getItem(3).getText()).isEqualTo("Close");
         assertThat(repository.getItem(4).getText()).isEqualTo("Remove from List");
         assertThat(repository.getItem(5).getText()).isEqualTo("Repository Settings…");
-        assertThat(repository.getItem(6).getText()).isEqualTo("Recover Lost Work…");
-        assertThat(repository.getItem(7)).isNull(); // separator
-        // Item 8 is Open in Explorer or Open in File Manager, by platform.
-        assertThat(repository.getItem(9).getText()).isEqualTo("Open in Terminal");
-        assertThat(repository.getItem(10)).isNull(); // separator
-        assertThat(repository.getItem(11).getText()).isEqualTo("Settings…");
+        assertThat(repository.getItem(6)).isNull(); // separator
+        assertThat(repository.getItem(7).getText()).isEqualTo("Git Command Log…");
+        assertThat(repository.getItem(8).getText()).isEqualTo("Recover Lost Work…");
+        assertThat(repository.getItem(9)).isNull(); // separator
+        // Item 10 is Open in Explorer or Open in File Manager, by platform.
+        assertThat(repository.getItem(11).getText()).isEqualTo("Open in Terminal");
         assertThat(repository.getItem(12)).isNull(); // separator
-        assertThat(repository.getItem(13).getText()).isEqualTo("Exit");
-        assertThat(repository.getItemCount()).isEqualTo(14);
+        assertThat(repository.getItem(13).getText()).isEqualTo("Settings…");
+        assertThat(repository.getItem(14)).isNull(); // separator
+        assertThat(repository.getItem(15).getText()).isEqualTo("Exit");
+        assertThat(repository.getItemCount()).isEqualTo(16);
 
         assertThat(repository.getItem(0).getAccelerator()).isEqualTo(KeyStroke.getKeyStroke("ctrl O"));
         assertThat(repository.getItem(1).getAccelerator()).isEqualTo(KeyStroke.getKeyStroke("ctrl shift O"));
         assertThat(repository.getItem(3).getAccelerator()).isEqualTo(KeyStroke.getKeyStroke("ctrl W"));
         assertThat(repository.getItem(4).getAccelerator()).isNull();
-        assertThat(repository.getItem(13).getAccelerator()).isEqualTo(KeyStroke.getKeyStroke("alt X"));
+        assertThat(repository.getItem(15).getAccelerator()).isEqualTo(KeyStroke.getKeyStroke("alt X"));
         assertThat(repository.getItem(0).getMnemonic()).isEqualTo('A');
         assertThat(repository.getItem(1).getMnemonic()).isEqualTo('C');
         assertThat(repository.getItem(3).getMnemonic()).isEqualTo('O');
         assertThat(repository.getItem(4).getMnemonic()).isEqualTo('R');
-        assertThat(repository.getItem(13).getMnemonic()).isEqualTo('X');
+        assertThat(repository.getItem(15).getMnemonic()).isEqualTo('X');
         // Nothing is open yet, so there is nothing to close.
         assertThat(repository.getItem(3).isEnabled()).isFalse();
     }

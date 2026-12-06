@@ -8,6 +8,7 @@ import java.io.File;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.ExecutionException;
+import java.util.function.LongConsumer;
 import java.util.stream.Collectors;
 
 import javax.swing.Icon;
@@ -110,7 +111,21 @@ public final class Dialogs {
         showMessageDialog(parent, messageComponent(message), title, JOptionPane.ERROR_MESSAGE);
     }
 
-    /** Shows an error; for failed Git commands the Git output is shown instead of a stack-trace text. */
+    /** Opens the Git command log at a command (by its log number); {@code null} until the main window sets it. */
+    private static LongConsumer commandLogOpener;
+
+    /**
+     * Lets error dialogs of failed Git commands offer to show the command in the Git command log:
+     * {@code opener} gets the command's log number. Call on the EDT.
+     */
+    public static void setCommandLogOpener(LongConsumer opener) {
+        commandLogOpener = opener;
+    }
+
+    /**
+     * Shows an error; for failed Git commands the Git output is shown instead of a stack-trace text, with a
+     * button that shows the command in the Git command log.
+     */
     public static void showError(Component parent, String title, Throwable error) {
         Throwable t = unwrap(error);
         if (t instanceof GitCommandException g) {
@@ -118,6 +133,17 @@ public final class Dialogs {
             if (failure.isPresent() && failure.get().kind() == LocalFailures.Kind.LOCKED) {
                 // a crashed Git left its lock behind: offer to delete it
                 LocalProblems.offerLockRemoval(parent, title, g.stderr(), failure.get().detail());
+                return;
+            }
+            LongConsumer opener = commandLogOpener;
+            if (g.logId() >= 0 && opener != null) {
+                String show = Messages.get("error.showInCommandLog");
+                String ok = UIManager.getString("OptionPane.okButtonText");
+                int choice = showOptionDialog(parent, messageComponent(describe(t)), title, JOptionPane.DEFAULT_OPTION,
+                        JOptionPane.ERROR_MESSAGE, null, new Object[] {show, ok}, ok);
+                if (choice == 0) {
+                    opener.accept(g.logId());
+                }
                 return;
             }
         }

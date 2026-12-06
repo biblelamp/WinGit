@@ -28,7 +28,7 @@ public final class MainMenuBar extends JMenuBar {
 
     /** Items of the Repository menu; {@code settings} is the application Settings…. */
     public record RepositoryItems(Action addOrCreate, Action cloneRepository, Action close, Action remove,
-                                  Action repositorySettings, Action lostWork,
+                                  Action repositorySettings, Action lostWork, Action gitCommands,
                                   Action openFolder, Action openTerminal, Action settings) {
     }
 
@@ -63,7 +63,9 @@ public final class MainMenuBar extends JMenuBar {
      * <pre>
      * Add or Create…, Clone…
      * ───
-     * Close, Remove from List, Repository Settings…, Recover Lost Work…
+     * Close, Remove from List, Repository Settings…
+     * ───
+     * Git Command Log…, Recover Lost Work…
      * ───
      * Open in Explorer, Open in Terminal
      * ───
@@ -81,6 +83,8 @@ public final class MainMenuBar extends JMenuBar {
         menu.add(items.close());
         menu.add(items.remove());
         menu.add(items.repositorySettings());
+        menu.addSeparator();
+        menu.add(items.gitCommands());
         menu.add(items.lostWork());
         menu.addSeparator();
         menu.add(items.openFolder());

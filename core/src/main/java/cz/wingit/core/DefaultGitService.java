@@ -48,6 +48,7 @@ import org.eclipse.jgit.revwalk.RevWalk;
 import org.eclipse.jgit.treewalk.TreeWalk;
 import org.eclipse.jgit.util.SystemReader;
 
+import cz.wingit.core.cli.CommandLog;
 import cz.wingit.core.cli.GitCli;
 import cz.wingit.core.cli.GitResult;
 import cz.wingit.core.cli.LoggedCommand;
@@ -1009,6 +1010,11 @@ public final class DefaultGitService implements GitService {
     }
 
     @Override
+    public CommandLog commandLog() {
+        return cli.log();
+    }
+
+    @Override
     public List<LostWorkEvent> lostWork(Path workTree, int limit) {
         return readRepository(workTree, r -> {
             try {
@@ -1920,7 +1926,8 @@ public final class DefaultGitService implements GitService {
         // OpenSSH would wait for a passphrase or a host key answer nobody sees; fail instead.
         environment.putAll(sshEnvironment(workTree, !source.defaultSsh(), true));
         // Git reports updated refs on stderr; nothing there means nothing changed.
-        return !cli.run(workTree, source.args(false), null, environment, null).stderr().isBlank();
+        return CommandLog.automatic(() -> !cli.run(workTree, source.args(false), null, environment, null)
+                .stderr().isBlank());
     }
 
     /**

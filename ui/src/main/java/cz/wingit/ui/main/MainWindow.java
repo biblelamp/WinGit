@@ -25,6 +25,7 @@ import cz.wingit.core.repo.RepositoryList;
 import cz.wingit.core.status.FileChange;
 import cz.wingit.ui.EditorFont;
 import cz.wingit.ui.Messages;
+import cz.wingit.ui.common.Dialogs;
 import cz.wingit.ui.common.FrameGeometry;
 import cz.wingit.ui.common.WindowLayout;
 import cz.wingit.ui.about.HelpActions;
@@ -45,6 +46,8 @@ import cz.wingit.ui.files.FilesPane;
 import cz.wingit.ui.history.HistoryPane;
 import cz.wingit.ui.history.CopyCommitAction;
 import cz.wingit.ui.log.LogAction;
+import cz.wingit.ui.gitcommands.GitCommandsAction;
+import cz.wingit.ui.gitcommands.GitCommandsWindow;
 import cz.wingit.ui.lostwork.LostWorkAction;
 import cz.wingit.ui.lostwork.LostWorkWindow;
 import cz.wingit.ui.reset.ResetAction;
@@ -159,6 +162,9 @@ public final class MainWindow extends JFrame {
         RepositorySettingsAction repositorySettings = new RepositorySettingsAction(repositoriesPane, git,
                 () -> settings.load().get().sshKey());
         Action openFolder = OpenRepositoryAction.folder(repositoriesPane);
+        Action gitCommands = new GitCommandsAction(git, repositoriesPane, this);
+        Dialogs.setCommandLogOpener(id -> GitCommandsWindow.open(this, git.commandLog(),
+                repositoriesPane.openedRepository(), id));
         Action openTerminal = OpenRepositoryAction.terminal(repositoriesPane);
         MainMenuBar menuBar = new MainMenuBar(
                 new MainMenuBar.RepositoryItems(
@@ -168,6 +174,7 @@ public final class MainWindow extends JFrame {
                         removeRepository,
                         repositorySettings,
                         new LostWorkAction(git, repositoriesPane, this, refresh),
+                        gitCommands,
                         openFolder,
                         openTerminal,
                         settingsAction(settings)),
@@ -236,7 +243,7 @@ public final class MainWindow extends JFrame {
                         Map.entry("fetch", fetch), Map.entry("pull", pull), Map.entry("push", push),
                         Map.entry("stage", stage), Map.entry("unstage", unstage), Map.entry("discard", discard),
                         Map.entry("delete", deleteFiles), Map.entry("stash", stash), Map.entry("history", history)),
-                mainContent));
+                mainContent, new StatusBar(git.commandLog(), () -> gitCommands.actionPerformed(null))));
 
         setMinimumSize(new Dimension(640, 400));
         setSize(FrameGeometry.fitToScreen(1280, 820));
@@ -320,11 +327,11 @@ public final class MainWindow extends JFrame {
         return filesPane.selectedFile().map(FileChange::path);
     }
 
-    static JPanel createContent(Map<String, Action> toolbarActions, MainContent mainContent) {
+    static JPanel createContent(Map<String, Action> toolbarActions, MainContent mainContent, StatusBar statusBar) {
         JPanel root = new JPanel(new BorderLayout());
         root.add(new MainToolBar(toolbarActions), BorderLayout.NORTH);
         root.add(mainContent, BorderLayout.CENTER);
-        root.add(new StatusBar(), BorderLayout.SOUTH);
+        root.add(statusBar, BorderLayout.SOUTH);
         return root;
     }
 }

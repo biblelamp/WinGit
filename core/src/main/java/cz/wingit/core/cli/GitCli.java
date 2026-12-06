@@ -65,6 +65,10 @@ public final class GitCli {
     /** Changed by {@link #setWslGit}: whether the Linux git runs the commands in WSL work trees. */
     private volatile boolean wslGit;
 
+    private final CommandLog log = new CommandLog();
+    /** Log number of the command this thread ran last, for the exception thrown when it failed. */
+    private final ThreadLocal<Long> lastLogId = ThreadLocal.withInitial(() -> -1L);
+
     /** Uses {@code git} from {@code PATH}. */
     public GitCli() {
         this("git");
@@ -77,6 +81,11 @@ public final class GitCli {
     /** Runs {@code executable} for the commands started from now on ({@code git}: the one on {@code PATH}). */
     public void setExecutable(String executable) {
         this.executable = executable;
+    }
+
+    /** Every command this runner starts, for the Git command log. */
+    public CommandLog log() {
+        return log;
     }
 
     /** The executable commands are run with, e.g. {@code git} or {@code C:\Git\cmd\git.exe}. */
@@ -115,9 +124,9 @@ public final class GitCli {
     public GitResult runInWsl(String distro, List<String> args) {
         Invocation invocation = invocation(executable, Optional.of(new WslPath(distro, null)), neutralFolder(),
                 args, Map.of(), System.getenv("WSLENV"), neutralFolder());
-        GitResult result = execute(invocation, null, null);
+        GitResult result = execute(invocation, null, null, null, args);
         if (result.exitCode() != 0) {
-            throw new GitCommandException(display(args), result.exitCode(), result.stderr());
+            throw failure(args, result);
         }
         return result;
     }
@@ -185,7 +194,7 @@ public final class GitCli {
                          Map<String, String> environment, String stdin) {
         GitResult result = execute(workDir, args, progress, environment, stdin);
         if (result.exitCode() != 0) {
-            throw new GitCommandException(display(args), result.exitCode(), result.stderr());
+            throw failure(args, result);
         }
         return result;
     }
@@ -207,7 +216,7 @@ public final class GitCli {
                 return result;
             }
         }
-        throw new GitCommandException(display(args), result.exitCode(), result.stderr());
+        throw failure(args, result);
     }
 
     /**
@@ -229,10 +238,15 @@ public final class GitCli {
     private GitResult execute(Path workDir, List<String> args, Consumer<String> progress,
                               Map<String, String> environment, String stdin) {
         return execute(invocation(executable, wslLocation(workDir), workDir, args, environment,
-                System.getenv("WSLENV"), neutralFolder()), progress, stdin);
+                System.getenv("WSLENV"), neutralFolder()), progress, stdin, workDir, args);
     }
 
-    private GitResult execute(Invocation invocation, Consumer<String> progress, String stdin) {
+    /** Runs {@code invocation} and logs it as {@code git <args>} in {@code logDir} (may be {@code null}). */
+    private GitResult execute(Invocation invocation, Consumer<String> progress, String stdin,
+                              Path logDir, List<String> args) {
+        CommandRecord record = log.started(logDir, args);
+        lastLogId.set(record.id());
+        long startNanos = System.nanoTime();
         ProcessBuilder builder = new ProcessBuilder(invocation.command()).directory(invocation.directory().toFile());
         builder.environment().remove("LANGUAGE");
         builder.environment().putAll(invocation.environment());
@@ -242,9 +256,11 @@ public final class GitCli {
             process = builder.start();
         } catch (IOException e) {
             String program = invocation.command().get(0);
-            throw new GitException(program.equals(WSL_EXECUTABLE)
+            String message = program.equals(WSL_EXECUTABLE)
                     ? "Cannot start WSL ('" + WSL_EXECUTABLE + "'). Is WSL installed?"
-                    : "Cannot start Git ('" + program + "'). Is Git installed and on PATH?", e);
+                    : "Cannot start Git ('" + program + "'). Is Git installed and on PATH?";
+            log.finished(record, CommandRecord.State.NOT_STARTED, -1, startNanos, message);
+            throw new GitException(message, e);
         }
         StreamPump stdout = new StreamPump("git-stdout", process.getInputStream(), null);
         StreamPump stderr = new StreamPump("git-stderr", process.getErrorStream(), progress);
@@ -260,10 +276,14 @@ public final class GitCli {
         } catch (InterruptedException e) {
             kill(process);
             Thread.currentThread().interrupt();
+            log.finished(record, CommandRecord.State.CANCELLED, -1, startNanos, "");
             throw new GitCancelledException();
         }
 
-        return new GitResult(exitCode, stdout.text(), stderr.text());
+        GitResult result = new GitResult(exitCode, stdout.text(), stderr.text());
+        log.finished(record, exitCode == 0 ? CommandRecord.State.SUCCEEDED : CommandRecord.State.FAILED, exitCode,
+                startNanos, (result.stdout().strip() + "\n" + result.stderr().strip()).strip());
+        return result;
     }
 
     /**
@@ -344,6 +364,10 @@ public final class GitCli {
         } catch (IOException ignored) {
             // Git exited without reading everything; its exit code and stderr tell why.
         }
+    }
+
+    private GitCommandException failure(List<String> args, GitResult result) {
+        return new GitCommandException(display(args), result.exitCode(), result.stderr(), lastLogId.get());
     }
 
     private static String display(List<String> args) {

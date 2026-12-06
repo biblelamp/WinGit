@@ -42,8 +42,10 @@ class ResetDialogTest {
         SwingUtilities.invokeAndWait(() -> {
             ResetDialog withEdits = new ResetDialog(null, move, TARGET, List.of("file1.txt"));
             assertThat(withEdits.mode()).isEqualTo(ResetMode.MIXED);
+            assertThat(withEdits.willRunCommand()).isEqualTo("git reset --mixed " + TARGET.shortId());
             assertThat(withEdits.resetButton().isEnabled()).isTrue();
             withEdits.hardButton().doClick();
+            assertThat(withEdits.willRunCommand()).isEqualTo("git reset --hard " + TARGET.shortId());
             assertThat(withEdits.resetButton().isEnabled()).isFalse();
             withEdits.understoodBox().doClick();
             assertThat(withEdits.resetButton().isEnabled()).isTrue();

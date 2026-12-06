@@ -24,6 +24,11 @@ public class PlaceholderTable extends JTable {
         repaint();
     }
 
+    /** The hint shown while the table has no rows. */
+    public String placeholder() {
+        return placeholder;
+    }
+
     @Override
     protected void paintComponent(Graphics g) {
         super.paintComponent(g);
