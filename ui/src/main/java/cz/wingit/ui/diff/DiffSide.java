@@ -96,6 +96,8 @@ final class DiffSide extends JPanel {
         area.setEditable(false);
         area.setHighlightCurrentLine(false);
         area.setCodeFoldingEnabled(false);
+        // No background behind embedded languages (PHP in HTML, <script>, <style>): it looks like a change.
+        area.setHighlightSecondaryLanguages(false);
         // Read-only, yet the caret shows where keyboard selection (Shift+arrows) starts: Swing hides the
         // caret of a non-editable field on focus, so it is shown again right after.
         area.addFocusListener(new FocusAdapter() {
