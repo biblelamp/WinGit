@@ -35,6 +35,13 @@ WinGit is an early but working version, developed in the open at https://github.
 
 ### What's new in this version
 
+Version 0.6.2:
+- Built-in text editor: "Open in Editor" in the menu of a file and for files with conflicts opens a WinGit window with syntax highlighting, line numbers, search and undo; the encoding and line endings of the file stay as they were. Another program (e.g. Notepad++ or VS Code) can be chosen in Settings → Editor; files are never run
+- Security: the password you enter in WinGit's sign-in window now goes to Git through WinGit itself, no longer through a batch script (.cmd) that Windows would parse
+- History window: a Path field shows only the commits that changed a file or folder; type it or choose it with "…"
+- Repository Settings: the remote "origin" can be removed (after a confirmation that says what stays)
+- The Merge dialog and the confirmations of a force push and of discarding changes show the Git commands they will run
+
 Version 0.6.1:
 - Git Command Log (Repository menu): every Git command WinGit ran, with its result and output (passwords hidden); the status bar shows the last one
 - An error of a Git command can show it in the log; Copy for Report copies the list for a bug report
@@ -229,6 +236,13 @@ WinGit — ранняя, но уже рабочая версия; разрабо
 
 ### Что нового в этой версии
 
+Версия 0.6.2:
+- Встроенный текстовый редактор: «Открыть в редакторе» в меню файла и у файлов с конфликтами открывает окно WinGit с подсветкой синтаксиса, номерами строк, поиском и отменой; кодировка и концы строк файла остаются прежними. В «Настройки → Редактор» можно выбрать другую программу (например, Notepad++ или VS Code); файлы никогда не запускаются
+- Безопасность: пароль из окна входа WinGit теперь передаётся Git самим WinGit, а не через пакетный файл (.cmd), который разбирает Windows
+- Окно истории: поле «Путь» оставляет только коммиты, изменявшие файл или папку; путь можно ввести или выбрать кнопкой «…»
+- Настройки репозитория: удалённый репозиторий «origin» можно удалить (после подтверждения, где сказано, что останется)
+- Окно слияния и подтверждения force push и отмены изменений показывают команды Git, которые будут выполнены
+
 Версия 0.6.1:
 - Журнал команд Git (меню «Репозиторий»): каждая команда Git, которую выполнил WinGit, с результатом и выводом (пароли скрыты); последняя видна в строке состояния
 - Из окна ошибки команды Git можно открыть её в журнале; «Копировать для отчёта» копирует список для сообщения об ошибке
@@ -422,6 +436,13 @@ Požadavky: musí být nainstalován Git pro Windows (https://git-scm.com/downlo
 WinGit je raná, ale funkční verze, vyvíjená otevřeně na https://github.com/biblelamp/WinGit. Hlášení chyb, nápady i pull requesty jsou vítány.
 
 ### Co je nového v této verzi
+
+Verze 0.6.2:
+- Vestavěný textový editor: „Otevřít v editoru“ v nabídce souboru a u souborů s konflikty otevře okno WinGitu se zvýrazněním syntaxe, čísly řádků, hledáním a vracením změn; kódování a konce řádků souboru zůstanou, jak byly. V Nastavení → Editor lze zvolit jiný program (např. Notepad++ nebo VS Code); soubory se nikdy nespouštějí
+- Zabezpečení: heslo z přihlašovacího okna WinGitu teď Gitu předává sám WinGit, už ne dávkový soubor (.cmd), který by Windows rozebíraly
+- Okno historie: pole Cesta ponechá jen commity, které změnily soubor nebo složku; cestu lze napsat nebo vybrat tlačítkem „…“
+- Nastavení repozitáře: vzdálený repozitář „origin“ lze odebrat (po potvrzení, které řekne, co zůstane)
+- Okno sloučení a potvrzení force push a zahození změn ukazují příkazy Gitu, které se spustí
 
 Verze 0.6.1:
 - Protokol příkazů Gitu (nabídka Repozitář): každý příkaz Gitu, který WinGit spustil, s výsledkem a výstupem (hesla jsou skrytá); poslední ukáže stavový řádek

@@ -15,12 +15,14 @@ import javax.swing.SwingUtilities;
 import cz.wingit.core.DefaultGitService;
 import cz.wingit.core.GitService;
 import cz.wingit.core.cli.GitCli;
+import cz.wingit.core.remote.AskPassMain;
 import cz.wingit.core.repo.RepositoryList;
 import cz.wingit.ui.EditorFont;
 import cz.wingit.ui.Messages;
 import cz.wingit.ui.Theme;
 import cz.wingit.ui.about.HelpActions;
 import cz.wingit.ui.common.WindowLayout;
+import cz.wingit.ui.editor.TextEditors;
 import cz.wingit.ui.log.LogWindow;
 import cz.wingit.ui.main.MainWindow;
 import cz.wingit.ui.settings.Appearance;
@@ -33,7 +35,11 @@ public final class Main {
     private Main() {
     }
 
-    public static void main(String[] args) {
+    public static void main(String[] args) throws IOException {
+        if (AskPassMain.requested()) {
+            AskPassMain.main(args); // Git asks for the password WinGit entered: no window
+            return;
+        }
         GitService git = new DefaultGitService(new GitCli());
         RepositoryList repositories = RepositoryList.load(AppPaths.repositoryListFile());
         AppSettings settings = AppSettings.load(AppPaths.settingsFile());
@@ -48,6 +54,7 @@ public final class Main {
             Messages.setLanguage(appearance.language());
             Theme.install(theme);
             EditorFont.setCurrent(settings.editorFont());
+            TextEditors.setProgram(settings.textEditor());
             MainWindow window = new MainWindow(git, repositories, new MainWindow.Settings(appearance,
                     settings::preferences, settings::setPreferences,
                     Restarter.currentCommand().map(command -> w -> restart(settings, w, command))));

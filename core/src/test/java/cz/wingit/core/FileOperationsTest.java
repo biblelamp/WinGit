@@ -77,8 +77,16 @@ class FileOperationsTest {
         write("keep-me.txt", "not selected");
         List<FileChange> selected = git.status(repo).changes().stream()
                 .filter(c -> !c.path().equals("keep-me.txt")).toList();
+        List<String> shown = git.discardCommands(selected);
+        int logged = git.commandLog().records().size();
 
         git.discard(repo, selected);
+
+        // the confirmation shows exactly what then runs
+        assertThat(shown).containsExactly("git clean -f -- untracked.txt", "git rm -f -- added.txt",
+                "git restore --source=HEAD --staged --worktree -- del.txt mod.txt staged.txt");
+        assertThat(git.commandLog().records().subList(logged, git.commandLog().records().size()))
+                .extracting(cz.wingit.core.cli.CommandRecord::command).containsExactlyElementsOf(shown);
 
         assertThat(git.status(repo).changes())
                 .containsExactly(new FileChange("keep-me.txt", null, ChangeType.UNTRACKED));
@@ -87,6 +95,26 @@ class FileOperationsTest {
         assertThat(repo.resolve("staged.txt")).hasContent("original");
         assertThat(repo.resolve("untracked.txt")).doesNotExist();
         assertThat(repo.resolve("added.txt")).doesNotExist();
+    }
+
+    @Test
+    void discardOfManyFilesShowsAFewAndPassesAllOnStdin() throws Exception {
+        init();
+        int count = DefaultGitService.INLINE_PATHS + 5;
+        for (int i = 0; i < count; i++) {
+            write(String.format("f%02d.txt", i), "original");
+        }
+        git.commit(repo, git.status(repo).changes(), "initial");
+        for (int i = 0; i < count; i++) {
+            write(String.format("f%02d.txt", i), "changed");
+        }
+        List<FileChange> changes = git.status(repo).changes();
+
+        assertThat(git.discardCommands(changes)).containsExactly(
+                "git restore --source=HEAD --staged --worktree -- f00.txt f01.txt f02.txt … (+" + (count - 3) + ")");
+        git.discard(repo, changes);
+
+        assertThat(git.status(repo).changes()).isEmpty();
     }
 
     @Test

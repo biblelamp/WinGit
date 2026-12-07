@@ -4,6 +4,7 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Consumer;
 
 import cz.wingit.core.cli.CommandLog;
@@ -97,6 +98,16 @@ public interface GitService {
      * @throws GitException if the repository cannot be read or {@code revision} is not a commit
      */
     HistoryReader openHistory(Path workTree, String revision);
+
+    /**
+     * Ids (lower case) of the commits of {@code revision} that changed {@code path}, a file or folder of the
+     * repository (see {@link cz.wingit.core.log.PathHistory}). Reads the whole history: call off the EDT.
+     *
+     * @throws IllegalArgumentException if {@code path} is not a path in the repository
+     * @throws GitException             if the repository cannot be read
+     * @throws GitCancelledException    if the calling thread is interrupted
+     */
+    Set<String> commitsChanging(Path workTree, String revision, String path);
 
     /**
      * Metadata, full message and changed files (compared with the first parent) of commit {@code id}.
@@ -269,6 +280,18 @@ public interface GitService {
     void setRemoteUrl(Path workTree, String remote, String url);
 
     /**
+     * Removes {@code remote} ({@code git remote remove}): its URL, its remote-tracking branches and the
+     * upstream settings of the local branches that track it. Commits and local branches stay.
+     *
+     * @throws IllegalArgumentException if {@code remote} is empty or starts with {@code -}
+     * @throws GitException             if Git refuses (e.g. there is no such remote)
+     */
+    void removeRemote(Path workTree, String remote);
+
+    /** The command {@link #removeRemote} runs, as the user would type it. Runs nothing. */
+    String removeRemoteCommand(String remote);
+
+    /**
      * Watches the working tree for changes that can affect status or the current branch
      * (debounced; Git-ignored paths and .git internals such as objects are skipped).
      * {@code onChange} runs on a background thread.
@@ -289,6 +312,12 @@ public interface GitService {
      *                             explain the usual reasons
      */
     MergeResult merge(Path workTree, String ref, boolean noFastForward);
+
+    /**
+     * The command {@link #merge} runs, as the user would type it ({@code git merge --no-edit --ff main}),
+     * to show before the merge. Runs nothing.
+     */
+    String mergeCommand(String ref, boolean noFastForward);
 
     /**
      * {@link #merge} with the local changes put aside first ({@code git stash}) and brought back after the
@@ -662,6 +691,12 @@ public interface GitService {
     void discard(Path workTree, List<FileChange> changes);
 
     /**
+     * The commands {@link #discard} runs for {@code changes}, as the user would type them, to show before
+     * asking; a long list of files is shortened ("… and 12 more files"). Runs nothing.
+     */
+    List<String> discardCommands(List<FileChange> changes);
+
+    /**
      * Commits the given changed files with {@code message}. Their working tree state is staged first
      * (new, modified and deleted files alike); other staged changes are not committed. While a merge
      * (or cherry-pick, revert, ...) is in progress the whole index is committed, as Git allows no
@@ -763,6 +798,14 @@ public interface GitService {
      * @throws GitCancelledException      if the calling thread is interrupted
      */
     boolean forcePush(Path workTree, Credentials credentials, Consumer<String> progress);
+
+    /**
+     * The command {@link #forcePush} runs, as the user would type it, to show before asking. Reads the
+     * repository: call off the EDT.
+     *
+     * @throws GitRemoteSetupException if there is no remote (or no obvious one) or HEAD is detached
+     */
+    String forcePushCommand(Path workTree);
 
     /**
      * Like {@link #push}, for local branch {@code branch}, checked out or not: to its upstream (which

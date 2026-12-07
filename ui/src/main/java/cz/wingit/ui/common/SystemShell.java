@@ -15,10 +15,10 @@ import cz.wingit.core.cli.WindowsPrograms;
 import cz.wingit.core.cli.WslPath;
 
 /**
- * Opens folders in the system file manager and terminals in a folder. The only platform-specific code of
- * these features: Windows (Explorer; a WSL shell for folders inside WSL, Git Bash, Windows Terminal or
- * PowerShell) and Linux/other systems
- * (the desktop's file manager; a common terminal emulator).
+ * Opens folders in the system file manager, files in a chosen program and terminals in a folder. The only
+ * platform-specific code of these features: Windows (Explorer; a WSL shell for folders inside WSL, Git Bash,
+ * Windows Terminal or PowerShell) and Linux/other systems (the desktop's file manager; a common terminal
+ * emulator).
  */
 public final class SystemShell {
 
@@ -98,6 +98,36 @@ public final class SystemShell {
         }
         desktop.open(file.toFile());
         return true;
+    }
+
+    /**
+     * Opens {@code file} in {@code program} (a text editor the user chose), handing the file over as an
+     * argument: the file itself is never run. Call off the EDT.
+     */
+    public static void openWith(Path program, Path file) throws IOException {
+        if (!Files.exists(program)) {
+            throw new IOException("Program not found: " + program);
+        }
+        if (isWindows() && !isExe(program)) {
+            // Windows runs a .cmd or .bat through cmd.exe, which would read the file name as commands
+            throw new IOException("Not a program (.exe): " + program);
+        }
+        start(programCommand(program, file, System.getProperty("os.name", "")), null);
+    }
+
+    /** The command that opens {@code file} in {@code program}; on macOS an application bundle is opened by {@code open -a}. */
+    static List<String> programCommand(Path program, Path file, String os) {
+        if (os.toLowerCase(Locale.ROOT).startsWith("mac") && program.getFileName() != null
+                && program.getFileName().toString().endsWith(".app")) {
+            return List.of("open", "-a", program.toString(), file.toString());
+        }
+        return List.of(program.toString(), file.toString());
+    }
+
+    /** Whether {@code program} is a Windows program file ({@code .exe}), which gets its arguments as they are. */
+    public static boolean isExe(Path program) {
+        Path name = program.getFileName();
+        return name != null && name.toString().toLowerCase(Locale.ROOT).endsWith(".exe");
     }
 
     /** Extensions the system runs rather than edits, besides those of {@code PATHEXT}. */

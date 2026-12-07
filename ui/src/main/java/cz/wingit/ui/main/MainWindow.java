@@ -38,9 +38,11 @@ import cz.wingit.ui.branches.RenameBranchAction;
 import cz.wingit.ui.commit.CommitAction;
 import cz.wingit.ui.diff.DiffPane;
 import cz.wingit.ui.diff.DiffWindow;
+import cz.wingit.ui.editor.TextEditors;
 import cz.wingit.ui.files.FileAction;
 import cz.wingit.ui.files.IgnoreMenu;
 import cz.wingit.ui.files.MergeBanner;
+import cz.wingit.ui.files.OpenInEditorAction;
 import cz.wingit.ui.files.ShowInFolderAction;
 import cz.wingit.ui.files.FilesPane;
 import cz.wingit.ui.history.HistoryPane;
@@ -103,6 +105,15 @@ public final class MainWindow extends JFrame {
         this.git = git;
         setIconImages(FlatSVGUtils.createWindowIconImages("/cz/wingit/ui/icons/app/wingit.svg"));
         setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
+        // Closing ends WinGit: unless the text editor windows keep it (unsaved changes, the user stays).
+        // The listeners run before the default close operation, so this one can still cancel it.
+        addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowClosing(WindowEvent e) {
+                setDefaultCloseOperation(TextEditors.closeAll()
+                        ? WindowConstants.EXIT_ON_CLOSE : WindowConstants.DO_NOTHING_ON_CLOSE);
+            }
+        });
 
         repositoriesPane = new RepositoriesPane(git, repositories);
         RemoveRepositoryAction removeRepository = new RemoveRepositoryAction(repositoriesPane);
@@ -211,7 +222,8 @@ public final class MainWindow extends JFrame {
                 CopyCommitAction.shortId(historyPane::selectedCommit),
                 CopyCommitAction.message(historyPane::selectedCommit, git, repositoriesPane::openedRepository)));
         filesPane.installContextMenu(ContextMenus.files(stage, unstage, discard, deleteFiles,
-                new IgnoreMenu(git, filesPane, refresh), new ShowInFolderAction(filesPane)), deleteFiles);
+                new OpenInEditorAction(filesPane), new IgnoreMenu(git, filesPane, refresh),
+                new ShowInFolderAction(filesPane)), deleteFiles);
         commitAction.setOpenRepositorySettings(repositorySettings::open); // the Git user icon of the commit dialog
         MergeBanner mergeBanner = new MergeBanner(git, filesPane,
                 () -> commitAction.actionPerformed(new ActionEvent(this, ActionEvent.ACTION_PERFORMED, "finish")),
@@ -260,8 +272,14 @@ public final class MainWindow extends JFrame {
             git.setGitExecutable(chosen.gitExecutable());
             git.setWslGit(chosen.wslGit());
             EditorFont.setCurrent(chosen.editorFont());
+            TextEditors.setProgram(chosen.textEditor());
         };
-        Optional<Runnable> restart = settings.restart().map(r -> () -> r.accept(this));
+        // a restart ends this run: the text editor windows ask about unsaved changes first
+        Optional<Runnable> restart = settings.restart().map(r -> () -> {
+            if (TextEditors.closeAll()) {
+                r.accept(this);
+            }
+        });
         return new SettingsAction(this, settings.active(), settings.load(), git, saveAndApply, restart);
     }
 

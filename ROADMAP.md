@@ -15,7 +15,10 @@ clarity for Git newcomers first, power-user features second.
 - Working tree: stage / unstage / discard whole files, commit; renamed files are shown as
   renames (the old name in the tooltip). The Files list shows in its
   title how many files it lists (after the filter), an "i" icon explains what it contains, an
-  empty list says "No changed files"; a file can be shown in Explorer; new files can be
+  empty list says "No changed files"; a file can be shown in Explorer or, if it holds text,
+  opened in an editor (0.6.2; never run): WinGit's own (a window per file with syntax
+  highlighting, line numbers, undo, search, a status line; the encoding, byte order mark and
+  line endings are kept, also mixed ones) or a program chosen in Settings; new files can be
   ignored from the context menu (by name, extension or folder, added to `.gitignore`).
 - Commit dialog: an unfinished message is kept as a draft per repository and offered
   again (cleared after the commit); the Git user (name and e-mail) of the commit is shown;
@@ -35,7 +38,8 @@ clarity for Git newcomers first, power-user features second.
 - History window (the History toolbar button or a double-click on a commit): the whole history
   of the current branch, read in portions in the background, so even 100k+ commits show up
   at once; details, changed files and diff of the selected commit; a filter by message,
-  author, hash, branch or tag; a double-click on a branch switches to it; the window
+  author, hash, branch or tag, and one by path (0.6.2: the commits that changed a file or
+  folder, typed or chosen with "…"); a double-click on a branch switches to it; the window
   remembers its size, position and pane sizes.
 - Remote: fetch (manual and background), pull (merge or rebase, chosen in Settings or per
   repository; Remote → Pull with Rebase / with Merge does the other way once; a rebase puts
@@ -59,7 +63,8 @@ clarity for Git newcomers first, power-user features second.
   side, the target branch on the left and the incoming one on the right; above each conflict
   buttons keep one side or both (the file keeps its encoding and line endings; the last
   conflict resolved marks the file as resolved). For the whole file: take one side's version,
-  mark as resolved, open in an editor; a file deleted on one side can be kept or deleted.
+  mark as resolved, open in the text editor (WinGit's own or the chosen one, 0.6.2); a file
+  deleted on one side can be kept or deleted.
 - Tags: create, rename (also on the server), delete, push.
 - Stash: save (optionally with new files), apply, apply and delete, delete.
 - File watcher with automatic refresh.
@@ -71,8 +76,8 @@ clarity for Git newcomers first, power-user features second.
   SSH private key, the global Git user (editable). Before the first commit without a Git user, WinGit asks
   for one and saves it globally.
 - Repository Settings: the Git user for commits of the repository (editable), the origin
-  URL (change or add) with a hint how WinGit signs in (SSH key, or user name and token),
-  an own SSH key of the repository.
+  URL (change, add or remove; removing asks first, 0.6.2) with a hint how WinGit signs in
+  (SSH key, or user name and token), an own SSH key of the repository.
 - Clear explanations of SSH errors and failed sign-ins, with what to do.
 - Clear push and pull errors with a one-click fix: the server has new commits (pull, then
   push again, or force push with `--force-with-lease` after a confirmation that lists the
@@ -162,21 +167,24 @@ Everything without which a newcomer gets stuck or loses work. Complete since 0.5
    id / short id / message~~ done; ~~revert and reset (soft / mixed / hard) with explicit
    warnings~~ done (0.6.0, together with "recover lost work", Phase 2); later: checkout,
    cherry-pick.
-3. **History search and filter** — ~~by message, author, hash~~ done (also by branch or tag);
-   still to do: by path.
+3. ~~**History search and filter** — by message, author, hash~~ done (also by branch or tag;
+   by path in 0.6.2).
 4. **File history and blame.**
 5. **Compare** — two commits, two branches, branch vs. working tree.
-6. **Remotes** — ~~change or add the origin URL~~ done (Repository Settings); still to
-   do: other remotes, remove; push with branch and upstream choice;
+6. **Remotes** — ~~change or add the origin URL~~ done (Repository Settings); ~~remove
+   it~~ done (0.6.2); still to do: other remotes; push with branch and upstream choice;
    ~~`--force-with-lease` with confirmation~~ done (from the refused push).
 7. **Convenience** — ~~add to `.gitignore` from the context menu~~, ~~open in file
-   manager / terminal~~, ~~copy hash and message~~ done; still to do: external diff/merge tool.
+   manager / terminal~~, ~~copy hash and message~~, ~~open a text file in a text editor (a
+   built-in one, or a program chosen in Settings)~~ (0.6.2) done; still to do: external
+   diff/merge tool.
 8. ~~**Git command log**~~ — done (0.6.1): every `git` command WinGit runs (time, command
    without internal options, result, output; addresses with a password or token masked) in
    a Repository → Git Command Log window, the last one in the status bar (a click opens the log).
    Reads done by JGit run no command; the window says so. Dialogs where a choice is made show a
-   dimmed "will run: …" line, one dialog at a time: ~~reset~~ done (0.6.1); still to do: merge,
-   pull, force push, discard; no tooltips on single buttons, so the commands are shown everywhere or nowhere.
+   dimmed "will run: …" line: ~~reset~~ done (0.6.1), ~~merge, force push, discard, remove
+   remote~~ done (0.6.2); a pull asks nothing, so its command is only in the log; no tooltips on
+   single buttons, so the commands are shown everywhere or nowhere.
 
 ## Phase 2 — Medium term
 

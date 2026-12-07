@@ -158,7 +158,8 @@ public final class MergeAction extends AbstractAction {
             return;
         }
         MergeDialog.show(repositories, prepared.current(), prepared.candidates(), prepared.remote(), preselected,
-                        ref -> git.mergePreview(repo, ref, PREVIEW_COMMITS), ref -> git.mergeConflicts(repo, ref))
+                        ref -> git.mergePreview(repo, ref, PREVIEW_COMMITS), ref -> git.mergeConflicts(repo, ref),
+                        git::mergeCommand)
                 .ifPresent(choice -> runMerge(repo, prepared.current(), choice));
     }
 

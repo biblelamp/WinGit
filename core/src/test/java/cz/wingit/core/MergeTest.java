@@ -43,6 +43,10 @@ class MergeTest {
         git.switchBranch(repo, main);
         MergeResult result = git.merge(repo, "feature", true);
 
+        // the merge dialog shows exactly what then runs
+        assertThat(git.mergeCommand("feature", true)).isEqualTo("git merge --no-edit --no-ff feature")
+                .isIn(git.commandLog().records().stream().map(cz.wingit.core.cli.CommandRecord::command).toList());
+        assertThat(git.mergeCommand("feature", false)).isEqualTo("git merge --no-edit --ff feature");
         assertThat(result.outcome()).isEqualTo(Outcome.MERGED);
         assertThat(git.recentCommits(repo, 1).get(0).isMerge()).isTrue();
         assertThat(git.mergeInProgress(repo)).isFalse();

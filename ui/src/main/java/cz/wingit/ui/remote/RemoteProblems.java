@@ -30,6 +30,7 @@ import cz.wingit.core.remote.RemoteFailures.RemoteFailure;
 import cz.wingit.ui.Messages;
 import cz.wingit.ui.commit.GitUserDialog;
 import cz.wingit.ui.common.Dialogs;
+import cz.wingit.ui.common.WillRunLine;
 import cz.wingit.ui.common.OffEdt;
 import cz.wingit.ui.history.CommitListRenderer;
 
@@ -160,6 +161,7 @@ final class RemoteProblems {
      */
     private boolean confirmForcePush() {
         Optional<ServerOnly> serverOnly = readServerOnly();
+        Optional<String> command = readForcePushCommand();
         String branch = serverOnly.map(ServerOnly::branch).orElse("?");
         List<Object> message = new ArrayList<>();
         message.add(Messages.format("remote.forcePush.confirm", branch));
@@ -168,6 +170,10 @@ final class RemoteProblems {
             message.add(" ");
             message.add(lostCaption(lost.commits().size(), lost.count()));
             message.add(lostList(lost.commits()));
+        }
+        if (command.isPresent()) {
+            message.add(" ");
+            message.add(new WillRunLine(List.of(command.get())));
         }
         String proceed = Messages.get("remote.forcePush.proceed");
         String cancel = Messages.get("remote.forcePush.cancel");
@@ -179,6 +185,15 @@ final class RemoteProblems {
 
     /** Commits only on the server branch: the newest ones and how many there are. */
     record ServerOnly(String branch, List<CommitInfo> commits, int count) {
+    }
+
+    /** The force push command, read off the EDT; empty if it cannot be read (the push then says why). */
+    private Optional<String> readForcePushCommand() {
+        try {
+            return Optional.of(OffEdt.call("force-push-command", () -> git.forcePushCommand(workTree)));
+        } catch (RuntimeException e) {
+            return Optional.empty();
+        }
     }
 
     /** Reads {@link ServerOnly} off the EDT, waiting for it without freezing the window. */

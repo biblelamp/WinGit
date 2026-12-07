@@ -327,7 +327,11 @@ class CommitPushPullTest {
                         .map(RemoteFailures.RemoteFailure::kind).hasValue(RemoteFailures.Kind.FORCE_PUSH_STALE));
 
         git.fetch(pair[0], null, line -> { }); // now seen, so the user can decide to drop it
+        String shown = git.forcePushCommand(pair[0]);
         assertThat(git.forcePush(pair[0], null, line -> { })).isTrue();
+        List<cz.wingit.core.cli.CommandRecord> log = git.commandLog().records();
+        assertThat(shown).startsWith("git push --follow-tags --force-with-lease origin ")
+                .isEqualTo(log.get(log.size() - 1).command());
         String server = cli.run(pair[0], List.of("ls-remote", "origin", "refs/heads/master", "refs/heads/main"))
                 .stdout().strip().split("\\s+")[0];
         assertThat(server).isEqualTo(headCommit(pair[0]).getName());

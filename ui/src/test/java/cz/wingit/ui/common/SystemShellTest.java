@@ -68,4 +68,16 @@ class SystemShellTest {
         assertThat(SystemShell.isRunnable("Makefile", pathExt)).isFalse();
         assertThat(SystemShell.isRunnable("cmd.txt", pathExt)).isFalse();
     }
+
+    @Test
+    void chosenProgramGetsTheFileAsAnArgument() {
+        Path file = tempDir.resolve("setup.cmd");
+        Path program = tempDir.resolve("notepad++.exe");
+
+        assertThat(SystemShell.programCommand(program, file, "Windows 11"))
+                .containsExactly(program.toString(), file.toString());
+        Path bundle = Path.of("/Applications/TextEdit.app");
+        assertThat(SystemShell.programCommand(bundle, file, "Mac OS X"))
+                .containsExactly("open", "-a", bundle.toString(), file.toString());
+    }
 }

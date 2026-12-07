@@ -1,14 +1,12 @@
 package cz.wingit.ui.diff;
 
 import java.awt.BorderLayout;
-import java.awt.Desktop;
 import java.awt.FlowLayout;
 import java.awt.GraphicsEnvironment;
 import java.awt.Toolkit;
 import java.awt.event.ActionEvent;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
-import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
@@ -38,8 +36,8 @@ import cz.wingit.ui.Messages;
 import cz.wingit.ui.common.Dialogs;
 import cz.wingit.ui.common.Icons;
 import cz.wingit.ui.common.LatestLoader;
-import cz.wingit.ui.common.SystemShell;
 import cz.wingit.ui.common.TitledPane;
+import cz.wingit.ui.editor.TextEditors;
 
 /**
  * Side-by-side diff of the file selected in the Files pane, read in the background. The header has
@@ -304,29 +302,7 @@ public final class DiffPane extends TitledPane {
         if (data == null || repository == null) {
             return;
         }
-        Path target = repository.resolve(data.file().path());
-        new SwingWorker<Void, Void>() {
-            @Override
-            protected Void doInBackground() throws Exception {
-                if (!Desktop.isDesktopSupported()) {
-                    throw new IOException(Messages.get("diff.conflict.openEditor.unsupported"));
-                }
-                // never runs the file: a conflicted setup.cmd from another branch is shown in Explorer
-                SystemShell.openForEditing(target);
-                return null;
-            }
-
-            @Override
-            protected void done() {
-                try {
-                    get();
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                } catch (ExecutionException e) {
-                    Dialogs.showError(DiffPane.this, Messages.get("shell.error.title"), e.getCause());
-                }
-            }
-        }.execute();
+        TextEditors.open(this, repository.resolve(data.file().path()));
     }
 
     /** Runs {@code change} on the repository in the background, then refreshes; one at a time. */

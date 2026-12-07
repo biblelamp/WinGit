@@ -5,7 +5,6 @@ import java.awt.CardLayout;
 import java.awt.Dimension;
 import java.awt.Rectangle;
 import java.awt.GridBagLayout;
-import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -17,8 +16,6 @@ import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.text.BadLocationException;
 
-import org.fife.ui.rsyntaxtextarea.FileTypeUtil;
-import org.fife.ui.rsyntaxtextarea.SyntaxConstants;
 
 import cz.wingit.core.diff.DiffReader;
 import cz.wingit.core.diff.DiffRow;
@@ -27,6 +24,7 @@ import cz.wingit.core.diff.FileDiff;
 import cz.wingit.core.diff.FileVersion;
 import cz.wingit.core.merge.ConflictText;
 import cz.wingit.ui.Messages;
+import cz.wingit.ui.common.CodeAreas;
 
 /**
  * Side-by-side display of a {@link FileDiff}, or a centered message (no file, loading, binary...).
@@ -494,8 +492,6 @@ final class DiffView extends JPanel {
 
     /** Syntax highlighting by file name (extension); plain text if unknown. */
     static String syntaxStyle(String path) {
-        String name = path.substring(path.lastIndexOf('/') + 1);
-        String style = FileTypeUtil.get().guessContentType(new File(name), true);
-        return style != null ? style : SyntaxConstants.SYNTAX_STYLE_NONE;
+        return CodeAreas.syntaxStyle(path);
     }
 }

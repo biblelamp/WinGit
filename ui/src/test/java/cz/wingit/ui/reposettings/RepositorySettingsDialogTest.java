@@ -114,6 +114,18 @@ class RepositorySettingsDialogTest {
     }
 
     @Test
+    void removeIsOfferedOnlyForAnExistingRemote() throws Exception {
+        onEdt(() -> {
+            dialog = new RepositorySettingsDialog(null, new DefaultGitService(new GitCli()), repo, Optional.empty());
+            dialog.show(null, null);
+            assertThat(dialog.removeButton().isEnabled()).isFalse();
+
+            dialog.show("https://example.invalid/r.git", null);
+            assertThat(dialog.removeButton().isEnabled()).isTrue();
+        });
+    }
+
+    @Test
     void urlShowsHowGitSignsInAndOnlyAChangedUrlIsWritten() throws Exception {
         onEdt(() -> {
             dialog = new RepositorySettingsDialog(null, new DefaultGitService(new GitCli()), repo, Optional.empty());

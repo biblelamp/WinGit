@@ -42,6 +42,7 @@ final class AppSettings {
     private static final String DIFF_FONT_SIZE = "diff.font.size";
     private static final String CHECK_UPDATES = "update.checkAtStart";
     private static final String WSL_GIT = "git.wsl";
+    private static final String TEXT_EDITOR = "editor.program";
 
     private final Path file;
     private final Properties properties = new Properties();
@@ -259,7 +260,13 @@ final class AppSettings {
     /** Everything the Settings dialog edits. */
     Preferences preferences() {
         return new Preferences(appearance(), fetchInterval(), sshKey(), gitExecutable(), editorFont(),
-                Boolean.parseBoolean(properties.getProperty(CHECK_UPDATES, "false").trim()), wslGit());
+                Boolean.parseBoolean(properties.getProperty(CHECK_UPDATES, "false").trim()), wslGit(),
+                textEditor());
+    }
+
+    /** The program text files open in; empty for WinGit's own editor. */
+    Optional<Path> textEditor() {
+        return path(TEXT_EDITOR);
     }
 
     /** Whether the Linux git of WSL runs in repositories inside WSL; off if not set. */
@@ -294,6 +301,8 @@ final class AppSettings {
         }
         properties.setProperty(CHECK_UPDATES, Boolean.toString(preferences.checkForUpdates()));
         properties.setProperty(WSL_GIT, Boolean.toString(preferences.wslGit()));
+        preferences.textEditor().ifPresentOrElse(editor -> properties.setProperty(TEXT_EDITOR, editor.toString()),
+                () -> properties.remove(TEXT_EDITOR));
         save();
     }
 

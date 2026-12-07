@@ -108,6 +108,7 @@ class CommandLogTest {
         assertThat(CommandLog.display(List.of("-c", "credential.helper=", "-c", "credential.username=jane",
                 "push", "origin", "main"))).isEqualTo("git push origin main");
         assertThat(CommandLog.display(List.of("reset", "-q", "--mixed", "abc"))).isEqualTo("git reset --mixed abc");
+        assertThat(CommandLog.display(List.of("push", "--progress", "origin"))).isEqualTo("git push origin");
         assertThat(CommandLog.display(List.of("commit", "-c", "credential.helper=")))
                 .isEqualTo("git commit -c credential.helper=");
     }

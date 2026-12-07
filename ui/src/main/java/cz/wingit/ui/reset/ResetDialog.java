@@ -1,7 +1,6 @@
 package cz.wingit.ui.reset;
 
 import java.awt.BorderLayout;
-import java.awt.Color;
 import java.awt.Component;
 import java.awt.FlowLayout;
 import java.awt.Font;
@@ -15,7 +14,6 @@ import java.util.List;
 import java.util.Optional;
 
 import javax.swing.BorderFactory;
-import javax.swing.Box;
 import javax.swing.ButtonGroup;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
@@ -35,6 +33,7 @@ import cz.wingit.core.reflog.LostWorkReader;
 import cz.wingit.core.reflog.ResetMode;
 import cz.wingit.ui.Messages;
 import cz.wingit.ui.common.Dialogs;
+import cz.wingit.ui.common.WillRunLine;
 
 /**
  * "Reset Branch": says where the checked-out branch goes and what leaves it, and asks what to do with the changes
@@ -54,7 +53,7 @@ final class ResetDialog extends JDialog {
     private final JCheckBox understood = new JCheckBox(Messages.get("reset.hard.understood"));
     private final JButton resetButton = new JButton(Messages.get("reset.button"));
     /** The Git command of the chosen mode, e.g. {@code git reset --mixed 3f2a1c0}. */
-    private final JLabel willRun = new JLabel();
+    private final WillRunLine willRun = new WillRunLine();
     private final transient String targetShortId;
     private final transient List<String> hardLosses;
     private transient ResetMode result;
@@ -113,7 +112,7 @@ final class ResetDialog extends JDialog {
 
     /** The command shown above the buttons. */
     String willRunCommand() {
-        return willRun.getText();
+        return willRun.commands().get(0);
     }
 
     /** What the top of the dialog says: where the branch goes, what leaves or comes, the server. */
@@ -181,7 +180,7 @@ final class ResetDialog extends JDialog {
 
         c.gridy++;
         c.insets = new Insets(16, 0, 0, 0);
-        form.add(willRunLine(), c);
+        form.add(willRun, c);
 
         JButton cancel = new JButton(Messages.get("reset.cancel"));
         cancel.addActionListener(e -> dispose());
@@ -194,21 +193,6 @@ final class ResetDialog extends JDialog {
         root.add(form, BorderLayout.CENTER);
         root.add(buttons, BorderLayout.SOUTH);
         return root;
-    }
-
-    /** "Will run: git reset ..." in dimmed text, the command in a monospaced font. */
-    private JPanel willRunLine() {
-        JLabel label = new JLabel(Messages.get("reset.willRun"));
-        Color dimmed = UIManager.getColor("Label.disabledForeground");
-        label.setForeground(dimmed);
-        willRun.setForeground(dimmed);
-        Font font = label.getFont();
-        willRun.setFont(new Font(Font.MONOSPACED, Font.PLAIN, font.getSize()));
-        JPanel line = new JPanel(new FlowLayout(FlowLayout.LEADING, 0, 0));
-        line.add(label);
-        line.add(Box.createHorizontalStrut(6));
-        line.add(willRun);
-        return line;
     }
 
     private static void addOption(JPanel form, GridBagConstraints c, JRadioButton button, String descriptionKey) {
@@ -231,7 +215,7 @@ final class ResetDialog extends JDialog {
     /** Hard needs the confirmation when it would lose changes; the checkbox only counts for hard. */
     private void update() {
         understood.setEnabled(hard.isSelected());
-        willRun.setText("git reset " + mode().option() + " " + targetShortId);
+        willRun.setCommand("git reset " + mode().option() + " " + targetShortId);
         resetButton.setEnabled(!hard.isSelected() || hardLosses.isEmpty() || understood.isSelected());
     }
 }

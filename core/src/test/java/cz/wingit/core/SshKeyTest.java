@@ -57,6 +57,11 @@ class SshKeyTest {
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> git.setRemoteUrl(repo, "origin", "  ")).isInstanceOf(IllegalArgumentException.class);
         assertThat(git.remoteUrl(repo, "origin")).hasValue("git@example.invalid:user/r.git");
+
+        assertThat(git.removeRemoteCommand("origin")).isEqualTo("git remote remove origin");
+        git.removeRemote(repo, "origin");
+        assertThat(git.remoteUrl(repo, "origin")).isEmpty();
+        assertThatThrownBy(() -> git.removeRemote(repo, "--force")).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

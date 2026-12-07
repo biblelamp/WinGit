@@ -281,6 +281,62 @@ class HistoryPaneTest {
         });
     }
 
+    @Test
+    void pathFilterShowsTheCommitsThatChangedAFolderTogetherWithTheTextFilter() throws Exception {
+        try (Git git = Git.init().setDirectory(repo.toFile()).setInitialBranch("main").call()) {
+            commit(git, "Add a");
+            commitFile(git, "docs/guide.md", "Add guide");
+            commit(git, "Change a");
+            commitFile(git, "docs/faq.md", "Add FAQ");
+        }
+        AtomicReference<HistoryPane> pane = new AtomicReference<>();
+        SwingUtilities.invokeAndWait(() -> {
+            pane.set(HistoryPane.fullHistory(new DefaultGitService(new GitCli())));
+            pane.get().showRepository(Optional.of(repo));
+        });
+        await(pane.get(), m -> m.size() == 4);
+        awaitIdle(pane.get());
+
+        SwingUtilities.invokeAndWait(() -> {
+            pane.get().pathFilter().field().setText("docs\\");
+            pane.get().pathFilter().applyNow();
+        });
+        List<String> shown = awaitShown(pane.get(), m -> m.size() == 2);
+        assertThat(shown).containsExactly("Add FAQ", "Add guide");
+
+        SwingUtilities.invokeAndWait(() -> {
+            pane.get().setFilterText("faq");
+            assertThat(pane.get().shownMessages()).containsExactly("Add FAQ");
+            pane.get().setFilterText("");
+            pane.get().pathFilter().field().setText(""); // cleared: all at once
+            assertThat(pane.get().shownMessages()).hasSize(4);
+        });
+        assertThat(PathFilterField.relative(repo, repo.resolve("docs/faq.md").toFile())).hasValue("docs/faq.md");
+        assertThat(PathFilterField.relative(repo, repo.getParent().toFile())).isEmpty();
+        assertThat(PathFilterField.relative(repo, repo.toFile())).isEmpty();
+    }
+
+    private static List<String> awaitShown(HistoryPane pane, Predicate<List<String>> done) throws Exception {
+        AtomicReference<List<String>> messages = new AtomicReference<>();
+        long deadline = System.currentTimeMillis() + 10_000;
+        do {
+            SwingUtilities.invokeAndWait(() -> messages.set(pane.shownMessages()));
+            if (done.test(messages.get())) {
+                return messages.get();
+            }
+            Thread.sleep(50);
+        } while (System.currentTimeMillis() < deadline);
+        return messages.get();
+    }
+
+    private void commitFile(Git git, String path, String message) throws Exception {
+        Path file = repo.resolve(path);
+        Files.createDirectories(file.getParent());
+        Files.writeString(file, message, StandardCharsets.UTF_8);
+        git.add().addFilepattern(path).call();
+        git.commit().setMessage(message).setAuthor(IDENT).setCommitter(IDENT).setSign(false).call();
+    }
+
     private static void awaitIdle(HistoryPane pane) throws Exception {
         AtomicReference<Boolean> reading = new AtomicReference<>(true);
         long deadline = System.currentTimeMillis() + 10_000;

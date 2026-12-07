@@ -192,6 +192,21 @@ class AppSettingsTest {
     }
 
     @Test
+    void textEditorIsTheBuiltInOneByDefaultAndPersisted() throws Exception {
+        Path file = tempDir.resolve("settings.properties");
+        assertThat(AppSettings.load(file).preferences().textEditor()).isEmpty();
+
+        Path program = tempDir.resolve("Editor App/editor.exe");
+        Preferences withProgram = Preferences.DEFAULT.withTextEditor(Optional.of(program));
+        AppSettings.load(file).setPreferences(withProgram);
+        assertThat(AppSettings.load(file).textEditor()).contains(program);
+        assertThat(AppSettings.load(file).preferences()).isEqualTo(withProgram);
+
+        AppSettings.load(file).setPreferences(Preferences.DEFAULT);
+        assertThat(AppSettings.load(file).textEditor()).isEmpty();
+    }
+
+    @Test
     void systemThemeIsStoredAsItsCode() throws Exception {
         Path file = tempDir.resolve("settings.properties");
         Appearance chosen = new Appearance(Language.ENGLISH, Theme.Mode.SYSTEM);

@@ -60,6 +60,11 @@ final class SettingsForm extends JPanel {
         JLabel label = new JLabel(Messages.get(labelKey));
         label.setLabelFor(field instanceof SshKeyField key ? key.textField()
                 : field instanceof GitExecutableField gitField ? gitField.textField() : field);
+        return row(label, field);
+    }
+
+    /** Any component in place of the label (e.g. a radio button), and the field. */
+    SettingsForm row(JComponent label, JComponent field) {
         int top = row == 0 ? 0 : 6;
         c.gridy = row;
         c.gridx = 0;

@@ -11,8 +11,6 @@ import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
 import java.awt.event.KeyEvent;
 import java.awt.geom.Rectangle2D;
-import java.io.IOException;
-import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -22,7 +20,6 @@ import javax.swing.JMenuItem;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.KeyStroke;
-import javax.swing.UIManager;
 import javax.swing.event.PopupMenuEvent;
 import javax.swing.event.PopupMenuListener;
 import javax.swing.text.BadLocationException;
@@ -39,6 +36,7 @@ import cz.wingit.core.diff.InlineDiff;
 import cz.wingit.ui.EditorFont;
 import cz.wingit.ui.Messages;
 import cz.wingit.ui.Theme;
+import cz.wingit.ui.common.CodeAreas;
 
 /**
  * One side of the side-by-side view: caption, read-only text with syntax highlighting, change
@@ -62,7 +60,6 @@ final class DiffSide extends JPanel {
             new DefaultHighlighter.DefaultHighlightPainter(CURRENT_MATCH);
 
 
-    private static final String DARK_SCHEME = "/org/fife/ui/rsyntaxtextarea/themes/dark.xml";
 
     private final boolean leftSide;
     /** Line and word backgrounds for the installed theme. */
@@ -89,9 +86,7 @@ final class DiffSide extends JPanel {
     DiffSide(boolean leftSide) {
         super(new BorderLayout());
         this.leftSide = leftSide;
-        if (Theme.current().isDark()) {
-            applyDarkColors();
-        }
+        CodeAreas.applyThemeColors(area, scroll.getGutter());
         applyEditorFont(); // after the dark scheme, which sets its own base font
         area.setEditable(false);
         area.setHighlightCurrentLine(false);
@@ -153,23 +148,6 @@ final class DiffSide extends JPanel {
     // For tests.
     Font textFont() {
         return area.getFont();
-    }
-
-    /** RSyntaxTextArea's own dark scheme (text, syntax colors, gutter); the scroll pane must exist already. */
-    private void applyDarkColors() {
-        try (InputStream in = RSyntaxTextArea.class.getResourceAsStream(DARK_SCHEME)) {
-            if (in != null) {
-                org.fife.ui.rsyntaxtextarea.Theme.load(in, area.getFont()).apply(area);
-            }
-        } catch (IOException e) {
-            // keep the default colors; the diff stays readable
-        }
-        if (Theme.current() == Theme.Mode.DARK_CONTRAST) {
-            // the scheme's gray-blue background would stand out from the near-black lists around it
-            Color background = UIManager.getColor("TextArea.background");
-            area.setBackground(background);
-            scroll.getGutter().setBackground(background);
-        }
     }
 
     /**

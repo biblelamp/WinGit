@@ -13,6 +13,8 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 import javax.swing.AbstractAction;
@@ -68,6 +70,14 @@ public final class HistoryPane extends TitledPane {
     private final transient List<Consumer<Optional<CommitInfo>>> selectionListeners = new ArrayList<>();
     /** Quick filter in the header of a full-history pane; {@code null} in a limited one. */
     private final JTextField filter;
+    /** Path filter in the header of a full-history pane; {@code null} in a limited one. */
+    private final PathFilterField pathFilter;
+    /** Finds the commits that changed {@link #activePath}; {@code null} in a limited pane. */
+    private final transient LatestLoader<Set<String>> pathLoader;
+    /** The path the commits are filtered by; {@code null} if none. */
+    private String activePath;
+    /** True while the commits of {@link #activePath} are looked for (the table shows none until then). */
+    private boolean pathSearching;
     /** Commit to select once it is loaded ({@link #selectCommit}); {@code null} if none. */
     private String pendingSelection;
     /** Title keys while the count is unknown and with the number of shown commits; {@code null} = fixed title. */
@@ -112,8 +122,14 @@ public final class HistoryPane extends TitledPane {
         this.loader = new LatestLoader<>(this::show, this::showError);
         this.stream = full ? new HistoryStreamLoader(this::showPortion, this::showError) : null;
         this.filter = full ? createFilter() : null;
+        this.pathFilter = full ? new PathFilterField(this::setPath) : null;
+        this.pathLoader = full ? new LatestLoader<>(this::showPathCommits, this::showPathError) : null;
         if (filter != null) {
-            setHeaderTools(filter);
+            JPanel tools = new JPanel(new BorderLayout(UIScale.scale(6), 0));
+            tools.setOpaque(false);
+            tools.add(pathFilter, BorderLayout.WEST);
+            tools.add(filter, BorderLayout.CENTER);
+            setHeaderTools(tools);
         }
         this.moreHint = full ? null : createMoreHint();
         if (moreHint != null) {
@@ -139,6 +155,9 @@ public final class HistoryPane extends TitledPane {
      */
     public void showRepository(Optional<Path> workTree) {
         repository = workTree.orElse(null);
+        if (pathFilter != null) {
+            pathFilter.setRepository(repository);
+        }
         reload();
     }
 
@@ -161,6 +180,7 @@ public final class HistoryPane extends TitledPane {
         Path path = workTree.get();
         if (stream != null) {
             stream.load(() -> git.openHistory(path, "HEAD"), () -> git.historyVersion(path));
+            searchPath(false);
         } else {
             loader.load(() -> HistoryData.of(git.recentCommits(path, LIMIT)));
         }
@@ -170,8 +190,60 @@ public final class HistoryPane extends TitledPane {
     public void refresh() {
         if (stream != null) {
             stream.refresh();
+            searchPath(true);
         } else {
             loader.refresh();
+        }
+    }
+
+    /** The path filter changed: {@code path} normalized, empty for none. */
+    private void setPath(Optional<String> path) {
+        activePath = path.orElse(null);
+        searchPath(false);
+    }
+
+    /**
+     * Looks for the commits that changed {@link #activePath} in the background; without a path shows all
+     * again. {@code quiet}: the rows stay until the new answer (a refresh), otherwise none are shown meanwhile.
+     */
+    private void searchPath(boolean quiet) {
+        pathLoader.cancel();
+        if (activePath == null || repository == null) {
+            pathSearching = false;
+            changeRows(() -> model.setPathCommits(null));
+            updatePlaceholder();
+            return;
+        }
+        if (!quiet) {
+            pathSearching = true;
+            changeRows(() -> model.setPathCommits(Set.of()));
+            updatePlaceholder();
+        }
+        Path repo = repository;
+        String path = activePath;
+        pathLoader.load(() -> git.commitsChanging(repo, "HEAD", path));
+    }
+
+    private void showPathCommits(Set<String> ids) {
+        pathSearching = false;
+        changeRows(() -> model.setPathCommits(ids));
+        updatePlaceholder();
+    }
+
+    private void showPathError(Throwable error) {
+        pathSearching = false;
+        changeRows(() -> model.setPathCommits(Set.of()));
+        table.setPlaceholder(Messages.format("history.placeholder.pathError", error.getMessage()));
+    }
+
+    /** Placeholder of a table without rows: searching the path, reading, none at all, none matching. */
+    private void updatePlaceholder() {
+        if (pathSearching) {
+            table.setPlaceholder(Messages.format("history.placeholder.searchingPath", activePath));
+        } else if (complete) {
+            table.setPlaceholder(emptyPlaceholder());
+        } else if (repository != null) {
+            table.setPlaceholder(Messages.get("history.placeholder.loading"));
         }
     }
 
@@ -376,11 +448,21 @@ public final class HistoryPane extends TitledPane {
      * it still matches; the selection listeners hear only about a real change.
      */
     private void applyFilter() {
+        if (changeRows(() -> model.setFilter(filter.getText())) && complete && !pathSearching) {
+            table.setPlaceholder(emptyPlaceholder());
+        }
+    }
+
+    /**
+     * Runs {@code change} of the filtered rows (true if the rows changed). The selected commit stays
+     * selected (and in view) if it is still shown; the selection listeners hear only about a real change.
+     */
+    private boolean changeRows(BooleanSupplier change) {
         Optional<CommitInfo> before = selectedCommit();
         replacing = true;
         try {
-            if (!model.setFilter(filter.getText())) {
-                return;
+            if (!change.getAsBoolean()) {
+                return false;
             }
             before.ifPresent(commit -> select(commit.id()));
         } finally {
@@ -390,9 +472,7 @@ public final class HistoryPane extends TitledPane {
         if (!after.map(CommitInfo::id).equals(before.map(CommitInfo::id))) {
             selectionListeners.forEach(listener -> listener.accept(after));
         }
-        if (complete) {
-            table.setPlaceholder(emptyPlaceholder());
-        }
+        return true;
     }
 
     /** Hint for a table without rows once everything is read: no commits, or none matching the filter. */
@@ -404,6 +484,11 @@ public final class HistoryPane extends TitledPane {
     /** The filter field (for tests). */
     JTextField filterField() {
         return filter;
+    }
+
+    /** The path filter (for tests). */
+    PathFilterField pathFilter() {
+        return pathFilter;
     }
 
     /** For tests: sets the filter text (full-history pane). */
@@ -469,7 +554,7 @@ public final class HistoryPane extends TitledPane {
         complete = portion.complete();
         if (complete) {
             pendingSelection = null; // not in the history at all
-            table.setPlaceholder(emptyPlaceholder());
+            updatePlaceholder();
         }
         updateTitle();
     }

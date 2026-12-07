@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ExecutionException;
+import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -47,6 +48,7 @@ import cz.wingit.core.merge.MergeConflicts;
 import cz.wingit.core.merge.MergePreview;
 import cz.wingit.ui.Messages;
 import cz.wingit.ui.common.DialogHeader;
+import cz.wingit.ui.common.WillRunLine;
 import cz.wingit.ui.history.CommitListRenderer;
 
 /**
@@ -102,6 +104,8 @@ final class MergeDialog extends JDialog {
     private final JRadioButton automatic = new JRadioButton(Messages.get("merge.mode.auto"));
     private final JRadioButton alwaysCommit = new JRadioButton(Messages.get("merge.mode.noFastForward"));
     private final JButton mergeButton = new JButton();
+    private final WillRunLine willRun = new WillRunLine();
+    private final transient BiFunction<String, Boolean, String> mergeCommand;
     private transient MergePreview preview;
     private transient String previewError;
     private int generation;
@@ -112,9 +116,11 @@ final class MergeDialog extends JDialog {
      * @param conflictsLoader finds the files that would conflict; called on a background thread
      */
     MergeDialog(Window owner, String current, List<String> candidates, Set<String> remote, String preselected,
-                Function<String, MergePreview> previewLoader, Function<String, MergeConflicts> conflictsLoader) {
+                Function<String, MergePreview> previewLoader, Function<String, MergeConflicts> conflictsLoader,
+                BiFunction<String, Boolean, String> mergeCommand) {
         super(owner, Messages.get("merge.title"), ModalityType.APPLICATION_MODAL);
         this.current = current;
+        this.mergeCommand = mergeCommand;
         this.previewLoader = previewLoader;
         this.conflictsLoader = conflictsLoader;
         source = new JComboBox<>(candidates.toArray(new String[0]));
@@ -154,12 +160,14 @@ final class MergeDialog extends JDialog {
      * @param preselected   branch to select first (e.g. the one selected in the Branches pane), or {@code null}
      * @param previewLoader   reads what merging a branch would do; called on a background thread
      * @param conflictsLoader finds the files that would conflict; called on a background thread
+     * @param mergeCommand    the Git command a merge of a branch runs (with "always a merge commit" or not)
      */
     static Optional<Result> show(Component parent, String current, List<String> candidates, Set<String> remote,
                                  String preselected, Function<String, MergePreview> previewLoader,
-                                 Function<String, MergeConflicts> conflictsLoader) {
+                                 Function<String, MergeConflicts> conflictsLoader,
+                                 BiFunction<String, Boolean, String> mergeCommand) {
         MergeDialog dialog = new MergeDialog(SwingUtilities.getWindowAncestor(parent), current, candidates, remote,
-                preselected, previewLoader, conflictsLoader);
+                preselected, previewLoader, conflictsLoader, mergeCommand);
         dialog.setVisible(true);
         return Optional.ofNullable(dialog.result);
     }
@@ -225,6 +233,8 @@ final class MergeDialog extends JDialog {
         center.add(alwaysCommit, c);
         c.insets = new Insets(0, 0, 0, 0);
         center.add(hint(Messages.get("merge.mode.noFastForward.hint")), c);
+        c.insets = new Insets(12, 0, 0, 0);
+        center.add(willRun, c);
 
         JButton cancel = new JButton(Messages.get("merge.cancel"));
         cancel.addActionListener(e -> dispose());
@@ -377,6 +387,8 @@ final class MergeDialog extends JDialog {
     private void showPreview() {
         String ref = selectedSource();
         boolean noFastForward = alwaysCommit.isSelected();
+        willRun.setCommands(ref == null ? List.of() : List.of(mergeCommand.apply(ref, noFastForward)));
+        willRun.setVisible(ref != null);
         summary.setText(html(summaryText(preview, previewError, current, ref, noFastForward)));
         graph.show(preview, noFastForward, current, ref);
         graph.setConflicts(conflicts != null && conflicts.certainty() == MergeConflicts.Certainty.EXACT

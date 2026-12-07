@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Set;
 
 import javax.swing.table.AbstractTableModel;
 
@@ -15,8 +16,8 @@ import cz.wingit.ui.Messages;
 /**
  * Rows of the History table: message (painted with graph and labels), author, date.
  * <p>
- * With a {@link #setFilter filter}, only the matching commits are rows. They are no longer neighbours in
- * the history, so their graph is just a node each, without lines.
+ * With a {@link #setFilter filter} or a {@link #setPathCommits path filter}, only the matching commits are
+ * rows. They are no longer neighbours in the history, so their graph is just a node each, without lines.
  */
 final class CommitTableModel extends AbstractTableModel {
 
@@ -39,6 +40,8 @@ final class CommitTableModel extends AbstractTableModel {
     private int maxLaneCount;
     /** Lower-case filter text; {@code null} = all commits are rows. */
     private String filter;
+    /** Ids of the commits that changed the filtered path; {@code null} = no path filter. */
+    private transient Set<String> pathCommits;
     /** With a filter: indexes into {@link #commits} of the rows, in order. */
     private final List<Integer> matches = new ArrayList<>();
 
@@ -72,8 +75,27 @@ final class CommitTableModel extends AbstractTableModel {
         return true;
     }
 
+    /**
+     * Shows only the commits among {@code ids} (those that changed a path), together with the text filter;
+     * {@code null} shows all again. Returns whether the rows changed.
+     */
+    boolean setPathCommits(Set<String> ids) {
+        if (Objects.equals(ids, pathCommits)) {
+            return false;
+        }
+        pathCommits = ids == null ? null : Set.copyOf(ids);
+        rebuildMatches();
+        fireTableDataChanged();
+        return true;
+    }
+
     boolean isFiltered() {
-        return filter != null;
+        return filter != null || pathCommits != null;
+    }
+
+    private boolean accepts(CommitInfo commit) {
+        return (filter == null || matches(commit, filter))
+                && (pathCommits == null || pathCommits.contains(commit.id()));
     }
 
     /** Number of all commits, also those the filter hides. */
@@ -83,9 +105,9 @@ final class CommitTableModel extends AbstractTableModel {
 
     private void rebuildMatches() {
         matches.clear();
-        if (filter != null) {
+        if (isFiltered()) {
             for (int i = 0; i < commits.size(); i++) {
-                if (matches(commits.get(i), filter)) {
+                if (accepts(commits.get(i))) {
                     matches.add(i);
                 }
             }
@@ -115,13 +137,13 @@ final class CommitTableModel extends AbstractTableModel {
         commits.addAll(older.commits());
         graph.addAll(older.graph());
         maxLaneCount = Math.max(maxLaneCount, older.maxLaneCount());
-        if (filter == null) {
+        if (!isFiltered()) {
             fireTableRowsInserted(first, commits.size() - 1);
             return;
         }
         int firstRow = matches.size();
         for (int i = first; i < commits.size(); i++) {
-            if (matches(commits.get(i), filter)) {
+            if (accepts(commits.get(i))) {
                 matches.add(i);
             }
         }
@@ -145,21 +167,21 @@ final class CommitTableModel extends AbstractTableModel {
     }
 
     GraphRow getGraphRow(int row) {
-        return filter == null ? graph.get(row) : LONE_NODE;
+        return isFiltered() ? LONE_NODE : graph.get(row);
     }
 
     /** Widest graph of all rows, so messages line up. */
     int maxLaneCount() {
-        return filter == null ? maxLaneCount : 1;
+        return isFiltered() ? 1 : maxLaneCount;
     }
 
     private int index(int row) {
-        return filter == null ? row : matches.get(row);
+        return isFiltered() ? matches.get(row) : row;
     }
 
     @Override
     public int getRowCount() {
-        return filter == null ? commits.size() : matches.size();
+        return isFiltered() ? matches.size() : commits.size();
     }
 
     @Override

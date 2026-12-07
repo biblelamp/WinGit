@@ -29,7 +29,10 @@ myself while it grows.
 - **Repositories:** open, create, clone; a list of your repositories with the current branch
   and a mark for uncommitted changes; open a repository in Explorer or in a terminal.
 - **Changes:** stage, unstage and discard whole files; a quick filter of the changed files;
-  ignore new files (by name, extension or folder) without editing `.gitignore` by hand.
+  ignore new files (by name, extension or folder) without editing `.gitignore` by hand; open
+  a text file from its context menu in WinGit's own text editor (syntax highlighting, search;
+  the encoding and line endings of the file stay as they were) or in a program chosen in
+  Settings, e.g. Notepad++ or VS Code.
 - **Diff:** side-by-side view with syntax highlighting; changed words within a line are
   highlighted, a strip beside the diff marks every change of the file; jump between
   changes (F7 / Shift+F7) and search the text (Ctrl+F). A double-click on a file opens its
@@ -65,7 +68,8 @@ myself while it grows.
   commits, with a link to the whole history below them. The History button (or a double-click
   on a commit) opens the history window: the whole history of the current branch, shown at
   once even with 100k+ commits; the details, changed files and diff of each commit; a filter
-  by message, author, commit id, branch or tag. A double-click on a branch there switches to it.
+  by message, author, commit id, branch or tag, and one by path (only the commits that changed
+  a file or folder). A double-click on a branch there switches to it.
   From the context menu of a commit: revert it (a new commit that undoes it, safe also for
   pushed commits) or reset the branch to it (keep the changes unstaged or staged, or delete
   them; a hard reset first lists the uncommitted edits it would lose).
@@ -75,7 +79,8 @@ myself while it grows.
 - **Git command log:** Repository → Git Command Log lists every Git command WinGit ran in the
   session, with its result, duration and output (passwords and tokens hidden); the status bar
   shows the last one. An error of a Git command offers to show it there, and Copy for Report
-  copies the list for a bug report. The Reset dialog shows the command it will run.
+  copies the list for a bug report. The Merge and Reset dialogs and the confirmations of a
+  force push and of discarding changes show the commands they will run.
 - **Git user:** name and e-mail for commits, globally in Settings or per repository; before the
   first commit without them, WinGit asks for them.
 - Changes made outside WinGit are picked up automatically; Help → Check for Updates tells
@@ -83,16 +88,19 @@ myself while it grows.
 
 ### Status and plans
 
-- **Status:** early but working; I use it every day. Version 0.6.1 shows every Git command
-  WinGit runs, with its output, in a Git command log; it also adds a theme that follows
-  the system and lets repositories stored in WSL use the Git of their Linux distribution (both
-  contributed by Jan Voňavka). Version 0.6.0 undoes commits from the history (revert), resets
+- **Status:** early but working; I use it every day. Version 0.6.2 adds a built-in text
+  editor (or opens text files in a program you choose), a history filter by path, removing
+  the remote "origin", the Git commands shown in the Merge dialog and in the force push and
+  discard confirmations, and a safer hand-over of the password you enter to Git. Version 0.6.1
+  shows every Git command WinGit runs, with its output, in a Git command log; it also adds a
+  theme that follows the system and lets repositories stored in WSL use the Git of their Linux
+  distribution (both contributed by Jan Voňavka). Version 0.6.0 undoes commits from the history (revert), resets
   a branch to any commit with clear warnings, and brings back commits lost after a reset, an
   amend, a rebase or a force push. Since 0.5.3 WinGit explains in plain words why a merge or a
   switch was refused and offers the fix; since 0.5.0 merge conflicts are resolved right in
   WinGit, side by side.
-- **Next:** partial (hunk) staging, checkout and cherry-pick from the history, the command to
-  be run shown in more dialogs, a built-in three-way merge editor. The full plan is in
+- **Next:** partial (hunk) staging, checkout and cherry-pick from the history, a built-in
+  three-way merge editor. The full plan is in
   the [roadmap](ROADMAP.md) ([на русском](ROADMAP.ru.md)).
 
 Want to help test WinGit or contribute? Open an issue. Feedback, bug reports,

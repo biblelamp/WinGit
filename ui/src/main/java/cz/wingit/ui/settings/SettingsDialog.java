@@ -66,7 +66,7 @@ final class SettingsDialog extends JDialog {
         super(owner, Messages.get("settings.title"), ModalityType.APPLICATION_MODAL);
         this.saved = saved;
         appearancePage = new AppearancePage(saved.appearance());
-        editorPage = new EditorPage(saved.editorFont());
+        editorPage = new EditorPage(saved.editorFont(), saved.textEditor(), this::updateOkButton);
         gitPage = new GitPage(saved, git, this::updateOkButton);
         networkPage = new NetworkPage(saved);
         pages.add(appearancePage);

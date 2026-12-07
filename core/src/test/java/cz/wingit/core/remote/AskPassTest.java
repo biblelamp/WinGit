@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -80,5 +81,36 @@ class AskPassTest {
         assertThat(AuthFailures.isAuthenticationFailure(
                 "fatal: Cannot prompt because user interactivity has been disabled.")).isTrue();
         assertThat(AuthFailures.isAuthenticationFailure(null)).isFalse();
+    }
+
+    @Test
+    void theLauncherIsFoundOnlyWhenWinGitRunsInIt() throws Exception {
+        Path launcher = Files.createFile(tempDir.resolve(AskPass.LAUNCHER));
+        Path java = Files.createFile(tempDir.resolve("java.exe"));
+
+        assertThat(AskPass.launcher(Optional.of(launcher.toString()), Optional.empty())).contains(launcher);
+        assertThat(AskPass.launcher(Optional.empty(), Optional.of(launcher.toString()))).contains(launcher);
+        // run from the sources: java.exe is no askpass
+        assertThat(AskPass.launcher(Optional.empty(), Optional.of(java.toString()))).isEmpty();
+        assertThat(AskPass.launcher(Optional.of(tempDir.resolve("gone/WinGit.exe").toString()), Optional.empty()))
+                .isEmpty();
+    }
+
+    @Test
+    void aProgramThatDoesNotAnswerIsNotUsed() throws Exception {
+        // not a program at all (as one Windows refuses to start): the script is used instead
+        Path fake = Files.writeString(tempDir.resolve(AskPass.LAUNCHER), "not a program");
+
+        assertThat(AskPass.answers(fake)).isFalse();
+        assertThat(AskPass.answers(tempDir.resolve("missing.exe"))).isFalse();
+    }
+
+    @Test
+    void askPassMainPrintsThePasswordAsUtf8() throws Exception {
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+
+        AskPassMain.write("p&a|s ěščř", out);
+
+        assertThat(out.toString(java.nio.charset.StandardCharsets.UTF_8)).isEqualTo("p&a|s ěščř\n");
     }
 }

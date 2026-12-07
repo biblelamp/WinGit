@@ -63,6 +63,7 @@ import cz.wingit.core.log.CommitReader;
 import cz.wingit.core.log.HistoryReader;
 import cz.wingit.core.log.HistoryVersion;
 import cz.wingit.core.log.LogReader;
+import cz.wingit.core.log.PathHistory;
 import cz.wingit.core.merge.ConflictFile;
 import cz.wingit.core.merge.ConflictText;
 import cz.wingit.core.merge.MergeConflicts;
@@ -340,6 +341,23 @@ public final class DefaultGitService implements GitService {
                 : List.of("remote", "add", remote, trimmed));
     }
 
+    @Override
+    public void removeRemote(Path workTree, String remote) {
+        cli.run(workTree, removeRemoteArgs(remote));
+    }
+
+    @Override
+    public String removeRemoteCommand(String remote) {
+        return CommandLog.display(removeRemoteArgs(remote));
+    }
+
+    private static List<String> removeRemoteArgs(String remote) {
+        if (remote == null || remote.isEmpty() || remote.startsWith("-")) {
+            throw new IllegalArgumentException("Not a remote: " + remote);
+        }
+        return List.of("remote", "remove", remote);
+    }
+
     /**
      * {@code GIT_SSH_COMMAND} with the key chosen in WinGit's settings and, for {@code batch}, without any
      * prompt; nothing when the user configured SSH themselves ({@code core.sshCommand}, {@code GIT_SSH...}),
@@ -492,6 +510,17 @@ public final class DefaultGitService implements GitService {
             return HistoryReader.open(git.getRepository(), revision); // closes the repository on failure
         } catch (IOException e) {
             throw new GitException("Cannot read history of " + revision + ": " + e.getMessage(), e);
+        }
+    }
+
+    @Override
+    public Set<String> commitsChanging(Path workTree, String revision, String path) {
+        String normalized = PathHistory.normalize(path)
+                .orElseThrow(() -> new IllegalArgumentException("Not a path in the repository: " + path));
+        try (Git git = Git.open(workTree.toFile())) {
+            return PathHistory.commitsChanging(git.getRepository(), revision, normalized);
+        } catch (IOException e) {
+            throw new GitException("Cannot read history of " + normalized + ": " + e.getMessage(), e);
         }
     }
 
@@ -690,6 +719,15 @@ public final class DefaultGitService implements GitService {
         }
     }
 
+    private static List<String> mergeArgs(String ref, boolean noFastForward) {
+        return List.of("merge", "--no-edit", noFastForward ? "--no-ff" : "--ff", ref);
+    }
+
+    @Override
+    public String mergeCommand(String ref, boolean noFastForward) {
+        return CommandLog.display(mergeArgs(ref, noFastForward));
+    }
+
     @Override
     public MergeResult merge(Path workTree, String ref, boolean noFastForward) {
         if (ref.isEmpty() || ref.startsWith("-")) {
@@ -698,8 +736,7 @@ public final class DefaultGitService implements GitService {
         ObjectId before = readRepository(workTree, DefaultGitService::headId);
         List<String> busy;
         try {
-            busy = LocalFailures.busyFiles(
-                    cli.run(workTree, List.of("merge", "--no-edit", noFastForward ? "--no-ff" : "--ff", ref)).stderr());
+            busy = LocalFailures.busyFiles(cli.run(workTree, mergeArgs(ref, noFastForward)).stderr());
         } catch (GitCommandException e) {
             if (!mergeInProgress(workTree)) {
                 throw e;
@@ -1655,6 +1692,54 @@ public final class DefaultGitService implements GitService {
 
     @Override
     public void discard(Path workTree, List<FileChange> changes) {
+        for (DiscardStep step : discardSteps(changes)) {
+            List<String> args = new ArrayList<>(List.of("--literal-pathspecs"));
+            args.addAll(step.args());
+            if (step.inline()) {
+                args.add("--");
+                args.addAll(step.paths());
+                cli.run(workTree, args);
+            } else {
+                args.addAll(List.of("--pathspec-from-file=-", "--pathspec-file-nul"));
+                cli.run(workTree, args, null, Map.of(), nulSeparated(step.paths()));
+            }
+        }
+    }
+
+    /** Paths given on the command line at most; more are passed on stdin. */
+    static final int INLINE_PATHS = 20;
+    /** Paths shown in {@link #discardCommands}; the rest are counted. */
+    static final int SHOWN_PATHS = 3;
+
+    /**
+     * One Git command of a discard: {@code args} (without options and paths), then {@code paths}.
+     *
+     * @param pathFile whether the command can read its paths from stdin ({@code --pathspec-from-file})
+     */
+    record DiscardStep(List<String> args, List<String> paths, boolean pathFile) {
+        /** Paths on the command line (few of them, or no other way), or on stdin. */
+        boolean inline() {
+            return !pathFile || paths.size() <= INLINE_PATHS;
+        }
+    }
+
+    @Override
+    public List<String> discardCommands(List<FileChange> changes) {
+        List<String> commands = new ArrayList<>();
+        for (DiscardStep step : discardSteps(changes)) {
+            List<String> args = new ArrayList<>(step.args());
+            args.add("--");
+            int shown = step.paths().size() <= SHOWN_PATHS + 1 ? step.paths().size() : SHOWN_PATHS;
+            args.addAll(step.paths().subList(0, shown));
+            String command = CommandLog.display(args);
+            int more = step.paths().size() - shown;
+            commands.add(more == 0 ? command : command + " … (+" + more + ")");
+        }
+        return commands;
+    }
+
+    /** What {@link #discard} runs: delete untracked files, remove added ones, restore the others. */
+    static List<DiscardStep> discardSteps(List<FileChange> changes) {
         List<String> untracked = new ArrayList<>();
         List<String> added = new ArrayList<>();
         List<String> tracked = new ArrayList<>();
@@ -1671,20 +1756,19 @@ public final class DefaultGitService implements GitService {
                 tracked.add(change.path());
             }
         }
+        List<DiscardStep> steps = new ArrayList<>();
         if (!untracked.isEmpty()) {
-            List<String> args = new ArrayList<>(List.of("--literal-pathspecs", "clean", "-f", "-q", "--"));
-            args.addAll(untracked);
-            cli.run(workTree, args);
+            // 'git clean' reads no pathspec file: always on the command line
+            steps.add(new DiscardStep(List.of("clean", "-f", "-q"), untracked, false));
         }
         if (!added.isEmpty()) {
             // New in the index, not in HEAD: remove from index and disk.
-            cli.run(workTree, List.of("--literal-pathspecs", "rm", "-f", "-q",
-                    "--pathspec-from-file=-", "--pathspec-file-nul"), null, Map.of(), nulSeparated(added));
+            steps.add(new DiscardStep(List.of("rm", "-f", "-q"), added, true));
         }
         if (!tracked.isEmpty()) {
-            cli.run(workTree, List.of("--literal-pathspecs", "restore", "--source=HEAD", "--staged", "--worktree",
-                    "--pathspec-from-file=-", "--pathspec-file-nul"), null, Map.of(), nulSeparated(tracked));
+            steps.add(new DiscardStep(List.of("restore", "--source=HEAD", "--staged", "--worktree"), tracked, true));
         }
+        return steps;
     }
 
     @Override
@@ -1873,6 +1957,16 @@ public final class DefaultGitService implements GitService {
 
     private boolean push(Path workTree, RemoteTarget target, Credentials credentials, Consumer<String> progress,
                          boolean force) {
+        GitResult result = runRemote(workTree, pushArgs(target, force), target.url(), credentials, progress);
+        return !pushedNothing(result.stderr());
+    }
+
+    @Override
+    public String forcePushCommand(Path workTree) {
+        return CommandLog.display(pushArgs(readRepository(workTree, RemoteTarget::forPush), true));
+    }
+
+    private static List<String> pushArgs(RemoteTarget target, boolean force) {
         String source = "refs/heads/" + target.branch();
         List<String> args = new ArrayList<>(List.of("push", "--progress", "--follow-tags"));
         if (force) {
@@ -1884,8 +1978,7 @@ public final class DefaultGitService implements GitService {
         } else {
             args.addAll(List.of("--set-upstream", target.remote(), source + ":" + source));
         }
-        GitResult result = runRemote(workTree, args, target.url(), credentials, progress);
-        return !pushedNothing(result.stderr());
+        return args;
     }
 
     /** Git's answer when the server already has everything: {@code Everything up-to-date}. */

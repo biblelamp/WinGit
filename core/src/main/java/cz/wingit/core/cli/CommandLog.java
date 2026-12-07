@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
@@ -38,6 +39,9 @@ public final class CommandLog {
     /** {@code scheme://token@} with a token of GitHub or GitLab as the user name. */
     private static final Pattern URL_TOKEN = Pattern.compile(
             "([a-zA-Z][a-zA-Z0-9+.-]*://)(?:gh[pousr]_|github_pat_|glpat-)[^/@\\s]*@");
+
+    /** Options that only change how much Git reports. */
+    private static final Set<String> OUTPUT_ONLY = Set.of("-q", "--quiet", "--progress");
 
     private static final ThreadLocal<Boolean> AUTOMATIC = ThreadLocal.withInitial(() -> false);
 
@@ -123,10 +127,10 @@ public final class CommandLog {
 
     /**
      * {@code git <args>} as the user would type it: without the options WinGit adds for itself in front of
-     * the command ({@code --literal-pathspecs}, {@code -c credential.*}) and without {@code -q}, passwords and
-     * tokens masked.
+     * the command ({@code --literal-pathspecs}, {@code -c credential.*}) and without {@code -q} or
+     * {@code --progress}, passwords and tokens masked.
      */
-    static String display(List<String> args) {
+    public static String display(List<String> args) {
         List<String> shown = new ArrayList<>();
         int i = 0;
         while (i < args.size()) {
@@ -142,7 +146,7 @@ public final class CommandLog {
         }
         for (; i < args.size(); i++) {
             String arg = args.get(i);
-            if (!arg.equals("-q") && !arg.equals("--quiet")) { // only less output: makes no difference to the user
+            if (!OUTPUT_ONLY.contains(arg)) { // how much Git reports: makes no difference to the user
                 shown.add(maskArgument(arg));
             }
         }

@@ -20,6 +20,7 @@ import cz.wingit.core.status.ChangeType;
 import cz.wingit.core.status.FileChange;
 import cz.wingit.ui.Messages;
 import cz.wingit.ui.common.Dialogs;
+import cz.wingit.ui.common.WillRunLine;
 
 /**
  * Stage, Unstage, Discard and Delete for the files selected in the Files pane. Each is enabled only
@@ -144,8 +145,10 @@ public final class FileAction extends AbstractAction {
 
     private boolean confirm(List<FileChange> changes) {
         if (kind == Kind.DISCARD) {
-            return Dialogs.confirmWarning(pane, Messages.get("files.discard.title"),
-                    Messages.format("files.discard.confirm", changes.size(), fileList(changes)));
+            // computed from the list alone: runs nothing, fine on the EDT
+            return Dialogs.confirmWarning(pane, Messages.get("files.discard.title"), new Object[] {
+                Messages.format("files.discard.confirm", changes.size(), fileList(changes)), " ",
+                new WillRunLine(git.discardCommands(changes))});
         }
         if (kind == Kind.DELETE) {
             return Dialogs.confirmWarning(pane, Messages.get("files.delete.title"),

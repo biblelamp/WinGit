@@ -4,9 +4,12 @@ import java.awt.Component;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GraphicsEnvironment;
+import java.awt.Insets;
 import java.awt.font.FontRenderContext;
 import java.util.ArrayList;
+import java.nio.file.Path;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.ExecutionException;
 
 import javax.swing.BorderFactory;
@@ -31,8 +34,9 @@ import cz.wingit.ui.EditorFont;
 import cz.wingit.ui.Messages;
 
 /**
- * Settings page "Diff Font": family and size of the font of the diff text, with a sample in the chosen
- * font. Applied at once. The list offers monospaced fonts (columns of code stay aligned), all on request.
+ * Settings page "Editor": where text files open (WinGit's own editor or another program), and family and
+ * size of the font of the diff and of the editor, with a sample in the chosen font. Applied at once. The
+ * list offers monospaced fonts (columns of code stay aligned), all on request.
  */
 final class EditorPage implements SettingsPage {
 
@@ -53,11 +57,22 @@ final class EditorPage implements SettingsPage {
     private final JButton resetButton = new JButton(Messages.get("settings.font.reset"));
     private final JTextArea sample = new JTextArea(SAMPLE);
     private final SettingsForm form = new SettingsForm();
+    private final TextEditorChoice textEditor;
     /** Installed families; empty until read in the background. */
     private List<String> allFamilies = List.of();
     private List<String> monospacedFamilies = List.of();
 
+    /** With WinGit's own text editor chosen. */
     EditorPage(EditorFont saved) {
+        this(saved, Optional.empty(), () -> { });
+    }
+
+    /**
+     * @param savedEditor   the chosen text editor program; empty for WinGit's own
+     * @param onStateChange runs when {@link #acceptable()} may have changed
+     */
+    EditorPage(EditorFont saved, Optional<Path> savedEditor, Runnable onStateChange) {
+        textEditor = new TextEditorChoice(savedEditor, onStateChange);
         familyBox.setRenderer(new DefaultListCellRenderer() {
             private static final long serialVersionUID = 1L;
 
@@ -102,6 +117,12 @@ final class EditorPage implements SettingsPage {
         if (border != null) {
             sampleScroll.setBorder(BorderFactory.createLineBorder(border));
         }
+        form.section(Messages.get("settings.textEditor.header"))
+                .wide(textEditor.builtInButton(), new Insets(0, 0, 0, 0))
+                .row(textEditor.otherButton(), textEditor.programRow())
+                .underField(textEditor.problemLabel())
+                .note("settings.textEditor.note")
+                .note("settings.textEditor.note2");
         form.section(Messages.get("settings.font.header"))
                 .row("settings.font.family", familyBox)
                 .underField(allFontsBox)
@@ -132,8 +153,13 @@ final class EditorPage implements SettingsPage {
     }
 
     @Override
+    public boolean acceptable() {
+        return textEditor.acceptable();
+    }
+
+    @Override
     public Preferences applyTo(Preferences chosen) {
-        return chosen.withEditorFont(selection());
+        return chosen.withEditorFont(selection()).withTextEditor(textEditor.selection());
     }
 
     /** The chosen font; the default size is stored as "default", so it follows the default font. */
@@ -221,6 +247,10 @@ final class EditorPage implements SettingsPage {
     }
 
     // For tests.
+    TextEditorChoice textEditor() {
+        return textEditor;
+    }
+
     JComboBox<String> familyBox() {
         return familyBox;
     }

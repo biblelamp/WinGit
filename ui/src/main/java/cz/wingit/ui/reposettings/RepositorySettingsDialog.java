@@ -10,6 +10,7 @@ import java.awt.Insets;
 import java.awt.Window;
 import java.awt.event.KeyEvent;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.ExecutionException;
 
@@ -32,6 +33,7 @@ import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 
 import com.formdev.flatlaf.FlatClientProperties;
+import com.formdev.flatlaf.util.UIScale;
 
 import cz.wingit.core.GitIdentity;
 import cz.wingit.core.GitService;
@@ -41,6 +43,7 @@ import cz.wingit.core.remote.SshCommand;
 import cz.wingit.ui.Messages;
 import cz.wingit.ui.common.DialogHeader;
 import cz.wingit.ui.common.Dialogs;
+import cz.wingit.ui.common.WillRunLine;
 import cz.wingit.ui.common.SshKeyField;
 
 /**
@@ -65,6 +68,7 @@ final class RepositorySettingsDialog extends JDialog {
     private String readEmail = "";
     private final JTextField urlField = new JTextField(36);
     private final JLabel urlNote = new JLabel(" ");
+    private final JButton removeButton = new JButton(Messages.get("repoSettings.remote.remove"));
     private final JRadioButton inheritButton = new JRadioButton(Messages.get("repoSettings.ssh.inherit"));
     private final JRadioButton ownButton = new JRadioButton(Messages.get("repoSettings.ssh.own"));
     private final SshKeyField keyField = new SshKeyField(Messages.get("repoSettings.ssh.key.placeholder"));
@@ -142,6 +146,7 @@ final class RepositorySettingsDialog extends JDialog {
         setContentPane(root);
 
         okButton.addActionListener(e -> accept());
+        removeButton.addActionListener(e -> removeRemote());
         getRootPane().setDefaultButton(okButton);
         getRootPane().registerKeyboardAction(e -> dispose(),
                 KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), JComponent.WHEN_IN_FOCUSED_WINDOW);
@@ -186,7 +191,10 @@ final class RepositorySettingsDialog extends JDialog {
         c.fill = GridBagConstraints.HORIZONTAL;
         c.weightx = 1;
         c.insets = new Insets(0, 0, 0, 0);
-        form.add(urlField, c);
+        JPanel urlRow = new JPanel(new BorderLayout(UIScale.scale(6), 0));
+        urlRow.add(urlField, BorderLayout.CENTER);
+        urlRow.add(removeButton, BorderLayout.EAST);
+        form.add(urlRow, c);
         addNote(form, c, 7, urlNote, 4);
 
         addSection(form, c, 9, Messages.get("settings.pull.header"), false);
@@ -413,6 +421,7 @@ final class RepositorySettingsDialog extends JDialog {
         nameField.setEnabled(!loading);
         emailField.setEnabled(!loading);
         urlField.setEnabled(!loading);
+        removeButton.setEnabled(!loading && readUrl != null);
         inheritButton.setEnabled(!loading);
         ownButton.setEnabled(!loading);
         okButton.setEnabled(!loading);
@@ -421,6 +430,47 @@ final class RepositorySettingsDialog extends JDialog {
 
     private void updateEnabled() {
         keyField.setEnabled(loaded && ownButton.isSelected());
+    }
+
+    /**
+     * "Remove…": after a confirmation that says what goes and what stays, removes origin at once (not on
+     * OK); the dialog then shows the repository without it.
+     */
+    private void removeRemote() {
+        Object[] message = {Dialogs.wrapped(Messages.format("repoSettings.remote.remove.confirm", REMOTE)), " ",
+            new WillRunLine(List.of(git.removeRemoteCommand(REMOTE)))};
+        if (!Dialogs.confirmWarning(this, Messages.get("repoSettings.remote.remove.title"), message)) {
+            return;
+        }
+        removeButton.setEnabled(false);
+        new SwingWorker<Void, Void>() {
+            @Override
+            protected Void doInBackground() {
+                git.removeRemote(repository, REMOTE);
+                return null;
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    get();
+                    saved = true; // the main window reads the branches again
+                    readUrl = null;
+                    urlField.setText("");
+                    updateUrlNote();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                } catch (ExecutionException e) {
+                    removeButton.setEnabled(true);
+                    header.showError(Messages.format("repoSettings.remote.remove.error",
+                            Dialogs.describe(e.getCause())));
+                }
+            }
+        }.execute();
+    }
+
+    JButton removeButton() {
+        return removeButton;
     }
 
     /** The URL OK writes, or empty if it stays as it is. */
