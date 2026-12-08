@@ -8,9 +8,7 @@ import java.nio.charset.Charset;
 import java.nio.charset.CharsetDecoder;
 import java.nio.charset.CharsetEncoder;
 import java.nio.charset.CodingErrorAction;
-import java.nio.charset.IllegalCharsetNameException;
 import java.nio.charset.StandardCharsets;
-import java.nio.charset.UnsupportedCharsetException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -29,7 +27,8 @@ import com.github.difflib.patch.AbstractDelta;
  * get the most common one. Saving the unchanged text gives the very same bytes.
  * <p>
  * The encoding is read from a byte order mark (UTF-8, UTF-16); without one the file is UTF-8 if it is valid
- * UTF-8, otherwise in the system's encoding (or ISO-8859-1, which reads any bytes).
+ * UTF-8, otherwise in the encoding chosen for its repository or the system's encoding (or ISO-8859-1, which
+ * reads any bytes).
  */
 public final class TextDocument {
 
@@ -83,11 +82,22 @@ public final class TextDocument {
      * @throws IOException      if it cannot be read
      */
     public static TextDocument read(Path file) throws IOException {
+        return read(file, TextDecoding.systemCharset());
+    }
+
+    /**
+     * Reads {@code file}; without a byte order mark a text that is not UTF-8 is read in {@code fallback}
+     * (the encoding chosen for its repository, see {@link RepositoryEncoding}). Call off the EDT.
+     *
+     * @throws NotTextException if the file holds binary data or is larger than {@link #MAX_SIZE}
+     * @throws IOException      if it cannot be read
+     */
+    public static TextDocument read(Path file, Charset fallback) throws IOException {
         if (Files.size(file) > MAX_SIZE) {
             throw new NotTextException(file.toString(), true);
         }
         try {
-            return decode(Files.readAllBytes(file));
+            return decode(Files.readAllBytes(file), fallback);
         } catch (NotTextException e) {
             throw new NotTextException(file.toString(), false);
         }
@@ -95,6 +105,11 @@ public final class TextDocument {
 
     /** The document of the bytes of a file. */
     static TextDocument decode(byte[] bytes) throws NotTextException {
+        return decode(bytes, TextDecoding.systemCharset());
+    }
+
+    /** The document of the bytes of a file; {@code fallback} for a text that is not UTF-8. */
+    static TextDocument decode(byte[] bytes, Charset fallback) throws NotTextException {
         TextDocument marked = startsWith(bytes, UTF8_BOM) ? of(bytes, StandardCharsets.UTF_8, UTF8_BOM)
                 : startsWith(bytes, UTF16LE_BOM) ? of(bytes, StandardCharsets.UTF_16LE, UTF16LE_BOM)
                 : startsWith(bytes, UTF16BE_BOM) ? of(bytes, StandardCharsets.UTF_16BE, UTF16BE_BOM)
@@ -105,7 +120,7 @@ public final class TextDocument {
         if (hasNul(bytes)) {
             throw new NotTextException("", false);
         }
-        for (Charset charset : new Charset[] {StandardCharsets.UTF_8, systemCharset()}) {
+        for (Charset charset : new Charset[] {StandardCharsets.UTF_8, fallback}) {
             TextDocument document = of(bytes, charset, new byte[0]);
             if (document != null) {
                 return document;
@@ -296,16 +311,6 @@ public final class TextDocument {
             }
         }
         return best != null ? best : System.lineSeparator();
-    }
-
-    /** The encoding of text files of the system (Java 17 tells it in {@code native.encoding}). */
-    private static Charset systemCharset() {
-        String name = System.getProperty("native.encoding");
-        try {
-            return name != null ? Charset.forName(name) : Charset.defaultCharset();
-        } catch (IllegalCharsetNameException | UnsupportedCharsetException e) {
-            return Charset.defaultCharset();
-        }
     }
 
     /** Binary data as Git tells it: a NUL byte near the start (text in UTF-16 has a byte order mark). */

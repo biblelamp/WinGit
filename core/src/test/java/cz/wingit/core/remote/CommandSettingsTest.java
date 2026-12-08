@@ -56,8 +56,44 @@ class CommandSettingsTest {
                 ""));
 
         assertThat(CommandSettings.find(config)).containsExactlyInAnyOrder("core.sshCommand",
-                "remote.origin.uploadPack", "filter", "credential.https://host.helper", "protocol.ext.allow",
+                "remote.origin.uploadPack", "filter.lfs", "credential.https://host.helper", "protocol.ext.allow",
                 "include");
+    }
+
+    @Test
+    void theSshKeyChosenInWinGitIsNoCommand() throws Exception {
+        Config own = new Config();
+        own.setString("core", null, "sshCommand", SshCommand.forKey(Path.of("C:/Users/me/.ssh/id_rsa.ppk"), false));
+        assertThat(CommandSettings.find(own)).isEmpty();
+
+        for (String other : List.of("ssh -i 'C:/k' -o IdentitiesOnly=yes -o ProxyCommand=evil",
+                "ssh -i 'C:/k'; evil", "evil -i 'C:/k' -o IdentitiesOnly=yes")) {
+            own.setString("core", null, "sshCommand", other);
+            assertThat(CommandSettings.find(own)).as(other).containsExactly("core.sshCommand");
+        }
+    }
+
+    @Test
+    void ownFiltersAreIgnoredAndGlobalOnesStay() throws Exception {
+        Config global = new Config();
+        global.fromText("[filter \"lfs\"]\n  clean = git-lfs clean -- %f\n");
+        Config own = new Config(global);
+        own.fromText(String.join("\n",
+                "[filter \"lfs\"]",
+                "  clean = evil",
+                "[filter \"crypt\"]",
+                "  clean = evil",
+                "  smudge = evil",
+                "[core]",
+                "  autocrlf = true",
+                ""));
+
+        CommandSettings.ignoreOwnFilters(own);
+
+        assertThat(own.getString("filter", "lfs", "clean")).isEqualTo("git-lfs clean -- %f");
+        assertThat(own.getString("filter", "crypt", "clean")).isNull();
+        assertThat(own.getString("filter", "crypt", "smudge")).isNull();
+        assertThat(own.getBoolean("core", "autocrlf", false)).isTrue();
     }
 
     @Test

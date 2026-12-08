@@ -28,6 +28,28 @@ class TextDocumentTest {
     }
 
     @Test
+    void textThatIsNotUtf8IsReadAndSavedInTheFallbackEncoding() throws Exception {
+        Charset cp1251 = Charset.forName("windows-1251");
+        TextDocument document = TextDocument.decode("Привет\r\n".getBytes(cp1251), cp1251);
+
+        assertThat(document.text()).isEqualTo("Привет\n");
+        assertThat(document.encodingName()).isEqualTo("windows-1251");
+        assertThat(document.encode("Мир\n")).isEqualTo("Мир\r\n".getBytes(cp1251));
+    }
+
+    @Test
+    void theFallbackIsTheEncodingOfTheRepositoryHoldingTheFile() throws Exception {
+        Path sub = Files.createDirectories(dir.resolve("src"));
+        try (org.eclipse.jgit.api.Git git = org.eclipse.jgit.api.Git.init().setDirectory(dir.toFile()).call()) {
+            org.eclipse.jgit.lib.StoredConfig config = git.getRepository().getConfig();
+            config.setString("gui", null, "encoding", "cp1251");
+            config.save();
+        }
+
+        assertThat(RepositoryEncoding.fallbackFor(sub.resolve("a.txt"))).isEqualTo(Charset.forName("windows-1251"));
+    }
+
+    @Test
     void crlfFileShowsLfAndSavesCrlf() throws Exception {
         TextDocument document = TextDocument.decode(utf8("one\r\ntwo\r\n"));
 

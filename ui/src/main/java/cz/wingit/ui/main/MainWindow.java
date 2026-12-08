@@ -15,6 +15,7 @@ import java.util.function.Supplier;
 
 import javax.swing.JFrame;
 import javax.swing.Action;
+import javax.swing.BoxLayout;
 import javax.swing.JPanel;
 import javax.swing.WindowConstants;
 
@@ -42,6 +43,7 @@ import cz.wingit.ui.editor.TextEditors;
 import cz.wingit.ui.files.FileAction;
 import cz.wingit.ui.files.IgnoreMenu;
 import cz.wingit.ui.files.MergeBanner;
+import cz.wingit.ui.files.TrustBanner;
 import cz.wingit.ui.files.OpenInEditorAction;
 import cz.wingit.ui.files.ShowInFolderAction;
 import cz.wingit.ui.files.FilesPane;
@@ -172,6 +174,7 @@ public final class MainWindow extends JFrame {
         historyPane.setShowAllAction(history);
         RepositorySettingsAction repositorySettings = new RepositorySettingsAction(repositoriesPane, git,
                 () -> settings.load().get().sshKey());
+        repositorySettings.setAfterSave(refresh); // e.g. the diff in a new encoding, the branches without origin
         Action openFolder = OpenRepositoryAction.folder(repositoriesPane);
         Action gitCommands = new GitCommandsAction(git, repositoriesPane, this);
         Dialogs.setCommandLogOpener(id -> GitCommandsWindow.open(this, git.commandLog(),
@@ -228,7 +231,15 @@ public final class MainWindow extends JFrame {
         MergeBanner mergeBanner = new MergeBanner(git, filesPane,
                 () -> commitAction.actionPerformed(new ActionEvent(this, ActionEvent.ACTION_PERFORMED, "finish")),
                 refresh);
-        filesPane.setBanner(mergeBanner);
+        TrustBanner trustBanner = new TrustBanner(git, filesPane, trustedRepository -> {
+            refresh.run(); // read again, now with the repository's own filters
+            autoFetch.fetch(trustedRepository);
+        });
+        JPanel banners = new JPanel();
+        banners.setLayout(new BoxLayout(banners, BoxLayout.Y_AXIS));
+        banners.add(trustBanner);
+        banners.add(mergeBanner);
+        filesPane.setBanner(banners);
         diffPane.setAfterChange(refresh);
         setJMenuBar(menuBar);
         // Other repositories are not watched; re-check them when the user comes back to the window.
@@ -243,6 +254,7 @@ public final class MainWindow extends JFrame {
             updateTitle();
             diffPane.showRepository(opened);
             mergeBanner.clear();
+            trustBanner.clear();
             filesPane.showRepository(opened);
             branchesPane.showRepository(opened);
             historyPane.showRepository(opened);

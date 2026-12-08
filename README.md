@@ -88,7 +88,12 @@ myself while it grows.
 
 ### Status and plans
 
-- **Status:** early but working; I use it every day. Version 0.6.2 adds a built-in text
+- **Status:** early but working; I use it every day. Version 0.6.3 no longer runs programs
+  named in the own settings of a repository you have not trusted (e.g. the `filter` commands
+  of a downloaded repository's `.git/config`) when it reads the repository; a strip above the
+  files lets you trust it. It also fixes switching to a ref that belongs to no configured
+  remote (e.g. `pr/7`), which left its files behind as changes.
+  Version 0.6.2 adds a built-in text
   editor (or opens text files in a program you choose), a history filter by path, removing
   the remote "origin", the Git commands shown in the Merge dialog and in the force push and
   discard confirmations, and a safer hand-over of the password you enter to Git. Version 0.6.1

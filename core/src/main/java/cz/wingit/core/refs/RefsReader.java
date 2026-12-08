@@ -85,11 +85,11 @@ public final class RefsReader {
             String rest = ref.getName().substring(Constants.R_REMOTES.length());
             String remote = remoteOf(rest, byRemote.keySet());
             if (remote == null) {
-                continue;
+                continue; // under refs/remotes/ but of no configured remote
             }
             String branch = rest.substring(remote.length() + 1);
             if (!branch.equals(Constants.HEAD)) {
-                byRemote.computeIfAbsent(remote, r -> new ArrayList<>()).add(branch);
+                byRemote.get(remote).add(branch);
             }
         }
         List<RemoteBranches> result = new ArrayList<>();
@@ -101,7 +101,11 @@ public final class RefsReader {
         return result;
     }
 
-    /** The configured remote that prefixes {@code rest} (longest match, remote names may contain '/'). */
+    /**
+     * The configured remote that prefixes {@code rest} (longest match, remote names may contain '/'), or
+     * {@code null} for a ref under {@code refs/remotes/} of no configured remote (e.g. {@code pr/7} left by
+     * {@code git fetch origin pull/7/head:refs/remotes/pr/7}): such a ref is no remote branch to check out.
+     */
     private static String remoteOf(String rest, Iterable<String> knownRemotes) {
         String best = null;
         for (String remote : knownRemotes) {
@@ -109,11 +113,7 @@ public final class RefsReader {
                 best = remote;
             }
         }
-        if (best != null) {
-            return best;
-        }
-        int slash = rest.indexOf('/');
-        return slash > 0 ? rest.substring(0, slash) : null;
+        return best;
     }
 
     private static List<String> tags(RefDatabase refs) throws IOException {

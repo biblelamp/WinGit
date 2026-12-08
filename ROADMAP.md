@@ -29,6 +29,8 @@ clarity for Git newcomers first, power-user features second.
   a strip beside the diff marks all changes of the file; its context menu (copy, select all,
   find) follows the language of WinGit. Both sides scroll sideways together and keep their rows
   aligned; the text cursor is visible; the font and its size can be chosen in Settings.
+  A file that is not UTF-8 is read in the encoding chosen in Repository Settings, or else in
+  the system's one (0.6.3).
 - History pane of the main window: a quick overview with the latest 50 commits, on purpose;
   below them a hint links to the history window with the whole history. A double-click on a
   commit opens the history window with that commit selected. A local branch and its remote
@@ -47,6 +49,10 @@ clarity for Git newcomers first, power-user features second.
   credential prompt; remotes are listed
   with their address in the branches tree; commits not pulled yet are counted in the
   repository list and shown in the history.
+- Untrusted repositories (0.6.3): programs a repository's own settings name (`filter`
+  commands, `core.sshCommand`, fetch hooks, ...) are not run while WinGit reads it and it is
+  not fetched in the background, until the user trusts it in a strip above the files; the
+  choice is remembered until the repository is removed from the list.
 - Branches: create (the dialog shows the commit the branch starts from), rename and delete,
   also on the server; switch. A local branch shows the remote it tracks and the commits to
   push or pull; one whose branch was deleted on the server is marked, and Pull, Push and its
@@ -77,7 +83,9 @@ clarity for Git newcomers first, power-user features second.
   for one and saves it globally.
 - Repository Settings: the Git user for commits of the repository (editable), the origin
   URL (change, add or remove; removing asks first, 0.6.2) with a hint how WinGit signs in
-  (SSH key, or user name and token), an own SSH key of the repository.
+  (SSH key, or user name and token), an own SSH key of the repository, the encoding of text
+  files that are not UTF-8 (0.6.3: `gui.encoding`, used by the diff and the built-in editor;
+  the diff is read again after OK).
 - Clear explanations of SSH errors and failed sign-ins, with what to do.
 - Clear push and pull errors with a one-click fix: the server has new commits (pull, then
   push again, or force push with `--force-with-lease` after a confirmation that lists the
@@ -112,6 +120,8 @@ clarity for Git newcomers first, power-user features second.
   repository or text; the last command is shown in the status bar, a click opens the log.
 - Help menu: About window (WinGit, Java and Git versions, copy button), website, issue reporting,
   check for updates (also at start, if chosen in Settings).
+- Start window (0.6.3): the app icon, name and version appear at once after a click on the
+  app's icon, while the main window is being built.
 - User interface in English, Russian and Czech.
 - Distribution: GitHub Releases (Windows MSI and portable ZIP; Linux DEB, RPM and tar.gz),
   Microsoft Store, Chocolatey; packaging for other channels is prepared in `packaging/`.

@@ -5,8 +5,9 @@ package cz.wingit.core.diff;
  *
  * @param source  where this version comes from
  * @param exists  {@code false} if the file does not exist there (added or deleted file)
- * @param text    content decoded as UTF-8 with LF line endings as Git stores it; {@code null} when the
- *                file does not exist, is binary or too large
+ * @param text    content as Git stores it (line endings kept), decoded as UTF-8 or, if it is not valid
+ *                UTF-8, in the encoding chosen for the repository ({@code RepositoryEncoding}) or the
+ *                system's one; {@code null} when the file does not exist, is binary or too large
  * @param binary  content looks binary (contains NUL bytes)
  * @param tooLarge content exceeds the size limit and was not read
  * @param revision for {@link Source#COMMIT} and {@link Source#PARENT}, the full id of that commit

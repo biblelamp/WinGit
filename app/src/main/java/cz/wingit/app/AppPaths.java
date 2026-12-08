@@ -23,6 +23,11 @@ final class AppPaths {
         return dataDir().resolve("repositories.txt");
     }
 
+    /** Repositories whose own settings may make Git run programs ({@code TrustedRepositories}). */
+    static Path trustedRepositoriesFile() {
+        return dataDir().resolve("trusted-repositories.txt");
+    }
+
     static Path settingsFile() {
         return dataDir().resolve("settings.properties");
     }

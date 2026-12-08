@@ -2,7 +2,7 @@ package cz.wingit.core.diff;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
+import java.nio.charset.Charset;
 import java.util.List;
 
 import org.eclipse.jgit.diff.RawText;
@@ -25,6 +25,8 @@ import cz.wingit.core.diff.FileVersion.Source;
 import cz.wingit.core.log.CommitFile;
 import cz.wingit.core.status.ChangeType;
 import cz.wingit.core.status.FileChange;
+import cz.wingit.core.text.RepositoryEncoding;
+import cz.wingit.core.text.TextDecoding;
 
 /**
  * Reads the two versions of a changed file with JGit and compares them.
@@ -154,7 +156,8 @@ public final class DiffReader {
                     return new FileVersion(Source.WORKING_TREE, true, null, false, true);
                 }
                 try (InputStream in = entry.openEntryStream()) {
-                    return decode(Source.WORKING_TREE, in.readAllBytes());
+                    return decode(Source.WORKING_TREE, in.readAllBytes(),
+                            RepositoryEncoding.fallback(repository));
                 }
             }
             return FileVersion.missing(Source.WORKING_TREE);
@@ -166,17 +169,17 @@ public final class DiffReader {
         if (loader.getSize() > MAX_BYTES) {
             return new FileVersion(source, true, null, false, true);
         }
-        return decode(source, loader.getCachedBytes(Integer.MAX_VALUE));
+        return decode(source, loader.getCachedBytes(Integer.MAX_VALUE), RepositoryEncoding.fallback(repository));
     }
 
     private static FileVersion submodule(Source source, ObjectId commit) {
         return new FileVersion(source, true, "Subproject commit " + commit.name() + "\n", false, false);
     }
 
-    private static FileVersion decode(Source source, byte[] bytes) {
+    private static FileVersion decode(Source source, byte[] bytes, Charset fallback) {
         if (RawText.isBinary(bytes)) {
             return new FileVersion(source, true, null, true, false);
         }
-        return new FileVersion(source, true, new String(bytes, StandardCharsets.UTF_8), false, false);
+        return new FileVersion(source, true, TextDecoding.decode(bytes, fallback), false, false);
     }
 }

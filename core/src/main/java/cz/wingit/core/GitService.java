@@ -374,6 +374,33 @@ public interface GitService {
     Optional<MergeState> mergeState(Path workTree);
 
     /**
+     * The settings of {@code workTree} itself (its {@code .git/config} or hooks) that would make Git run a
+     * program, e.g. {@code filter.crypt} or {@code core.sshCommand}, while the user does not trust the
+     * repository; empty if there are none or the user trusts it. Until then the repository's own
+     * {@code filter.*} commands are not run when its status or diffs are read (files they would convert may
+     * look changed) and it is not fetched in the background.
+     *
+     * @throws GitException if the repository cannot be read
+     */
+    List<String> untrustedCommandSettings(Path workTree);
+
+    /**
+     * Trusts {@code workTree} from now on, also in later runs: its own settings may make Git run programs
+     * (see {@link #untrustedCommandSettings}).
+     *
+     * @throws GitException if the choice cannot be saved; it holds for this run
+     */
+    void trustRepository(Path workTree);
+
+    /**
+     * Stops trusting {@code workTree}, e.g. when it is removed from the list: another repository may appear
+     * in its folder later.
+     *
+     * @throws GitException if the choice cannot be saved
+     */
+    void forgetTrust(Path workTree);
+
+    /**
      * A file with a conflict as the conflict view shows it: which sides have it and its conflicts.
      *
      * @throws GitException if the repository or the file cannot be read
@@ -607,6 +634,8 @@ public interface GitService {
      *
      * @return as for {@link #switchBranch}
      * @throws GitCommandException if the branch already exists or Git refuses the switch
+     * @throws GitException        before anything changes, if {@code remote} is no configured remote or has
+     *                             no remote-tracking branch {@code branch}
      */
     List<String> switchToNewTrackingBranch(Path workTree, String remote, String branch);
 
@@ -622,7 +651,8 @@ public interface GitService {
      * @param includeUntracked also put new (untracked) files aside, e.g. when they block the switch
      * @param restore          bring the changes back on the new branch; if {@code false}, they stay in the
      *                         stash after a successful switch ({@code STASHED})
-     * @throws GitException if the repository cannot be read or Git cannot be started
+     * @throws GitException if the repository cannot be read or Git cannot be started, or (before anything
+     *                      changes) if {@code remote/branch} is no branch of a configured remote
      */
     StashedSwitch switchBranchWithStash(Path workTree, String branch, String remote, boolean includeUntracked,
                                         boolean restore);
@@ -836,8 +866,9 @@ public interface GitService {
      * Like {@link #fetch} but never asks anybody: only saved credentials are used, and where Git or SSH
      * would need an answer (sign-in window, password, SSH passphrase or unknown host key) it fails
      * instead. Does nothing for a repository without remotes, and nothing for one whose own settings
-     * (its {@code .git/config} or hooks, e.g. {@code core.sshCommand}) would make Git run a program: such a
-     * repository may come from someone else, so Git runs there only when the user asks.
+     * (its {@code .git/config} or hooks, e.g. {@code core.sshCommand}) would make Git run a program unless
+     * the user trusts it ({@link #trustRepository}): such a repository may come from someone else, so Git
+     * runs there only when the user asks.
      *
      * @return {@code true} if something was downloaded or removed (remote branches or tags changed)
      * @throws GitException          if the fetch failed (offline, not signed in, ...)
@@ -908,6 +939,15 @@ public interface GitService {
 
     /** Sets {@code pull.rebase} for the repository only; empty removes it, so the global setting applies. */
     void setRepositoryPullRebase(Path workTree, Optional<Boolean> rebase);
+
+    /**
+     * The encoding of the repository's text files that are not UTF-8 ({@code gui.encoding} of its own
+     * configuration, as written); empty if it does not set it, so the system's encoding applies.
+     */
+    Optional<String> repositoryEncoding(Path workTree);
+
+    /** Sets {@code gui.encoding} for the repository only; empty removes it. */
+    void setRepositoryEncoding(Path workTree, Optional<String> encoding);
 
     /**
      * {@link #pull} for when local changes are in the way: puts them aside as a stash

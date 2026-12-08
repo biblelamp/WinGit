@@ -1,6 +1,7 @@
 package cz.wingit.core;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.nio.file.Files;
@@ -95,11 +96,13 @@ import cz.wingit.core.remote.Credentials;
 import cz.wingit.core.remote.RemoteTarget;
 import cz.wingit.core.remote.SshCommand;
 import cz.wingit.core.repo.Repositories;
+import cz.wingit.core.repo.TrustedRepositories;
 import cz.wingit.core.status.ChangeType;
 import cz.wingit.core.status.FileChange;
 import cz.wingit.core.status.RepositoryStatus;
 import cz.wingit.core.status.StagedRenames;
 import cz.wingit.core.status.StatusMapper;
+import cz.wingit.core.text.RepositoryEncoding;
 import cz.wingit.core.watch.RepositoryWatch;
 import cz.wingit.core.watch.RepositoryWatcher;
 import cz.wingit.core.watch.RepositoryWatches;
@@ -117,8 +120,16 @@ public final class DefaultGitService implements GitService {
     /** Private key for SSH remotes of repositories without their own ({@code null}: ssh's defaults). */
     private volatile Path sshKey;
 
+    private final TrustedRepositories trusted;
+
     public DefaultGitService(GitCli cli) {
+        this(cli, TrustedRepositories.inMemory());
+    }
+
+    /** @param trusted repositories whose own settings may make Git run programs ({@link #trustRepository}) */
+    public DefaultGitService(GitCli cli, TrustedRepositories trusted) {
         this.cli = cli;
+        this.trusted = trusted;
     }
 
     @Override
@@ -269,6 +280,25 @@ public final class DefaultGitService implements GitService {
     @Override
     public void setRepositoryPullRebase(Path workTree, Optional<Boolean> rebase) {
         setConfig(cli, workTree, "--local", "pull.rebase", rebase.map(String::valueOf).orElse(null), Map.of());
+    }
+
+    @Override
+    public Optional<String> repositoryEncoding(Path workTree) {
+        try {
+            String out = cli.run(workTree, List.of("config", "--local", "--get", RepositoryEncoding.KEY), null,
+                    Map.of(), null).stdout().strip();
+            return out.isEmpty() ? Optional.empty() : Optional.of(out);
+        } catch (GitCommandException e) {
+            if (e.exitCode() == 1) {
+                return Optional.empty(); // not set
+            }
+            throw e;
+        }
+    }
+
+    @Override
+    public void setRepositoryEncoding(Path workTree, Optional<String> encoding) {
+        setConfig(cli, workTree, "--local", RepositoryEncoding.KEY, encoding.orElse(null), Map.of());
     }
 
     /** {@code environment} lets tests point {@code GIT_CONFIG_GLOBAL} at their own file. */
@@ -425,7 +455,7 @@ public final class DefaultGitService implements GitService {
 
     @Override
     public Optional<String> currentBranch(Path workTree) {
-        try (Git git = Git.open(workTree.toFile())) {
+        try (Git git = openGit(workTree)) {
             String branch = git.getRepository().getBranch();
             if (branch == null) {
                 return Optional.empty();
@@ -441,7 +471,7 @@ public final class DefaultGitService implements GitService {
 
     @Override
     public RepositoryStatus status(Path workTree) {
-        try (Git git = Git.open(workTree.toFile())) {
+        try (Git git = openGit(workTree)) {
             ignoreFileModeInWsl(workTree, git.getRepository());
             Status status = git.status().call();
             return StatusMapper.from(status, StagedRenames.find(git.getRepository(), status));
@@ -464,7 +494,7 @@ public final class DefaultGitService implements GitService {
 
     @Override
     public FileDiff fileDiff(Path workTree, FileChange change) {
-        try (Git git = Git.open(workTree.toFile())) {
+        try (Git git = openGit(workTree)) {
             return DiffReader.read(git.getRepository(), change);
         } catch (IOException e) {
             throw new GitException("Cannot read " + change.path() + ": " + e.getMessage(), e);
@@ -473,7 +503,7 @@ public final class DefaultGitService implements GitService {
 
     @Override
     public RepositoryRefs refs(Path workTree) {
-        try (Git git = Git.open(workTree.toFile())) {
+        try (Git git = openGit(workTree)) {
             return RefsReader.read(git);
         } catch (IOException | GitAPIException e) {
             throw new GitException("Cannot read branches of " + workTree + ": " + e.getMessage(), e);
@@ -482,7 +512,7 @@ public final class DefaultGitService implements GitService {
 
     @Override
     public List<CommitInfo> recentCommits(Path workTree, int limit) {
-        try (Git git = Git.open(workTree.toFile())) {
+        try (Git git = openGit(workTree)) {
             return LogReader.recent(git.getRepository(), limit);
         } catch (IOException e) {
             throw new GitException("Cannot read history of " + workTree + ": " + e.getMessage(), e);
@@ -491,7 +521,7 @@ public final class DefaultGitService implements GitService {
 
     @Override
     public String historyVersion(Path workTree) {
-        try (Git git = Git.open(workTree.toFile())) {
+        try (Git git = openGit(workTree)) {
             return HistoryVersion.of(git.getRepository());
         } catch (IOException e) {
             throw new GitException("Cannot read branches of " + workTree + ": " + e.getMessage(), e);
@@ -502,7 +532,7 @@ public final class DefaultGitService implements GitService {
     public HistoryReader openHistory(Path workTree, String revision) {
         Git git;
         try {
-            git = Git.open(workTree.toFile());
+            git = openGit(workTree);
         } catch (IOException e) {
             throw new GitException("Cannot read history of " + workTree + ": " + e.getMessage(), e);
         }
@@ -517,7 +547,7 @@ public final class DefaultGitService implements GitService {
     public Set<String> commitsChanging(Path workTree, String revision, String path) {
         String normalized = PathHistory.normalize(path)
                 .orElseThrow(() -> new IllegalArgumentException("Not a path in the repository: " + path));
-        try (Git git = Git.open(workTree.toFile())) {
+        try (Git git = openGit(workTree)) {
             return PathHistory.commitsChanging(git.getRepository(), revision, normalized);
         } catch (IOException e) {
             throw new GitException("Cannot read history of " + normalized + ": " + e.getMessage(), e);
@@ -526,7 +556,7 @@ public final class DefaultGitService implements GitService {
 
     @Override
     public CommitDetails commitDetails(Path workTree, String id) {
-        try (Git git = Git.open(workTree.toFile())) {
+        try (Git git = openGit(workTree)) {
             return CommitReader.read(git.getRepository(), id);
         } catch (IOException e) {
             throw new GitException("Cannot read commit " + id + ": " + e.getMessage(), e);
@@ -535,7 +565,7 @@ public final class DefaultGitService implements GitService {
 
     @Override
     public FileDiff commitFileDiff(Path workTree, String id, CommitFile file) {
-        try (Git git = Git.open(workTree.toFile())) {
+        try (Git git = openGit(workTree)) {
             return DiffReader.readCommit(git.getRepository(), id, file);
         } catch (IOException e) {
             throw new GitException("Cannot read " + file.path() + ": " + e.getMessage(), e);
@@ -544,7 +574,7 @@ public final class DefaultGitService implements GitService {
 
     @Override
     public List<String> recentMessages(Path workTree, int limit) {
-        try (Git git = Git.open(workTree.toFile())) {
+        try (Git git = openGit(workTree)) {
             return LogReader.recentMessages(git.getRepository(), limit);
         } catch (IOException e) {
             throw new GitException("Cannot read history of " + workTree + ": " + e.getMessage(), e);
@@ -553,7 +583,7 @@ public final class DefaultGitService implements GitService {
 
     @Override
     public int unpushedCount(Path workTree, int max) {
-        try (Git git = Git.open(workTree.toFile())) {
+        try (Git git = openGit(workTree)) {
             return LogReader.unpushedCount(git.getRepository(), max);
         } catch (IOException e) {
             throw new GitException("Cannot read history of " + workTree + ": " + e.getMessage(), e);
@@ -562,7 +592,7 @@ public final class DefaultGitService implements GitService {
 
     @Override
     public int unpulledCount(Path workTree, int max) {
-        try (Git git = Git.open(workTree.toFile())) {
+        try (Git git = openGit(workTree)) {
             return LogReader.unpulledCount(git.getRepository(), max);
         } catch (IOException e) {
             throw new GitException("Cannot read history of " + workTree + ": " + e.getMessage(), e);
@@ -829,7 +859,7 @@ public final class DefaultGitService implements GitService {
         int localChanges = (int) status(workTree).changes().stream()
                 .filter(c -> c.staged() != null || (c.unstaged() != null && c.unstaged() != ChangeType.UNTRACKED))
                 .count();
-        try (Git git = Git.open(workTree.toFile())) {
+        try (Git git = openGit(workTree)) {
             return MergePreviewReader.read(git.getRepository(), ref, limit, localChanges);
         } catch (IOException e) {
             throw new GitException("Cannot read history of " + workTree + ": " + e.getMessage(), e);
@@ -851,7 +881,7 @@ public final class DefaultGitService implements GitService {
                     List.of("merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", "HEAD", ref), 1);
         } catch (GitCommandException e) {
             // Git before 2.38 knows no --write-tree (usage error 129); also unrelated histories end here
-            try (Git git = Git.open(workTree.toFile())) {
+            try (Git git = openGit(workTree)) {
                 return new MergeConflicts(MergeConflicts.Certainty.LIKELY,
                         MergePreviewReader.changedOnBothSides(git.getRepository(), ref));
             } catch (IOException io) {
@@ -1364,9 +1394,9 @@ public final class DefaultGitService implements GitService {
     }
 
     /** Fails unless {@code stash} is still at its index, so a changed list never hits another stash. */
-    private static void checkStash(Path workTree, Stash stash) {
+    private void checkStash(Path workTree, Stash stash) {
         boolean same;
-        try (Git git = Git.open(workTree.toFile())) {
+        try (Git git = openGit(workTree)) {
             List<String> ids = new ArrayList<>();
             git.stashList().call().forEach(commit -> ids.add(commit.name()));
             same = stash.index() >= 0 && stash.index() < ids.size() && ids.get(stash.index()).equals(stash.id());
@@ -1394,7 +1424,22 @@ public final class DefaultGitService implements GitService {
 
     @Override
     public List<String> switchToNewTrackingBranch(Path workTree, String remote, String branch) {
+        checkRemoteBranch(workTree, remote, branch);
         return LocalFailures.busyFiles(cli.run(workTree, switchArgs(branch, remote)).stderr());
+    }
+
+    /**
+     * Fails unless {@code remote} is a configured remote with the remote-tracking branch {@code branch}.
+     * {@code git switch --create b --track r/b} updates the index and the working tree before it sets up the
+     * tracking, so with a ref of no remote (e.g. {@code refs/remotes/pr/7}) it would leave the files of that
+     * ref behind as changes on the current branch and fail.
+     */
+    private void checkRemoteBranch(Path workTree, String remote, String branch) {
+        boolean known = readRepository(workTree, repository -> repository.getRemoteNames().contains(remote)
+                && resolve(repository, Constants.R_REMOTES + remote + "/" + branch + "^{commit}") != null);
+        if (!known) {
+            throw new GitException("Not a branch of a configured remote: " + remote + "/" + branch);
+        }
     }
 
     private static List<String> switchArgs(String branch, String remote) {
@@ -1407,6 +1452,9 @@ public final class DefaultGitService implements GitService {
                                                boolean restore) {
         if (branch.isEmpty() || branch.startsWith("-")) {
             throw new IllegalArgumentException("Not a branch: " + branch);
+        }
+        if (remote != null) {
+            checkRemoteBranch(workTree, remote, branch);
         }
         List<LoggedCommand> log = new ArrayList<>();
         String previous = readRepository(workTree, DefaultGitService::localBranch);
@@ -2007,12 +2055,41 @@ public final class DefaultGitService implements GitService {
     }
 
     @Override
+    public List<String> untrustedCommandSettings(Path workTree) {
+        if (trusted.isTrusted(workTree)) {
+            return List.of();
+        }
+        return readRepository(workTree, CommandSettings::find);
+    }
+
+    @Override
+    public void trustRepository(Path workTree) {
+        try {
+            trusted.trust(workTree);
+        } catch (UncheckedIOException e) {
+            throw new GitException(e.getMessage(), e);
+        }
+    }
+
+    @Override
+    public void forgetTrust(Path workTree) {
+        try {
+            trusted.forget(workTree);
+        } catch (UncheckedIOException e) {
+            throw new GitException(e.getMessage(), e);
+        }
+    }
+
+    @Override
     public boolean fetchInBackground(Path workTree) {
+        boolean trustedRepository = trusted.isTrusted(workTree);
         FetchSource source = readRepository(workTree,
-                repository -> CommandSettings.find(repository).isEmpty() ? FetchSource.read(repository) : null);
+                repository -> trustedRepository || CommandSettings.find(repository).isEmpty()
+                        ? FetchSource.read(repository) : null);
         if (source == null) {
             // no remote, or the repository's own settings would make Git run a program: a downloaded
-            // repository could bring them along, so only a Fetch the user clicks runs Git there
+            // repository could bring them along, so unless the user trusts it, only a Fetch the user clicks
+            // runs Git there
             return false;
         }
         Map<String, String> environment = new HashMap<>(AskPass.storedOnlyEnvironment());
@@ -2278,8 +2355,21 @@ public final class DefaultGitService implements GitService {
         }
     }
 
-    private static <T> T readRepository(Path workTree, Function<Repository, T> reader) {
-        try (Git git = Git.open(workTree.toFile())) {
+    /**
+     * Opens {@code workTree} for JGit. Unless the user trusts the repository, the {@code filter.*} commands
+     * of its own configuration are ignored: JGit would run them while reading the status or a diff, and a
+     * downloaded repository could bring any command along.
+     */
+    private Git openGit(Path workTree) throws IOException {
+        Git git = Git.open(workTree.toFile());
+        if (!trusted.isTrusted(workTree)) {
+            CommandSettings.ignoreOwnFilters(git.getRepository());
+        }
+        return git;
+    }
+
+    private <T> T readRepository(Path workTree, Function<Repository, T> reader) {
+        try (Git git = openGit(workTree)) {
             return reader.apply(git.getRepository());
         } catch (IOException e) {
             throw new GitException("Cannot open repository " + workTree + ": " + e.getMessage(), e);

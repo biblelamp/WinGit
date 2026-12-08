@@ -6,7 +6,7 @@
 
     <groupId>cz.wingit</groupId>
     <artifactId>wingit-parent</artifactId>
-    <version>0.6.2-SNAPSHOT</version>
+    <version>0.6.3-SNAPSHOT</version>
     <packaging>pom</packaging>
 
     <name>WinGit</name>
@@ -33,6 +33,8 @@
 
         <jgit.version>7.8.1.202611041320-r</jgit.version>
         <flatlaf.version>3.5.4</flatlaf.version>
+        <!-- SVG renderer FlatLaf Extras brings; used directly by the start window -->
+        <jsvg.version>1.4.0</jsvg.version>
         <rsyntaxtextarea.version>3.5.3</rsyntaxtextarea.version>
         <java-diff-utils.version>4.15</java-diff-utils.version>
         <junit.version>5.11.3</junit.version>
@@ -80,6 +82,11 @@
                 <groupId>com.formdev</groupId>
                 <artifactId>flatlaf-extras</artifactId>
                 <version>${flatlaf.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.github.weisj</groupId>
+                <artifactId>jsvg</artifactId>
+                <version>${jsvg.version}</version>
             </dependency>
             <dependency>
                 <groupId>com.fifesoft</groupId>

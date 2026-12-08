@@ -21,6 +21,7 @@ import com.formdev.flatlaf.extras.FlatSVGUtils;
 import com.formdev.flatlaf.util.UIScale;
 
 import cz.wingit.core.text.NotTextException;
+import cz.wingit.core.text.RepositoryEncoding;
 import cz.wingit.core.text.TextDocument;
 import cz.wingit.ui.Messages;
 import cz.wingit.ui.common.Dialogs;
@@ -73,7 +74,7 @@ final class EditorWindow extends JFrame {
         new SwingWorker<Object[], Void>() {
             @Override
             protected Object[] doInBackground() throws IOException {
-                TextDocument read = TextDocument.read(key);
+                TextDocument read = TextDocument.read(key, RepositoryEncoding.fallbackFor(key));
                 return new Object[] {read, Files.getLastModifiedTime(key)};
             }
 

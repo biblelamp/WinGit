@@ -92,12 +92,16 @@ public final class CommandSettings {
         for (String section : config.getSections()) {
             String lowerSection = section.toLowerCase(Locale.ROOT);
             if (COMMAND_SECTIONS.contains(lowerSection)) {
-                found.add(section);
+                // e.g. filter.lfs; the section alone when it has keys of its own (include.path)
+                if (!config.getNames(section).isEmpty() || config.getSubsections(section).isEmpty()) {
+                    found.add(section);
+                }
+                config.getSubsections(section).forEach(subsection -> found.add(section + "." + subsection));
                 continue;
             }
             for (String name : config.getNames(section)) {
                 String key = lowerSection + "." + name.toLowerCase(Locale.ROOT);
-                if (COMMAND_KEYS.contains(key)) {
+                if (COMMAND_KEYS.contains(key) && !(key.equals("core.sshcommand") && ownKeyCommand(config))) {
                     found.add(section + "." + name);
                 }
             }
@@ -113,6 +117,39 @@ public final class CommandSettings {
             }
         }
         return found;
+    }
+
+    /**
+     * Whether every {@code core.sshCommand} of {@code config} is the one WinGit writes for a key chosen in the
+     * repository settings ({@link SshCommand#isPlainKeyCommand}): plain {@code ssh} with that key, so it runs
+     * nothing else.
+     */
+    private static boolean ownKeyCommand(Config config) {
+        String[] commands = config.getStringList("core", null, "sshCommand");
+        for (String command : commands) {
+            if (!SshCommand.isPlainKeyCommand(command)) {
+                return false;
+            }
+        }
+        return commands.length > 0;
+    }
+
+    /**
+     * Makes JGit ignore the {@code filter.<driver>} commands that {@code repository}'s own configuration
+     * sets (also through {@code include}): reading the status or a diff would otherwise run them. Filters of
+     * the user's global and system configuration (e.g. Git LFS) stay. Changes only the configuration in
+     * memory; the repository's files stay as they are, so never save this configuration.
+     */
+    public static void ignoreOwnFilters(Repository repository) {
+        ignoreOwnFilters(repository.getConfig());
+    }
+
+    /** {@code config}'s own filter settings are dropped; those of its base configuration stay. */
+    static void ignoreOwnFilters(Config config) {
+        for (String driver : config.getSubsections("filter")) {
+            config.unsetSection("filter", driver);
+        }
+        config.unsetSection("filter", null);
     }
 
     /** {@code path} on its own: no user or system configuration below it, {@code include} not followed. */

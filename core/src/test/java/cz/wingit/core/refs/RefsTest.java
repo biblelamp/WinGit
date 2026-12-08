@@ -10,6 +10,7 @@ import java.util.Map;
 
 import org.eclipse.jgit.api.Git;
 import org.eclipse.jgit.lib.PersonIdent;
+import org.eclipse.jgit.lib.RefUpdate;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -65,6 +66,20 @@ class RefsTest {
         assertThat(stash.ref()).isEqualTo("stash@{0}");
         assertThat(stash.message()).isEqualTo("work in progress");
         assertThat(stash.id()).matches("[0-9a-f]{40}");
+    }
+
+    @Test
+    void refsUnderRemotesOfNoConfiguredRemoteAreNotRemoteBranches() throws Exception {
+        Path repo = tempDir.resolve("orphan");
+        try (Git jgit = Git.init().setDirectory(repo.toFile()).setInitialBranch("main").call()) {
+            commit(jgit, repo, "a.txt", "1");
+            // as left by: git fetch origin pull/7/head:refs/remotes/pr/7
+            RefUpdate update = jgit.getRepository().updateRef("refs/remotes/pr/7");
+            update.setNewObjectId(jgit.getRepository().resolve("main"));
+            update.update();
+        }
+
+        assertThat(git.refs(repo).remotes()).isEmpty();
     }
 
     @Test

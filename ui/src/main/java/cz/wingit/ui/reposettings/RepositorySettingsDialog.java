@@ -10,6 +10,7 @@ import java.awt.Insets;
 import java.awt.Window;
 import java.awt.event.KeyEvent;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.ExecutionException;
@@ -40,6 +41,7 @@ import cz.wingit.core.GitService;
 import cz.wingit.core.RepositoryIdentity;
 import cz.wingit.core.remote.RemoteUrls;
 import cz.wingit.core.remote.SshCommand;
+import cz.wingit.core.text.TextDecoding;
 import cz.wingit.ui.Messages;
 import cz.wingit.ui.common.DialogHeader;
 import cz.wingit.ui.common.Dialogs;
@@ -85,13 +87,33 @@ final class RepositorySettingsDialog extends JDialog {
         Messages.get("settings.pull.rebase")});
     /** The repository's own {@code pull.rebase} as read; {@code null} until read. */
     private transient Optional<Boolean> readPull;
+    /** Encoding of text files that are not UTF-8; the first item: not set (the system's encoding). */
+    private final JComboBox<String> encodingBox = new JComboBox<>(encodingItems());
+    /** The repository's own {@code gui.encoding} as read; {@code null} until read. */
+    private transient Optional<String> readEncoding;
     private boolean loaded;
     private boolean saved;
     private transient SwingWorker<Current, Void> reader;
 
     /** What the background read found ({@code null}: not set). */
     private record Current(GitIdentity global, RepositoryIdentity identity, String url, String sshCommand,
-                           Optional<Boolean> globalPull, Optional<Boolean> ownPull) {
+                           Optional<Boolean> globalPull, Optional<Boolean> ownPull, Optional<String> encoding) {
+    }
+
+    /** Common encodings of older text files (UTF-8 is always tried first, so it is not among them). */
+    private static final String[] ENCODINGS = {"windows-1251", "windows-1250", "windows-1252", "windows-1253",
+        "windows-1254", "windows-1257", "KOI8-R", "KOI8-U", "IBM866", "ISO-8859-1", "ISO-8859-2", "ISO-8859-5",
+        "ISO-8859-15", "Shift_JIS", "EUC-JP", "GBK", "GB18030", "Big5", "EUC-KR"};
+
+    private static String[] encodingItems() {
+        List<String> items = new ArrayList<>();
+        items.add(Messages.format("repoSettings.encoding.auto", TextDecoding.systemCharset().name()));
+        for (String name : ENCODINGS) {
+            if (TextDecoding.charset(name).isPresent()) {
+                items.add(name);
+            }
+        }
+        return items.toArray(new String[0]);
     }
 
     RepositorySettingsDialog(Window owner, GitService git, Path repository, Optional<Path> globalKey) {
@@ -202,19 +224,24 @@ final class RepositorySettingsDialog extends JDialog {
         addNote(form, c, 11, new JLabel(Messages.get("settings.pull.note")), 4);
         addNote(form, c, 12, new JLabel(Messages.get("settings.pull.autostash")), 2);
 
-        addSection(form, c, 13, Messages.get("repoSettings.ssh.header"), false);
+        encodingBox.setEditable(true); // any encoding Java knows can be typed
+        addSection(form, c, 13, Messages.get("repoSettings.encoding.header"), false);
+        addRow(form, c, 14, "repoSettings.encoding.label", encodingBox);
+        addNote(form, c, 15, new JLabel(Messages.get("repoSettings.encoding.note")), 4);
+
+        addSection(form, c, 16, Messages.get("repoSettings.ssh.header"), false);
         c.gridx = 0;
-        c.gridy = 14;
+        c.gridy = 17;
         c.gridwidth = 2;
         c.fill = GridBagConstraints.NONE;
         c.weightx = 0;
         c.insets = new Insets(0, 0, 0, 0);
         form.add(inheritButton, c);
-        c.gridy = 15;
+        c.gridy = 18;
         c.insets = new Insets(0, indent(), 0, 0);
         form.add(inheritNote, c);
 
-        c.gridy = 16;
+        c.gridy = 19;
         c.gridwidth = 1;
         c.insets = new Insets(8, 0, 0, 8);
         form.add(ownButton, c);
@@ -224,8 +251,8 @@ final class RepositorySettingsDialog extends JDialog {
         c.insets = new Insets(8, 0, 0, 0);
         form.add(keyField, c);
 
-        addNote(form, c, 17, new JLabel(Messages.get("repoSettings.ssh.note")), 10);
-        addNote(form, c, 18, manualNote, 4);
+        addNote(form, c, 20, new JLabel(Messages.get("repoSettings.ssh.note")), 10);
+        addNote(form, c, 21, manualNote, 4);
         return form;
     }
 
@@ -308,7 +335,8 @@ final class RepositorySettingsDialog extends JDialog {
                 return new Current(git.globalIdentity(repository), git.repositoryIdentity(repository),
                         git.remoteUrl(repository, REMOTE).orElse(null),
                         git.repositorySshCommand(repository).orElse(null),
-                        git.globalPullRebase(repository), git.repositoryPullRebase(repository));
+                        git.globalPullRebase(repository), git.repositoryPullRebase(repository),
+                        git.repositoryEncoding(repository));
             }
 
             @Override
@@ -318,6 +346,7 @@ final class RepositorySettingsDialog extends JDialog {
                     showIdentity(current.identity(), current.global());
                     show(current.url(), current.sshCommand());
                     showPull(current.globalPull(), current.ownPull());
+                    showEncoding(current.encoding());
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                 } catch (ExecutionException e) {
@@ -363,6 +392,27 @@ final class RepositorySettingsDialog extends JDialog {
 
     boolean pullChanged() {
         return readPull != null && !readPull.equals(chosenPull());
+    }
+
+    /** Selects the repository's own encoding; empty: the first item (not set). */
+    void showEncoding(Optional<String> own) {
+        readEncoding = own;
+        if (own.isPresent()) {
+            encodingBox.setSelectedItem(own.get()); // also a name that is not in the list
+        } else {
+            encodingBox.setSelectedIndex(0);
+        }
+    }
+
+    /** The encoding typed or chosen; empty: not set (the first item or nothing typed). */
+    Optional<String> chosenEncoding() {
+        Object typed = encodingBox.isEditable() ? encodingBox.getEditor().getItem() : encodingBox.getSelectedItem();
+        String name = typed == null ? "" : typed.toString().strip();
+        return name.isEmpty() || name.equals(encodingBox.getItemAt(0)) ? Optional.empty() : Optional.of(name);
+    }
+
+    boolean encodingChanged() {
+        return readEncoding != null && !readEncoding.equals(chosenEncoding());
     }
 
     boolean identityChanged() {
@@ -507,6 +557,10 @@ final class RepositorySettingsDialog extends JDialog {
         if (url.startsWith("-")) {
             return Messages.get("repoSettings.url.invalid");
         }
+        Optional<String> encoding = chosenEncoding();
+        if (encoding.isPresent() && TextDecoding.charset(encoding.get()).isEmpty()) {
+            return Messages.format("repoSettings.encoding.invalid", encoding.get());
+        }
         if (ownButton.isSelected() && keyField.key().isEmpty()) {
             return Messages.get(keyField.isInvalid() ? "repoSettings.ssh.invalid" : "repoSettings.ssh.missing");
         }
@@ -526,7 +580,9 @@ final class RepositorySettingsDialog extends JDialog {
         String email = emailField.getText();
         boolean writePull = pullChanged();
         Optional<Boolean> pull = chosenPull();
-        if (url.isEmpty() && !writeKey && !writeIdentity && !writePull) {
+        boolean writeEncoding = encodingChanged();
+        Optional<String> encoding = chosenEncoding();
+        if (url.isEmpty() && !writeKey && !writeIdentity && !writePull && !writeEncoding) {
             dispose();
             return;
         }
@@ -540,6 +596,9 @@ final class RepositorySettingsDialog extends JDialog {
                 }
                 if (writePull) {
                     git.setRepositoryPullRebase(repository, pull);
+                }
+                if (writeEncoding) {
+                    git.setRepositoryEncoding(repository, encoding);
                 }
                 url.ifPresent(u -> git.setRemoteUrl(repository, REMOTE, u));
                 if (writeKey) {
@@ -575,6 +634,10 @@ final class RepositorySettingsDialog extends JDialog {
 
     JComboBox<String> pullBox() {
         return pullBox;
+    }
+
+    JComboBox<String> encodingBox() {
+        return encodingBox;
     }
 
     SwingWorker<?, ?> reader() {

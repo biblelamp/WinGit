@@ -35,6 +35,12 @@ WinGit is an early but working version, developed in the open at https://github.
 
 ### What's new in this version
 
+Version 0.6.3:
+- Security: when the own settings of a repository (its .git/config) name programs for Git to run, such as filter commands a downloaded repository could bring along, WinGit no longer runs them while it reads the repository and does not fetch it in the background. A strip above the files names these settings; "Trust This Repository" lets them run again, and WinGit remembers the choice
+- Fix: a ref under remote branches that belongs to no configured remote (e.g. pr/7, left when a pull request is fetched by hand) is no longer listed; switching to it put its files into the working copy as changes on the current branch. WinGit also checks the remote before it switches to a remote branch
+- Start window: right after a click on its icon WinGit shows a small window with its name and version, so it is clear at once that the app is starting
+- Encoding of text files: Repository Settings → Text files → Encoding chooses how files that are not UTF-8 are read (e.g. windows-1251 for older Russian texts); the diff and the built-in editor use it, and the diff is shown again at once after OK. Without a choice WinGit reads such files in the system's encoding instead of as UTF-8
+
 Version 0.6.2:
 - Built-in text editor: "Open in Editor" in the menu of a file and for files with conflicts opens a WinGit window with syntax highlighting, line numbers, search and undo; the encoding and line endings of the file stay as they were. Another program (e.g. Notepad++ or VS Code) can be chosen in Settings → Editor; files are never run
 - Security: the password you enter in WinGit's sign-in window now goes to Git through WinGit itself, no longer through a batch script (.cmd) that Windows would parse
@@ -236,6 +242,12 @@ WinGit — ранняя, но уже рабочая версия; разрабо
 
 ### Что нового в этой версии
 
+Версия 0.6.3:
+- Безопасность: если в собственных настройках репозитория (.git/config) указаны программы для Git, например команды фильтров, которые может принести скачанный репозиторий, WinGit больше не запускает их при чтении репозитория и не загружает его изменения в фоне. Полоса над файлами показывает эти настройки; кнопка «Доверять репозиторию» снова разрешает их, и WinGit запоминает выбор
+- Исправление: ссылка среди удалённых веток, которая не принадлежит ни одному настроенному удалённому репозиторию (например, pr/7, оставшаяся после ручной загрузки pull request), больше не показывается; переключение на неё переносило её файлы в рабочую копию как изменения текущей ветки. Перед переключением на удалённую ветку WinGit теперь также проверяет удалённый репозиторий
+- Заставка: сразу после щелчка по значку WinGit показывает небольшое окно с названием и версией, чтобы было видно, что приложение уже запускается
+- Кодировка текстовых файлов: «Настройки репозитория → Текстовые файлы → Кодировка» задаёт, как читать файлы не в UTF-8 (например, windows-1251 для старых русских текстов); её учитывают сравнение изменений и встроенный редактор, а после OK сравнение сразу показывается заново. Без выбора WinGit читает такие файлы в системной кодировке, а не как UTF-8
+
 Версия 0.6.2:
 - Встроенный текстовый редактор: «Открыть в редакторе» в меню файла и у файлов с конфликтами открывает окно WinGit с подсветкой синтаксиса, номерами строк, поиском и отменой; кодировка и концы строк файла остаются прежними. В «Настройки → Редактор» можно выбрать другую программу (например, Notepad++ или VS Code); файлы никогда не запускаются
 - Безопасность: пароль из окна входа WinGit теперь передаётся Git самим WinGit, а не через пакетный файл (.cmd), который разбирает Windows
@@ -436,6 +448,12 @@ Požadavky: musí být nainstalován Git pro Windows (https://git-scm.com/downlo
 WinGit je raná, ale funkční verze, vyvíjená otevřeně na https://github.com/biblelamp/WinGit. Hlášení chyb, nápady i pull requesty jsou vítány.
 
 ### Co je nového v této verzi
+
+Verze 0.6.3:
+- Zabezpečení: pokud vlastní nastavení repozitáře (.git/config) uvádí programy, které má Git spouštět, například příkazy filtrů, které si může přinést stažený repozitář, WinGit je při čtení repozitáře už nespouští a nestahuje jeho změny na pozadí. Pruh nad soubory tato nastavení ukáže; tlačítko „Důvěřovat repozitáři“ je opět povolí a WinGit si volbu zapamatuje
+- Oprava: odkaz mezi vzdálenými větvemi, který nepatří žádnému nastavenému vzdálenému repozitáři (např. pr/7, který zůstane po ručním stažení pull requestu), se už nezobrazuje; přepnutí na něj přeneslo jeho soubory do pracovní kopie jako změny aktuální větve. Před přepnutím na vzdálenou větev WinGit teď také ověří vzdálený repozitář
+- Úvodní okno: hned po kliknutí na ikonu WinGit ukáže malé okno s názvem a verzí, aby bylo hned vidět, že se aplikace spouští
+- Kódování textových souborů: „Nastavení repozitáře → Textové soubory → Kódování“ určuje, jak číst soubory, které nejsou v UTF-8 (např. windows-1250 pro starší české texty); používá ho porovnání změn i vestavěný editor a po OK se porovnání hned zobrazí znovu. Bez volby WinGit čte takové soubory v kódování systému, ne jako UTF-8
 
 Verze 0.6.2:
 - Vestavěný textový editor: „Otevřít v editoru“ v nabídce souboru a u souborů s konflikty otevře okno WinGitu se zvýrazněním syntaxe, čísly řádků, hledáním a vracením změn; kódování a konce řádků souboru zůstanou, jak byly. V Nastavení → Editor lze zvolit jiný program (např. Notepad++ nebo VS Code); soubory se nikdy nespouštějí

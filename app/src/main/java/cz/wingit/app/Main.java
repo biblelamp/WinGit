@@ -17,6 +17,7 @@ import cz.wingit.core.GitService;
 import cz.wingit.core.cli.GitCli;
 import cz.wingit.core.remote.AskPassMain;
 import cz.wingit.core.repo.RepositoryList;
+import cz.wingit.core.repo.TrustedRepositories;
 import cz.wingit.ui.EditorFont;
 import cz.wingit.ui.Messages;
 import cz.wingit.ui.Theme;
@@ -26,6 +27,7 @@ import cz.wingit.ui.editor.TextEditors;
 import cz.wingit.ui.log.LogWindow;
 import cz.wingit.ui.main.MainWindow;
 import cz.wingit.ui.settings.Appearance;
+import cz.wingit.ui.splash.SplashWindow;
 
 /**
  * Application entry point and wiring.
@@ -35,12 +37,23 @@ public final class Main {
     private Main() {
     }
 
+    /** An unreadable list trusts nothing: WinGit then asks again about each repository that needs it. */
+    private static TrustedRepositories trustedRepositories() {
+        try {
+            return TrustedRepositories.load(AppPaths.trustedRepositoriesFile());
+        } catch (UncheckedIOException e) {
+            return TrustedRepositories.inMemory();
+        }
+    }
+
     public static void main(String[] args) throws IOException {
         if (AskPassMain.requested()) {
             AskPassMain.main(args); // Git asks for the password WinGit entered: no window
             return;
         }
-        GitService git = new DefaultGitService(new GitCli());
+        // First: building the main window takes a second or more, the start window shows at once.
+        SplashWindow splash = SplashWindow.show(version());
+        GitService git = new DefaultGitService(new GitCli(), trustedRepositories());
         RepositoryList repositories = RepositoryList.load(AppPaths.repositoryListFile());
         AppSettings settings = AppSettings.load(AppPaths.settingsFile());
         Appearance appearance = settings.appearance();
@@ -51,31 +64,41 @@ public final class Main {
         Theme.Mode theme = Theme.resolve(appearance.theme());
 
         SwingUtilities.invokeLater(() -> {
-            Messages.setLanguage(appearance.language());
-            Theme.install(theme);
-            EditorFont.setCurrent(settings.editorFont());
-            TextEditors.setProgram(settings.textEditor());
-            MainWindow window = new MainWindow(git, repositories, new MainWindow.Settings(appearance,
-                    settings::preferences, settings::setPreferences,
-                    Restarter.currentCommand().map(command -> w -> restart(settings, w, command))));
-            window.setFetchInterval(settings.fetchInterval());
-            window.setVersion(version());
-            settings.windowLayout().ifPresent(window::applyLayout);
-            LogWindow.setLayoutStore(settings::logWindowLayout, layout -> rememberLogLayout(settings, layout));
-            settings.lastOpenedRepository().ifPresent(repo -> window.reopen(repo, settings.lastSelectedFile()));
-            window.addOpenListener(opened -> rememberOpened(settings, opened));
-            // Window listeners run before EXIT_ON_CLOSE ends the JVM.
-            window.addWindowListener(new WindowAdapter() {
-                @Override
-                public void windowClosing(WindowEvent e) {
-                    rememberLayout(settings, window);
-                }
-            });
-            window.setVisible(true);
-            if (settings.preferences().checkForUpdates()) {
-                HelpActions.checkForUpdatesQuietly(window, version());
+            try {
+                showMainWindow(git, repositories, settings, appearance, theme);
+            } finally {
+                splash.close();
             }
         });
+    }
+
+    /** On the event thread: installs the look and feel and shows the main window. */
+    private static void showMainWindow(GitService git, RepositoryList repositories, AppSettings settings,
+            Appearance appearance, Theme.Mode theme) {
+        Messages.setLanguage(appearance.language());
+        Theme.install(theme);
+        EditorFont.setCurrent(settings.editorFont());
+        TextEditors.setProgram(settings.textEditor());
+        MainWindow window = new MainWindow(git, repositories, new MainWindow.Settings(appearance,
+                settings::preferences, settings::setPreferences,
+                Restarter.currentCommand().map(command -> w -> restart(settings, w, command))));
+        window.setFetchInterval(settings.fetchInterval());
+        window.setVersion(version());
+        settings.windowLayout().ifPresent(window::applyLayout);
+        LogWindow.setLayoutStore(settings::logWindowLayout, layout -> rememberLogLayout(settings, layout));
+        settings.lastOpenedRepository().ifPresent(repo -> window.reopen(repo, settings.lastSelectedFile()));
+        window.addOpenListener(opened -> rememberOpened(settings, opened));
+        // Window listeners run before EXIT_ON_CLOSE ends the JVM.
+        window.addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowClosing(WindowEvent e) {
+                rememberLayout(settings, window);
+            }
+        });
+        window.setVisible(true);
+        if (settings.preferences().checkForUpdates()) {
+            HelpActions.checkForUpdatesQuietly(window, version());
+        }
     }
 
     /**

@@ -11,6 +11,7 @@ import java.util.List;
 
 import org.eclipse.jgit.api.Git;
 import org.eclipse.jgit.lib.PersonIdent;
+import org.eclipse.jgit.lib.RefUpdate;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -149,6 +150,34 @@ class DefaultGitServiceTest {
                     assertThat(b.name()).isEqualTo("feature");
                     assertThat(b.upstream()).isEqualTo("origin/feature");
                 });
+    }
+
+    @Test
+    void switchToNewTrackingBranchOfNoRemoteChangesNothing() throws Exception {
+        Path repo = createRepoWithCommit("orphan");
+        try (Git jgit = Git.open(repo.toFile())) {
+            String start = jgit.getRepository().getBranch();
+            jgit.checkout().setCreateBranch(true).setName("pr-work").call();
+            PersonIdent ident = new PersonIdent("Test", "test@example.invalid");
+            Files.writeString(repo.resolve("readme.txt"), "pull request", StandardCharsets.UTF_8);
+            jgit.commit().setAll(true).setMessage("pr").setAuthor(ident).setCommitter(ident).setSign(false).call();
+            // as left by: git fetch origin pull/7/head:refs/remotes/pr/7
+            RefUpdate update = jgit.getRepository().updateRef("refs/remotes/pr/7");
+            update.setNewObjectId(jgit.getRepository().resolve("pr-work"));
+            update.update();
+            jgit.checkout().setName(start).call();
+            jgit.branchDelete().setBranchNames("pr-work").setForce(true).call();
+        }
+
+        assertThatThrownBy(() -> git.switchToNewTrackingBranch(repo, "pr", "7")).isInstanceOf(GitException.class);
+        assertThatThrownBy(() -> git.switchBranchWithStash(repo, "7", "pr", true, true))
+                .isInstanceOf(GitException.class);
+
+        assertThat(Files.readString(repo.resolve("readme.txt"), StandardCharsets.UTF_8)).isEqualTo("hello");
+        try (Git jgit = Git.open(repo.toFile())) {
+            assertThat(jgit.status().call().isClean()).isTrue();
+            assertThat(jgit.stashList().call()).isEmpty();
+        }
     }
 
     private Path createRepoWithCommit(String name) throws Exception {

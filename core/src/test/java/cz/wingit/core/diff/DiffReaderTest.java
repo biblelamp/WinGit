@@ -2,9 +2,11 @@ package cz.wingit.core.diff;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Optional;
 
 import org.eclipse.jgit.api.Git;
 import org.eclipse.jgit.lib.PersonIdent;
@@ -51,6 +53,23 @@ class DiffReaderTest {
         assertThat(diff.left().source()).isEqualTo(Source.INDEX);
         assertThat(diff.right().source()).isEqualTo(Source.WORKING_TREE);
         assertThat(diff.rows()).extracting(DiffRow::type).containsExactly(Type.SAME, Type.CHANGED, Type.ADDED);
+    }
+
+    @Test
+    void textThatIsNotUtf8IsReadInTheEncodingChosenForTheRepository() throws Exception {
+        String russian = "Привет\r\n";
+        Files.write(repo.resolve("a.txt"), russian.getBytes(Charset.forName("windows-1251")));
+        assertThat(git.repositoryEncoding(repo)).isEmpty();
+
+        git.setRepositoryEncoding(repo, Optional.of("windows-1251"));
+
+        assertThat(git.repositoryEncoding(repo)).contains("windows-1251");
+        FileDiff diff = git.fileDiff(repo, new FileChange("a.txt", null, ChangeType.MODIFIED));
+        assertThat(diff.left().text()).isEqualTo("one\ntwo\n");
+        assertThat(diff.right().text()).isEqualTo(russian); // line endings kept
+
+        git.setRepositoryEncoding(repo, Optional.empty());
+        assertThat(git.repositoryEncoding(repo)).isEmpty();
     }
 
     @Test

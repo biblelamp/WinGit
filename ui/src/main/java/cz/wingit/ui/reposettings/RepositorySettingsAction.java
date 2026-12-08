@@ -24,6 +24,8 @@ public final class RepositorySettingsAction extends AbstractAction {
     private final transient RepositoriesPane pane;
     private final transient GitService git;
     private final transient Supplier<Optional<Path>> globalKey;
+    /** Runs after the dialog saved something, e.g. to read the files again in a new encoding. */
+    private transient Runnable afterSave = () -> { };
 
     /** @param globalKey the SSH key chosen in the application settings (shown as what applies otherwise) */
     public RepositorySettingsAction(RepositoriesPane pane, GitService git, Supplier<Optional<Path>> globalKey) {
@@ -38,13 +40,19 @@ public final class RepositorySettingsAction extends AbstractAction {
 
     @Override
     public void actionPerformed(ActionEvent e) {
-        pane.selectedRepository().ifPresent(path ->
-                RepositorySettingsDialog.show(pane, git, path, globalKey.get()));
+        pane.selectedRepository().ifPresent(path -> open(pane, path));
     }
 
     /** Opens the settings of {@code repository} over {@code owner}, e.g. from the commit dialog. */
     public void open(Component owner, Path repository) {
-        RepositorySettingsDialog.show(owner, git, repository, globalKey.get());
+        if (RepositorySettingsDialog.show(owner, git, repository, globalKey.get())) {
+            afterSave.run();
+        }
+    }
+
+    /** Runs {@code afterSave} on the EDT each time the dialog saved something (or removed origin). */
+    public void setAfterSave(Runnable afterSave) {
+        this.afterSave = afterSave;
     }
 
     private void updateEnabled() {

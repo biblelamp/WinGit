@@ -12,6 +12,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
@@ -98,6 +99,8 @@ public final class RepositoriesPane extends TitledPane {
             reload(null);
             return;
         }
+        // another repository may appear in its folder later: it must not be trusted
+        CompletableFuture.runAsync(() -> git.forgetTrust(workTree)).exceptionally(e -> null);
         if (opened != null && RepositoryList.samePath(opened, workTree)) {
             setOpened(null);
         }
