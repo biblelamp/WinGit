@@ -59,7 +59,7 @@ public final class CommitAction extends AbstractAction {
     /** What the dialog needs, read together in the background. */
     private record DialogData(List<FileChange> changes, List<String> recentMessages, String mergeMessage,
                               List<String> tags, Instant savedDate, String draft, GitIdentity identity,
-                              AmendCheck amend) {
+                              AmendCheck amend, boolean hasRemote) {
     }
 
     /**
@@ -136,7 +136,16 @@ public final class CommitAction extends AbstractAction {
                         // shown as unknown
                     }
                 }
-                return new DialogData(changes, messages, mergeMessage, tags, savedDate, draft, identity, amend);
+                boolean hasRemote = true; // if unknown, Commit & Push stays offered and the push explains
+                if (open) {
+                    try {
+                        hasRemote = git.hasRemote(repo);
+                    } catch (RuntimeException e) {
+                        // see above
+                    }
+                }
+                return new DialogData(changes, messages, mergeMessage, tags, savedDate, draft, identity, amend,
+                        hasRemote);
             }
 
             @Override
@@ -181,7 +190,7 @@ public final class CommitAction extends AbstractAction {
         }
         Optional<CommitDialog.Result> result = CommitDialog.show(pane, git, repo, data.changes(), preselected,
                 data.recentMessages(), data.draft(), data.mergeMessage(), data.tags(), data.savedDate(), data.amend(),
-                data.identity(), draft -> saveDraft(repo, draft),
+                data.identity(), data.hasRemote(), draft -> saveDraft(repo, draft),
                 openRepositorySettings == null ? null : owner -> openRepositorySettings.accept(owner, repo));
         if (result.isEmpty()) {
             return;
@@ -210,7 +219,8 @@ public final class CommitAction extends AbstractAction {
                     GitIdentity identity = get();
                     // not asked again even if the repository still lacks a value: the dialog's icon shows it
                     showDialog(repo, new DialogData(data.changes(), data.recentMessages(), data.mergeMessage(),
-                            data.tags(), data.savedDate(), data.draft(), identity, data.amend()), preselected, false);
+                            data.tags(), data.savedDate(), data.draft(), identity, data.amend(), data.hasRemote()),
+                            preselected, false);
                 } catch (InterruptedException ex) {
                     Thread.currentThread().interrupt();
                 } catch (ExecutionException ex) {

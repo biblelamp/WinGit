@@ -36,7 +36,8 @@ public final class MainToolBar extends JToolBar {
     static final String[][] GROUPS = {
             {"fetch", "pull", "push"},
             {"merge", "commit"},
-            {"stage", "unstage", "discard", "delete"},
+            {"stage", "unstage"},
+            {"discard", "delete"}, // apart from Unstage: Discard is not "undo the staging"
             {"stash", "history"},
     };
 

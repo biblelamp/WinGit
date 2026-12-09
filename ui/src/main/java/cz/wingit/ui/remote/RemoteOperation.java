@@ -15,6 +15,7 @@ import java.util.concurrent.CancellationException;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -86,12 +87,25 @@ public final class RemoteOperation {
      */
     private static final Lock NETWORK = new ReentrantLock();
 
+    /** Opens the Repository Settings of a repository over the given window; {@code null} until installed. */
+    private static volatile BiConsumer<Component, Path> repositorySettingsOpener;
+
     private final GitService git;
     private final Component parent;
 
     public RemoteOperation(GitService git, Component parent) {
         this.git = git;
         this.parent = parent;
+    }
+
+    /** What "Enter the server address" opens when a repository has no remote: its Repository Settings. */
+    public static void setRepositorySettingsOpener(BiConsumer<Component, Path> opener) {
+        repositorySettingsOpener = opener;
+    }
+
+    /** The opener installed by {@link #setRepositorySettingsOpener}, or {@code null}. */
+    static BiConsumer<Component, Path> repositorySettingsOpener() {
+        return repositorySettingsOpener;
     }
 
     /**

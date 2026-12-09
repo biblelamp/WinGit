@@ -1,6 +1,7 @@
 package cz.wingit.core;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -60,7 +61,7 @@ class FileOperationsTest {
     }
 
     @Test
-    void discardRestoresTrackedAndDeletesNewFiles() throws Exception {
+    void discardRestoresTrackedFiles() throws Exception {
         init();
         write("mod.txt", "original");
         write("del.txt", "original");
@@ -69,10 +70,7 @@ class FileOperationsTest {
         write("mod.txt", "changed");
         Files.delete(repo.resolve("del.txt"));
         write("staged.txt", "staged change");
-        write("untracked.txt", "u");
-        write("added.txt", "a");
-        git.stage(repo, git.status(repo).changes().stream()
-                .filter(c -> c.path().equals("staged.txt") || c.path().equals("added.txt")).toList());
+        git.stage(repo, git.status(repo).changes().stream().filter(c -> c.path().equals("staged.txt")).toList());
         write("staged.txt", "staged and more");
         write("keep-me.txt", "not selected");
         List<FileChange> selected = git.status(repo).changes().stream()
@@ -83,8 +81,7 @@ class FileOperationsTest {
         git.discard(repo, selected);
 
         // the confirmation shows exactly what then runs
-        assertThat(shown).containsExactly("git clean -f -- untracked.txt", "git rm -f -- added.txt",
-                "git restore --source=HEAD --staged --worktree -- del.txt mod.txt staged.txt");
+        assertThat(shown).containsExactly("git restore --source=HEAD --staged --worktree -- del.txt mod.txt staged.txt");
         assertThat(git.commandLog().records().subList(logged, git.commandLog().records().size()))
                 .extracting(cz.wingit.core.cli.CommandRecord::command).containsExactlyElementsOf(shown);
 
@@ -93,8 +90,26 @@ class FileOperationsTest {
         assertThat(repo.resolve("mod.txt")).hasContent("original");
         assertThat(repo.resolve("del.txt")).hasContent("original");
         assertThat(repo.resolve("staged.txt")).hasContent("original");
-        assertThat(repo.resolve("untracked.txt")).doesNotExist();
-        assertThat(repo.resolve("added.txt")).doesNotExist();
+    }
+
+    @Test
+    void discardRefusesNewFiles() throws Exception {
+        // a new project, everything staged, Discard instead of Unstage: nothing may be lost
+        init();
+        write("added.txt", "a");
+        git.stage(repo, git.status(repo).changes());
+        write("untracked.txt", "u");
+        List<FileChange> changes = git.status(repo).changes();
+        assertThat(changes).allMatch(GitService::isNew);
+
+        for (FileChange change : changes) {
+            assertThatThrownBy(() -> git.discard(repo, List.of(change)))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+
+        assertThat(git.status(repo).changes()).containsExactlyInAnyOrderElementsOf(changes);
+        assertThat(repo.resolve("added.txt")).hasContent("a");
+        assertThat(repo.resolve("untracked.txt")).hasContent("u");
     }
 
     @Test

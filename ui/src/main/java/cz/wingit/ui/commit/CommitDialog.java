@@ -106,6 +106,8 @@ final class CommitDialog extends JDialog {
     private final JButton commitButton = new JButton(Messages.get("commit.commit"));
     private final JButton commitPushButton = new JButton(Messages.get("commit.commitAndPush"));
     private final JButton cancelButton = new JButton(Messages.get("commit.cancel"));
+    /** The repository has a server to push to; without one Commit & Push is not offered. */
+    private boolean hasRemote;
     private boolean running;
     private boolean updatingAllBox;
     private transient Result result;
@@ -123,6 +125,7 @@ final class CommitDialog extends JDialog {
      * @param amend          whether the last commit can be amended; with no {@code changes} it must be,
      *                       and the dialog only amends
      * @param identity       the Git user of the repository (author and committer), {@code null} if unknown
+     * @param hasRemote      the repository has a server (remote); without one Commit and Push is disabled
      * @param saveDraft      keeps the message when the dialog is closed without a commit ({@code null}
      *                       removes the draft)
      * @param openSettings   opens the Repository Settings over this dialog when the Git user icon is clicked
@@ -131,7 +134,8 @@ final class CommitDialog extends JDialog {
     CommitDialog(Window owner, GitService git, Path workTree, List<FileChange> changes,
                  Collection<FileChange> preselected, List<String> recentMessages, String draft,
                  String preparedMessage, List<String> existingTags, Instant savedDate, AmendCheck amend,
-                 GitIdentity identity, Consumer<String> saveDraft, Consumer<Component> openSettings) {
+                 GitIdentity identity, boolean hasRemote, Consumer<String> saveDraft,
+                 Consumer<Component> openSettings) {
         super(owner, Messages.get("commit.title"), ModalityType.APPLICATION_MODAL);
         this.git = git;
         this.workTree = workTree;
@@ -142,6 +146,7 @@ final class CommitDialog extends JDialog {
         this.preparedMessage = preparedMessage;
         this.saveDraft = saveDraft;
         this.amend = amend;
+        this.hasRemote = hasRemote;
         this.amendOnly = changes.isEmpty();
         if (amendOnly && !amend.possible()) {
             throw new IllegalArgumentException("Nothing to commit and nothing to amend");
@@ -196,11 +201,11 @@ final class CommitDialog extends JDialog {
     static Optional<Result> show(Component parent, GitService git, Path workTree, List<FileChange> changes,
                                  Collection<FileChange> preselected, List<String> recentMessages,
                                  String draft, String preparedMessage, List<String> existingTags,
-                                 Instant savedDate, AmendCheck amend, GitIdentity identity,
+                                 Instant savedDate, AmendCheck amend, GitIdentity identity, boolean hasRemote,
                                  Consumer<String> saveDraft, Consumer<Component> openSettings) {
         CommitDialog dialog = new CommitDialog(SwingUtilities.getWindowAncestor(parent), git, workTree,
                 changes, preselected, recentMessages, draft, preparedMessage, existingTags, savedDate, amend,
-                identity, saveDraft, openSettings);
+                identity, hasRemote, saveDraft, openSettings);
         dialog.setVisible(true);
         return Optional.ofNullable(dialog.result);
     }
@@ -353,6 +358,7 @@ final class CommitDialog extends JDialog {
             gituserButton.addActionListener(e -> {
                 openSettings.accept(this);
                 refreshIdentity();
+                refreshRemote(); // a server may have been added there
             });
         }
     }
@@ -371,6 +377,28 @@ final class CommitDialog extends JDialog {
                     GitIdentity identity = get();
                     gituserButton.setIcon(Icons.commitIdentity(identityMissing(identity)));
                     gituserButton.setToolTipText(identityTooltip(identity, true));
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                } catch (ExecutionException ex) {
+                    // keep what is shown
+                }
+            }
+        }.execute();
+    }
+
+    /** Reads again whether the repository has a server (after the Repository Settings). */
+    private void refreshRemote() {
+        new SwingWorker<Boolean, Void>() {
+            @Override
+            protected Boolean doInBackground() {
+                return git.hasRemote(workTree);
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    hasRemote = get();
+                    updateState();
                 } catch (InterruptedException ex) {
                     Thread.currentThread().interrupt();
                 } catch (ExecutionException ex) {
@@ -531,7 +559,10 @@ final class CommitDialog extends JDialog {
         boolean ready = !running && (selected > 0 || amendBox.isSelected()) && !messageArea.getText().isBlank()
                 && tagOk;
         commitButton.setEnabled(ready);
-        commitPushButton.setEnabled(ready);
+        commitPushButton.setEnabled(ready && hasRemote);
+        commitPushButton.setToolTipText(hasRemote ? null
+                : "<html>" + escapeHtml(Messages.get("commit.commitAndPush.noRemote")).replace("\n", "<br>")
+                        + "</html>");
         table.setEnabled(!running);
         allBox.setEnabled(!running && total > 0);
         amendBox.setEnabled(!running && amend.possible() && !amendOnly);

@@ -114,6 +114,37 @@ class RepositorySettingsDialogTest {
     }
 
     @Test
+    void aTrustedRepositoryCanStopBeingTrusted() throws Exception {
+        DefaultGitService git = new DefaultGitService(new GitCli());
+        git.trustRepository(repo);
+        onEdt(() -> dialog = new RepositorySettingsDialog(null, git, repo, Optional.empty()));
+        dialog.reader().get();
+        long shown = System.currentTimeMillis() + 5_000; // done() of the read runs on the EDT a bit later
+        while (!dialog.trustButton().getParent().isVisible() && System.currentTimeMillis() < shown) {
+            SwingUtilities.invokeAndWait(() -> { });
+            Thread.sleep(10);
+        }
+        onEdt(() -> {
+            assertThat(dialog.trustButton().getParent().isVisible()).isTrue(); // read: trusted
+            dialog.showTrust(false);
+            assertThat(dialog.trustButton().getParent().isVisible()).isFalse();
+            dialog.showTrust(true);
+            dialog.trustButton().doClick();
+        });
+        long until = System.currentTimeMillis() + 10_000;
+        while (git.isTrustedRepository(repo) && System.currentTimeMillis() < until) {
+            Thread.sleep(20);
+        }
+        SwingUtilities.invokeAndWait(() -> { });
+        assertThat(git.isTrustedRepository(repo)).isFalse();
+        onEdt(() -> {
+            assertThat(dialog.trustNote().getText()).isEqualTo(Messages.get("repoSettings.trust.forgotten"));
+            assertThat(dialog.trustButton().isEnabled()).isFalse();
+            dialog.dispose();
+        });
+    }
+
+    @Test
     void removeIsOfferedOnlyForAnExistingRemote() throws Exception {
         onEdt(() -> {
             dialog = new RepositorySettingsDialog(null, new DefaultGitService(new GitCli()), repo, Optional.empty());

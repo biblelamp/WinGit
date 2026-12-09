@@ -142,8 +142,10 @@ public final class DeleteBranchAction extends AbstractAction {
                     Thread.currentThread().interrupt();
                 } catch (ExecutionException ex) {
                     if (ex.getCause() instanceof GitBranchNotMergedException) {
-                        if (Dialogs.confirmWarning(pane, Messages.get("deleteBranch.title"),
-                                Dialogs.wrapped(Messages.format("deleteBranch.notMerged", branch)))) {
+                        if (Dialogs.confirmWarning(pane, Messages.get("deleteBranch.title"), new Object[] {
+                            Dialogs.wrapped(Messages.format("deleteBranch.notMerged", branch)),
+                            Dialogs.cannotUndo(Messages.get("deleteBranch.notMerged.lost")), " ",
+                            Messages.get("deleteBranch.notMerged.question")})) {
                             deleteLocal(repo, branch, true);
                             return;
                         }

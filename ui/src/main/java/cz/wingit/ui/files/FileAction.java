@@ -33,7 +33,8 @@ public final class FileAction extends AbstractAction {
     private enum Kind {
         STAGE("stage", c -> c.unstaged() != null),
         UNSTAGE("unstage", c -> c.staged() != null),
-        DISCARD("discard", c -> true),
+        // a new file has no version to go back to: discarding it would delete it (Unstage, Delete are for that)
+        DISCARD("discard", c -> !GitService.isNew(c)),
         DELETE("delete", FileAction::existsInWorkingTree);
 
         final String key;
@@ -146,14 +147,21 @@ public final class FileAction extends AbstractAction {
     private boolean confirm(List<FileChange> changes) {
         if (kind == Kind.DISCARD) {
             // computed from the list alone: runs nothing, fine on the EDT
-            return Dialogs.confirmWarning(pane, Messages.get("files.discard.title"), new Object[] {
-                Messages.format("files.discard.confirm", changes.size(), fileList(changes)), " ",
+            return Dialogs.confirmWarningDefaultNo(pane, Messages.get("files.discard.title"), new Object[] {
+                Messages.format("files.discard.confirm", changes.size()),
+                Dialogs.cannotUndo(Messages.get("files.discard.cannotUndo")), " ",
+                fileList(changes), " ",
                 new WillRunLine(git.discardCommands(changes))});
         }
         if (kind == Kind.DELETE) {
-            return Dialogs.confirmWarning(pane, Messages.get("files.delete.title"),
-                    Messages.format(trashSupported() ? "files.delete.confirm.trash" : "files.delete.confirm.permanent",
-                            changes.size(), fileList(changes)));
+            if (trashSupported()) {
+                return Dialogs.confirmWarning(pane, Messages.get("files.delete.title"),
+                        Messages.format("files.delete.confirm.trash", changes.size(), fileList(changes)));
+            }
+            return Dialogs.confirmWarning(pane, Messages.get("files.delete.title"), new Object[] {
+                Messages.format("files.delete.confirm.permanent", changes.size()),
+                Dialogs.cannotUndo(Messages.get("files.delete.permanent")), " ",
+                fileList(changes)});
         }
         return true;
     }

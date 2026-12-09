@@ -20,6 +20,9 @@ clarity for Git newcomers first, power-user features second.
   highlighting, line numbers, undo, search, a status line; the encoding, byte order mark and
   line endings are kept, also mixed ones) or a program chosen in Settings; new files can be
   ignored from the context menu (by name, extension or folder, added to `.gitignore`).
+- Discard (0.6.4): only for changed files; new ones (untracked or only added to the index) among
+  the selected are left out, and with only new files selected it is off: a new file has no
+  version to go back to, so discarding it would delete it; Unstage or Delete are for that. On the toolbar Discard is set apart from Unstage; its confirmation defaults to No.
 - Commit dialog: an unfinished message is kept as a draft per repository and offered
   again (cleared after the commit); the Git user (name and e-mail) of the commit is shown;
   a custom commit date can be set (remembered per repository).
@@ -52,7 +55,8 @@ clarity for Git newcomers first, power-user features second.
 - Untrusted repositories (0.6.3): programs a repository's own settings name (`filter`
   commands, `core.sshCommand`, fetch hooks, ...) are not run while WinGit reads it and it is
   not fetched in the background, until the user trusts it in a strip above the files; the
-  choice is remembered until the repository is removed from the list.
+  choice is remembered until the repository is removed from the list or the trust is taken back
+  in Repository Settings → Trust (0.6.4).
 - Branches: create (the dialog shows the commit the branch starts from), rename and delete,
   also on the server; switch. A local branch shows the remote it tracks and the commits to
   push or pull; one whose branch was deleted on the server is marked, and Pull, Push and its
@@ -93,6 +97,9 @@ clarity for Git newcomers first, power-user features second.
   rebase does this itself with `--autostash` and only asks about new files in the way); pull
   conflicts (abort the merge); a branch not on the server yet (push it); also a protected
   branch, a missing remote or URL, a detached HEAD, nothing to push or pull.
+- No server at all (0.6.4): Commit & Push is off in the Commit dialog and its tooltip says why;
+  Push, Pull and Fetch explain that the commits are kept on this computer and offer to enter
+  the server address in the Repository Settings.
 - Clear merge and switch errors: local changes in the way of a merge (put aside, merge, bring
   back); a missing Git user for a merge or pull commit (asked for, then the operation runs
   again); a pull of a server branch with unrelated history (join anyway after a confirmation);

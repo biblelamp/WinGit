@@ -117,6 +117,8 @@ class RenameTest {
         moveAndStage();
         write("common/Dialog.java", CONTENT + "changed after the move\n");
 
+        assertThat(git.status(repo).changes()).noneMatch(GitService::isNew); // a rename is not a new file
+
         git.discard(repo, git.status(repo).changes());
 
         assertThat(git.status(repo).isClean()).isTrue();

@@ -170,6 +170,8 @@ final class ResetDialog extends JDialog {
         if (!hardLosses.isEmpty()) {
             c.gridy++;
             c.insets = new Insets(2, indent(), 0, 0);
+            form.add(Dialogs.cannotUndo(Messages.get("reset.mode.hard.lost")), c);
+            c.gridy++;
             JTextArea files = Dialogs.wrapped(Dialogs.pathList(hardLosses.stream()
                     .map(path -> path.replace('/', File.separatorChar)).toList()));
             form.add(files, c);

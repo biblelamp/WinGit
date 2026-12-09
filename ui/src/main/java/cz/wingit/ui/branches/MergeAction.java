@@ -143,8 +143,8 @@ public final class MergeAction extends AbstractAction {
         if (abort) {
             if (!prepared.inProgress()) {
                 Dialogs.showInfo(repositories, Messages.get("merge.abort.title"), Messages.get("merge.abort.none"));
-            } else if (Dialogs.confirmWarning(repositories, Messages.get("merge.abort.title"),
-                    Messages.get("merge.abort.confirm"))) {
+            } else if (Dialogs.confirmWarning(repositories, Messages.get("merge.abort.title"), new Object[] {
+                Messages.get("merge.abort.confirm"), Dialogs.cannotUndo(Messages.get("merge.abort.lost"))})) {
                 runAbort(repo);
             }
             return;

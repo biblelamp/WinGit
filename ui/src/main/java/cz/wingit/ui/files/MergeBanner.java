@@ -165,8 +165,9 @@ public final class MergeBanner extends JPanel {
             return;
         }
         String kind = current.kind().name().toLowerCase(java.util.Locale.ROOT).replace('_', '.');
-        if (!Dialogs.confirmWarning(this, Messages.get("banner.abort." + kind),
-                Messages.get("banner.abort.confirm"))) {
+        if (!Dialogs.confirmWarning(this, Messages.get("banner.abort." + kind), new Object[] {
+            Messages.get("banner.abort.confirm"), Dialogs.cannotUndo(Messages.get("banner.abort.lost")), " ",
+            Messages.get("banner.abort.question")})) {
             return;
         }
         run(repo, () -> git.abortOperation(repo, current.kind()), "banner.abort.error");

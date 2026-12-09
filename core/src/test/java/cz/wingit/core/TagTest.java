@@ -112,11 +112,14 @@ class TagTest {
         commit(repo, "a.txt", "first");
 
         assertThat(git.defaultRemote(repo)).isEmpty();
+        assertThat(git.hasRemote(repo)).isFalse();
 
         cli.run(repo, List.of("remote", "add", "upstream", "https://example.invalid/r.git"));
         assertThat(git.defaultRemote(repo)).contains("upstream");
+        assertThat(git.hasRemote(repo)).isTrue();
         cli.run(repo, List.of("remote", "add", "fork", "https://example.invalid/f.git"));
         assertThat(git.defaultRemote(repo)).isEmpty(); // two remotes, none obvious
+        assertThat(git.hasRemote(repo)).isTrue();
     }
 
     @Test

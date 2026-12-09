@@ -31,6 +31,7 @@ import cz.wingit.core.refs.StashedPull;
 import cz.wingit.core.refs.StashedSwitch;
 import cz.wingit.core.refs.SwitchClash;
 import cz.wingit.core.remote.Credentials;
+import cz.wingit.core.status.ChangeType;
 import cz.wingit.core.status.FileChange;
 import cz.wingit.core.status.RepositoryStatus;
 import cz.wingit.core.watch.RepositoryWatch;
@@ -392,6 +393,9 @@ public interface GitService {
      */
     void trustRepository(Path workTree);
 
+    /** Whether the user trusts {@code workTree} ({@link #trustRepository}); reads no repository. */
+    boolean isTrustedRepository(Path workTree);
+
     /**
      * Stops trusting {@code workTree}, e.g. when it is removed from the list: another repository may appear
      * in its folder later.
@@ -569,6 +573,9 @@ public interface GitService {
      */
     Optional<String> defaultRemote(Path workTree);
 
+    /** Whether the repository has at least one remote (a server to push to and pull from). */
+    boolean hasRemote(Path workTree);
+
     /**
      * Pushes the tag {@code name} to {@code remote}.
      *
@@ -713,12 +720,22 @@ public interface GitService {
 
     /**
      * Throws away all changes of the given files (staged and unstaged), so they are as in HEAD again:
-     * modified and deleted files are restored, files that are new (untracked or only added to the
-     * index) are deleted from disk. Cannot be undone.
+     * modified and deleted files are restored, a staged rename is moved back. Cannot be undone. New files
+     * ({@link #isNew}) have no version to go back to and are refused: Git has no copy of them.
      *
+     * @throws IllegalArgumentException if {@code changes} holds a new file
      * @throws GitCommandException if Git refuses
      */
     void discard(Path workTree, List<FileChange> changes);
+
+    /**
+     * The file is not in HEAD: untracked, or only added to the index. {@link #discard} does not apply to it
+     * (it would have to delete the file); Unstage or Delete do.
+     */
+    static boolean isNew(FileChange change) {
+        return change.staged() == ChangeType.ADDED
+                || (change.staged() == null && change.unstaged() == ChangeType.UNTRACKED);
+    }
 
     /**
      * The commands {@link #discard} runs for {@code changes}, as the user would type them, to show before

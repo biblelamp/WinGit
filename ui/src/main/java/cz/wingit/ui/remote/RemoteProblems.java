@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.ExecutionException;
+import java.util.function.BiConsumer;
 
 import javax.swing.JList;
 import javax.swing.JOptionPane;
@@ -62,6 +63,11 @@ final class RemoteProblems {
      * @return {@code true} if the operation finally succeeded (e.g. pushed after pulling)
      */
     boolean handle(RemoteOperation.Kind kind, Throwable error) {
+        if (error instanceof GitRemoteSetupException setup
+                && setup.problem() == GitRemoteSetupException.Problem.NO_REMOTE) {
+            explainNoRemote();
+            return false;
+        }
         if (error instanceof GitRemoteSetupException setup
                 && setup.problem() == GitRemoteSetupException.Problem.NO_UPSTREAM && kind == RemoteOperation.Kind.PULL) {
             return offerPush(setup.branch());
@@ -283,6 +289,24 @@ final class RemoteProblems {
             return false;
         }
         return operation.run(RemoteOperation.Kind.PUSH, workTree);
+    }
+
+    /**
+     * No server at all: not an error for someone who works only on this computer. Says that the commits are
+     * kept here and how to get a server, and offers to enter its address.
+     */
+    private void explainNoRemote() {
+        String title = Messages.get("remote.noRemote.title");
+        String message = Messages.get("remote.noRemote.message");
+        BiConsumer<Component, Path> opener = RemoteOperation.repositorySettingsOpener();
+        if (opener == null) {
+            Dialogs.showInfo(parent, title, message);
+            return;
+        }
+        if (choose(title, message, JOptionPane.INFORMATION_MESSAGE, Messages.get("remote.noRemote.settings"),
+                Messages.get("remote.problem.close")) == 0) {
+            opener.accept(Dialogs.owner(parent), workTree);
+        }
     }
 
     /**

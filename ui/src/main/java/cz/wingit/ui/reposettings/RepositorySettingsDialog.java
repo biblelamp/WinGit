@@ -91,13 +91,19 @@ final class RepositorySettingsDialog extends JDialog {
     private final JComboBox<String> encodingBox = new JComboBox<>(encodingItems());
     /** The repository's own {@code gui.encoding} as read; {@code null} until read. */
     private transient Optional<String> readEncoding;
+    /** Shown only for a repository the user trusts: the trust can be taken back here. */
+    private JPanel trustHeading;
+    private final JPanel trustRow = new JPanel(new BorderLayout(8, 0));
+    private final JLabel trustNote = new JLabel(Messages.get("repoSettings.trust.note"));
+    private final JButton trustButton = new JButton(Messages.get("repoSettings.trust.forget"));
     private boolean loaded;
     private boolean saved;
     private transient SwingWorker<Current, Void> reader;
 
     /** What the background read found ({@code null}: not set). */
     private record Current(GitIdentity global, RepositoryIdentity identity, String url, String sshCommand,
-                           Optional<Boolean> globalPull, Optional<Boolean> ownPull, Optional<String> encoding) {
+                           Optional<Boolean> globalPull, Optional<Boolean> ownPull, Optional<String> encoding,
+                           boolean trusted) {
     }
 
     /** Common encodings of older text files (UTF-8 is always tried first, so it is not among them). */
@@ -169,6 +175,7 @@ final class RepositorySettingsDialog extends JDialog {
 
         okButton.addActionListener(e -> accept());
         removeButton.addActionListener(e -> removeRemote());
+        trustButton.addActionListener(e -> forgetTrust());
         getRootPane().setDefaultButton(okButton);
         getRootPane().registerKeyboardAction(e -> dispose(),
                 KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), JComponent.WHEN_IN_FOCUSED_WINDOW);
@@ -253,6 +260,19 @@ final class RepositorySettingsDialog extends JDialog {
 
         addNote(form, c, 20, new JLabel(Messages.get("repoSettings.ssh.note")), 10);
         addNote(form, c, 21, manualNote, 4);
+
+        trustHeading = addSection(form, c, 22, Messages.get("repoSettings.trust.header"), false);
+        trustNote.setForeground(UIManager.getColor("Label.disabledForeground"));
+        trustRow.add(trustNote, BorderLayout.CENTER);
+        trustRow.add(trustButton, BorderLayout.EAST);
+        c.gridx = 0;
+        c.gridy = 23;
+        c.gridwidth = 2;
+        c.fill = GridBagConstraints.HORIZONTAL;
+        c.weightx = 1;
+        c.insets = new Insets(0, 0, 0, 0);
+        form.add(trustRow, c);
+        showTrust(false);
         return form;
     }
 
@@ -277,7 +297,7 @@ final class RepositorySettingsDialog extends JDialog {
      * A section title followed by a line to the right edge, as in the Settings; {@code first}: at the top,
      * without the space and the line that separate it from the section above.
      */
-    private static void addSection(JPanel form, GridBagConstraints c, int row, String title, boolean first) {
+    private static JPanel addSection(JPanel form, GridBagConstraints c, int row, String title, boolean first) {
         JLabel section = new JLabel(title);
         section.setFont(section.getFont().deriveFont(Font.BOLD));
         JPanel heading = new JPanel(new GridBagLayout());
@@ -299,6 +319,7 @@ final class RepositorySettingsDialog extends JDialog {
         c.weightx = 1;
         c.insets = new Insets(first ? 0 : 16, 0, 6, 0);
         form.add(heading, c);
+        return heading;
     }
 
     private static void addNote(JPanel form, GridBagConstraints c, int row, JLabel note, int top) {
@@ -336,7 +357,7 @@ final class RepositorySettingsDialog extends JDialog {
                         git.remoteUrl(repository, REMOTE).orElse(null),
                         git.repositorySshCommand(repository).orElse(null),
                         git.globalPullRebase(repository), git.repositoryPullRebase(repository),
-                        git.repositoryEncoding(repository));
+                        git.repositoryEncoding(repository), git.isTrustedRepository(repository));
             }
 
             @Override
@@ -347,6 +368,7 @@ final class RepositorySettingsDialog extends JDialog {
                     show(current.url(), current.sshCommand());
                     showPull(current.globalPull(), current.ownPull());
                     showEncoding(current.encoding());
+                    showTrust(current.trusted());
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                 } catch (ExecutionException e) {
@@ -517,6 +539,51 @@ final class RepositorySettingsDialog extends JDialog {
                 }
             }
         }.execute();
+    }
+
+    /** Shows the Trust section only for a trusted repository (an untrusted one has nothing to take back). */
+    void showTrust(boolean trusted) {
+        trustHeading.setVisible(trusted);
+        trustRow.setVisible(trusted);
+        trustButton.setEnabled(trusted);
+        pack();
+    }
+
+    /**
+     * "Stop Trusting": at once (not on OK), like removing origin; the main window then reads the repository
+     * again, so its strip names the programs again.
+     */
+    private void forgetTrust() {
+        trustButton.setEnabled(false);
+        new SwingWorker<Void, Void>() {
+            @Override
+            protected Void doInBackground() {
+                git.forgetTrust(repository);
+                return null;
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    get();
+                    saved = true;
+                    trustNote.setText(Messages.get("repoSettings.trust.forgotten"));
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                } catch (ExecutionException e) {
+                    trustButton.setEnabled(true);
+                    header.showError(Messages.format("repoSettings.trust.error", Dialogs.describe(e.getCause())));
+                }
+            }
+        }.execute();
+    }
+
+    JButton trustButton() {
+        return trustButton;
+    }
+
+    JLabel trustNote() {
+        return trustNote;
     }
 
     JButton removeButton() {

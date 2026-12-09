@@ -1,7 +1,9 @@
 package cz.wingit.ui.common;
 
+import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
+import java.awt.Font;
 import java.awt.Image;
 import java.awt.Window;
 import java.io.File;
@@ -13,6 +15,7 @@ import java.util.stream.Collectors;
 
 import javax.swing.Icon;
 import javax.swing.JDialog;
+import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
@@ -175,6 +178,29 @@ public final class Dialogs {
     public static boolean confirmWarning(Component parent, String title, Object message) {
         return showConfirmDialog(parent, message, title, JOptionPane.YES_NO_OPTION,
                 JOptionPane.WARNING_MESSAGE) == JOptionPane.YES_OPTION;
+    }
+
+    /**
+     * {@link #confirmWarning} with No as the default button, for actions that lose work: Enter or a hasty
+     * click on the focused button does nothing.
+     */
+    public static boolean confirmWarningDefaultNo(Component parent, String title, Object message) {
+        String yes = UIManager.getString("OptionPane.yesButtonText");
+        String no = UIManager.getString("OptionPane.noButtonText");
+        return showOptionDialog(parent, message, title, JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE,
+                null, new Object[] {yes, no}, no) == 0;
+    }
+
+    /**
+     * A line of a confirmation that warns the action cannot be undone, in bold and the theme's error color,
+     * so it is not read over as part of the question.
+     */
+    public static JLabel cannotUndo(String text) {
+        JLabel label = new JLabel(text);
+        label.setFont(label.getFont().deriveFont(Font.BOLD));
+        Color error = UIManager.getColor("Component.error.focusedBorderColor");
+        label.setForeground(error != null ? error : Color.RED);
+        return label;
     }
 
     /** Widest a {@link #wrapped} text gets before it wraps. */

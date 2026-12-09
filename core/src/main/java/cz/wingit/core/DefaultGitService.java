@@ -1341,6 +1341,12 @@ public final class DefaultGitService implements GitService {
     }
 
     @Override
+    public boolean hasRemote(Path workTree) {
+        return readRepository(workTree,
+                r -> !r.getConfig().getSubsections(ConfigConstants.CONFIG_REMOTE_SECTION).isEmpty());
+    }
+
+    @Override
     public void pushTag(Path workTree, String remote, String name, Credentials credentials,
                         Consumer<String> progress) {
         String url = readRepository(workTree, repository -> RemoteTarget.pushUrl(repository, remote));
@@ -1786,32 +1792,28 @@ public final class DefaultGitService implements GitService {
         return commands;
     }
 
-    /** What {@link #discard} runs: delete untracked files, remove added ones, restore the others. */
+    /**
+     * What {@link #discard} runs: undo staged renames, restore the other files from HEAD. New files
+     * ({@link GitService#isNew}) are refused: discarding them would mean deleting them.
+     */
     static List<DiscardStep> discardSteps(List<FileChange> changes) {
-        List<String> untracked = new ArrayList<>();
-        List<String> added = new ArrayList<>();
+        List<String> movedTo = new ArrayList<>();
         List<String> tracked = new ArrayList<>();
         for (FileChange change : changes) {
-            if (change.staged() == null && change.unstaged() == ChangeType.UNTRACKED) {
-                untracked.add(change.path());
-            } else if (change.staged() == ChangeType.ADDED) {
-                added.add(change.path());
-            } else if (change.staged() == ChangeType.RENAMED) {
-                // Undo the move: drop the new path, bring the original back from HEAD.
-                added.add(change.path());
+            if (GitService.isNew(change)) {
+                throw new IllegalArgumentException("A new file has no version to go back to: " + change.path());
+            }
+            if (change.staged() == ChangeType.RENAMED) {
+                // Undo the move: drop the new path, bring the original back from HEAD (which has the content).
+                movedTo.add(change.path());
                 tracked.add(change.originalPath());
             } else {
                 tracked.add(change.path());
             }
         }
         List<DiscardStep> steps = new ArrayList<>();
-        if (!untracked.isEmpty()) {
-            // 'git clean' reads no pathspec file: always on the command line
-            steps.add(new DiscardStep(List.of("clean", "-f", "-q"), untracked, false));
-        }
-        if (!added.isEmpty()) {
-            // New in the index, not in HEAD: remove from index and disk.
-            steps.add(new DiscardStep(List.of("rm", "-f", "-q"), added, true));
+        if (!movedTo.isEmpty()) {
+            steps.add(new DiscardStep(List.of("rm", "-f", "-q"), movedTo, true));
         }
         if (!tracked.isEmpty()) {
             steps.add(new DiscardStep(List.of("restore", "--source=HEAD", "--staged", "--worktree"), tracked, true));
@@ -2069,6 +2071,11 @@ public final class DefaultGitService implements GitService {
         } catch (UncheckedIOException e) {
             throw new GitException(e.getMessage(), e);
         }
+    }
+
+    @Override
+    public boolean isTrustedRepository(Path workTree) {
+        return trusted.isTrusted(workTree);
     }
 
     @Override

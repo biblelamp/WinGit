@@ -35,6 +35,12 @@ WinGit is an early but working version, developed in the open at https://github.
 
 ### What's new in this version
 
+Version 0.6.4:
+- Fix: Discard can no longer delete new files. A file that is not in the last commit yet (untracked, or only added to the index) has no version to go back to, so Discard leaves it out: it applies only to the changed files among the selected ones and is off when only new files are selected; Unstage takes it out of the index, Delete removes it. In a new repository with all files staged, Discard used to delete them from disk
+- Discard is set apart from Unstage on the toolbar, and No is the default button of its confirmation. In every confirmation of an action after which work cannot be brought back (Discard, deleting a stash or an unmerged branch, a hard reset, aborting a merge, deleting without the Recycle Bin), the warning about what is lost is in bold red
+- Without a server (remote): Commit & Push is off in the Commit dialog and says why; Push, Pull and Fetch explain that the commits are kept on this computer and offer to enter the server address in the repository settings
+- Repository Settings → Trust: a repository you trusted can stop being trusted (Stop Trusting); WinGit then again reads it without running the programs its own settings name and shows the strip above the files
+
 Version 0.6.3:
 - Security: when the own settings of a repository (its .git/config) name programs for Git to run, such as filter commands a downloaded repository could bring along, WinGit no longer runs them while it reads the repository and does not fetch it in the background. A strip above the files names these settings; "Trust This Repository" lets them run again, and WinGit remembers the choice
 - Fix: a ref under remote branches that belongs to no configured remote (e.g. pr/7, left when a pull request is fetched by hand) is no longer listed; switching to it put its files into the working copy as changes on the current branch. WinGit also checks the remote before it switches to a remote branch
@@ -242,6 +248,12 @@ WinGit — ранняя, но уже рабочая версия; разрабо
 
 ### Что нового в этой версии
 
+Версия 0.6.4:
+- Исправление: «Откатить» (раньше «Отменить») больше не может удалить новые файлы. У файла, которого ещё нет в последнем коммите (нового или только добавленного в индекс), нет версии, к которой можно вернуться, поэтому «Откатить» его пропускает: кнопка действует только на изменённые файлы среди выбранных и неактивна, если выбраны одни новые; убрать его из индекса можно кнопкой «Из индекса», удалить — кнопкой «Удалить». Раньше в новом репозитории, где все файлы добавлены в индекс, эта кнопка удаляла их с диска
+- Кнопка «Откатить» на панели отделена от «Из индекса», а в её подтверждении по умолчанию выбрана кнопка «Нет». Во всех подтверждениях действий, после которых работу не вернуть (откат, удаление stash или не слитой ветки, сброс ветки в режиме hard, прерывание слияния, удаление без корзины), предупреждение о потере выделено жирным красным
+- Без сервера (remote): в окне коммита кнопка «Коммит и push» неактивна и объясняет почему; «Отправить», «Забрать» и «Получить» объясняют, что коммиты сохранены на этом компьютере, и предлагают указать адрес сервера в настройках репозитория
+- Настройки репозитория → Доверие: доверие к репозиторию можно снять (кнопка «Не доверять»); тогда WinGit снова читает его без запуска программ из его собственных настроек и показывает полосу над файлами
+
 Версия 0.6.3:
 - Безопасность: если в собственных настройках репозитория (.git/config) указаны программы для Git, например команды фильтров, которые может принести скачанный репозиторий, WinGit больше не запускает их при чтении репозитория и не загружает его изменения в фоне. Полоса над файлами показывает эти настройки; кнопка «Доверять репозиторию» снова разрешает их, и WinGit запоминает выбор
 - Исправление: ссылка среди удалённых веток, которая не принадлежит ни одному настроенному удалённому репозиторию (например, pr/7, оставшаяся после ручной загрузки pull request), больше не показывается; переключение на неё переносило её файлы в рабочую копию как изменения текущей ветки. Перед переключением на удалённую ветку WinGit теперь также проверяет удалённый репозиторий
@@ -448,6 +460,12 @@ Požadavky: musí být nainstalován Git pro Windows (https://git-scm.com/downlo
 WinGit je raná, ale funkční verze, vyvíjená otevřeně na https://github.com/biblelamp/WinGit. Hlášení chyb, nápady i pull requesty jsou vítány.
 
 ### Co je nového v této verzi
+
+Verze 0.6.4:
+- Oprava: Zahodit už nemůže smazat nové soubory. Soubor, který ještě není v posledním commitu (nový nebo jen přidaný do stage), nemá verzi, ke které by se vrátil, proto ho Zahodit vynechá: týká se jen změněných souborů mezi vybranými a je vypnuté, když jsou vybrané jen nové; ze stage ho vyjme tlačítko Ze stage, smaže ho tlačítko Smazat. V novém repozitáři se všemi soubory ve stage je toto tlačítko dříve smazalo z disku
+- Tlačítko Zahodit je na liště oddělené od Ze stage a v jeho potvrzení je výchozí tlačítko Ne. Ve všech potvrzeních akcí, po kterých práci nelze vrátit (zahození změn, smazání stashe nebo nesloučené větve, reset větve v režimu hard, přerušení merge, smazání bez koše), je varování o tom, co se ztratí, tučně červeně
+- Bez serveru (remote): v okně commitu je Commit a push vypnuté a řekne proč; Odeslat, Stáhnout a Načíst vysvětlí, že commity jsou uložené na tomto počítači a nabídnou zadat adresu serveru v nastavení repozitáře
+- Nastavení repozitáře → Důvěra: důvěru k repozitáři lze zrušit (tlačítko Nedůvěřovat); WinGit ho pak opět čte bez spouštění programů z jeho vlastního nastavení a ukáže pruh nad soubory
 
 Verze 0.6.3:
 - Zabezpečení: pokud vlastní nastavení repozitáře (.git/config) uvádí programy, které má Git spouštět, například příkazy filtrů, které si může přinést stažený repozitář, WinGit je při čtení repozitáře už nespouští a nestahuje jeho změny na pozadí. Pruh nad soubory tato nastavení ukáže; tlačítko „Důvěřovat repozitáři“ je opět povolí a WinGit si volbu zapamatuje

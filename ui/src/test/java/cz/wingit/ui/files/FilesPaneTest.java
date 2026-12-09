@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import cz.wingit.core.DefaultGitService;
+import cz.wingit.core.GitService;
 import cz.wingit.core.cli.GitCli;
 import cz.wingit.core.status.ChangeType;
 import cz.wingit.core.status.FileChange;
@@ -265,25 +266,35 @@ class FilesPaneTest {
         DefaultGitService service = new DefaultGitService(new GitCli());
 
         FilesPane[] pane = new FilesPane[1];
+        FileAction[] discard = new FileAction[1];
         SwingUtilities.invokeAndWait(() -> {
             pane[0] = new FilesPane(service);
             // actions listen to the selection: they must not break the refresh when rows disappear
             FileAction.stage(service, pane[0], () -> { });
-            FileAction.discard(service, pane[0], () -> { });
+            discard[0] = FileAction.discard(service, pane[0], () -> { });
             pane[0].showRepository(Optional.of(repo));
         });
         awaitRows(pane[0], 2);
 
+        boolean[] enabled = new boolean[1];
         SwingUtilities.invokeAndWait(() -> {
             pane[0].selectAllRowsForTest();
+            enabled[0] = discard[0].isEnabled();
         });
-        service.discard(repo, service.status(repo).changes());
+        // a changed file among the selected: Discard is on (for that file only; the new one is left out)
+        assertThat(enabled[0]).as("Discard with a changed and a new file selected").isTrue();
+        service.discard(repo, service.status(repo).changes().stream().filter(c -> !GitService.isNew(c)).toList());
         SwingUtilities.invokeAndWait(pane[0]::refresh);
 
-        awaitRows(pane[0], 0);
+        awaitRows(pane[0], 1); // the new file stays: Discard does not apply to it
         int[] rows = new int[1];
-        SwingUtilities.invokeAndWait(() -> rows[0] = pane[0].visibleRowCount());
-        assertThat(rows[0]).isZero();
+        SwingUtilities.invokeAndWait(() -> {
+            rows[0] = pane[0].visibleRowCount();
+            pane[0].selectAllRowsForTest();
+            enabled[0] = discard[0].isEnabled();
+        });
+        assertThat(rows[0]).isEqualTo(1);
+        assertThat(enabled[0]).as("Discard with only a new file selected").isFalse();
     }
 
     private static void awaitRows(FilesPane pane, int expected) throws Exception {

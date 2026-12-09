@@ -59,6 +59,7 @@ import cz.wingit.ui.revert.RevertAction;
 import cz.wingit.ui.log.LogWindow;
 import cz.wingit.ui.remote.AutoFetch;
 import cz.wingit.ui.remote.RemoteAction;
+import cz.wingit.ui.remote.RemoteOperation;
 import cz.wingit.ui.repositories.AddRepositoryAction;
 import cz.wingit.ui.repositories.CloneAction;
 import cz.wingit.ui.repositories.CloseRepositoryAction;
@@ -228,6 +229,7 @@ public final class MainWindow extends JFrame {
                 new OpenInEditorAction(filesPane), new IgnoreMenu(git, filesPane, refresh),
                 new ShowInFolderAction(filesPane)), deleteFiles);
         commitAction.setOpenRepositorySettings(repositorySettings::open); // the Git user icon of the commit dialog
+        RemoteOperation.setRepositorySettingsOpener(repositorySettings::open); // push or pull without a server
         MergeBanner mergeBanner = new MergeBanner(git, filesPane,
                 () -> commitAction.actionPerformed(new ActionEvent(this, ActionEvent.ACTION_PERFORMED, "finish")),
                 refresh);

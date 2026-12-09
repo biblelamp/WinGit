@@ -81,8 +81,9 @@ public final class SelectedStashAction extends AbstractAction {
             return;
         }
         Stash stash = selected.get();
-        if (kind == Kind.DELETE && !Dialogs.confirmWarning(pane, Messages.get("deleteStash.title"),
-                Messages.format("deleteStash.confirm", stash.ref(), stash.message()))) {
+        if (kind == Kind.DELETE && !Dialogs.confirmWarning(pane, Messages.get("deleteStash.title"), new Object[] {
+            Messages.format("deleteStash.confirm", stash.ref(), stash.message()),
+            Dialogs.cannotUndo(Messages.get("deleteStash.lost"))})) {
             return;
         }
         run(opened.get(), stash);
