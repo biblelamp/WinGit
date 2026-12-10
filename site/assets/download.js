@@ -1,12 +1,13 @@
 // Fills the per-format download links (elements with data-asset) with the latest release's
-// files. The main action is the Microsoft Store badge (#store); on Linux it is replaced by the
-// hidden #download button, pointed at the latest DEB and labelled with its version. Without a
+// files. The main action is the Microsoft Store badge (.js-store, at the top and the bottom of the
+// page); on Linux each is replaced by the hidden .js-download button next to it, pointed at the
+// latest DEB and labelled with its version. Without a
 // release, a matching file, or if the GitHub API is unreachable, links keep their default
 // targets (the Store, the Releases page).
 // Shows the latest release's version, linked to its release notes (#release, hidden until then).
 (function () {
-  var button = document.getElementById('download');
-  var store = document.getElementById('store');
+  var buttons = document.querySelectorAll('.js-download');
+  var stores = document.querySelectorAll('.js-store');
   if (!window.fetch) {
     return;
   }
@@ -49,18 +50,21 @@
         }
         line.hidden = false;
       }
-      var deb = button && linux ? find('deb') : null;
+      var deb = buttons.length && linux ? find('deb') : null;
       if (!deb) {
         return;
       }
-      button.href = deb.browser_download_url;
-      var template = button.getAttribute('data-label-linux');
-      if (version && template) {
-        button.textContent = template.replace('{version}', version);
+      for (var b = 0; b < buttons.length; b++) {
+        var button = buttons[b];
+        button.href = deb.browser_download_url;
+        var template = button.getAttribute('data-label-linux');
+        if (version && template) {
+          button.textContent = template.replace('{version}', version);
+        }
+        button.hidden = false;
       }
-      button.hidden = false;
-      if (store) {
-        store.hidden = true;
+      for (var s = 0; s < stores.length; s++) {
+        stores[s].hidden = true;
       }
     })
     .catch(function () { /* keep the default links */ });

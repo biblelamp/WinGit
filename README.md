@@ -1,15 +1,31 @@
 # WinGit
 Use Git easily and simply
 
+[![License: Apache-2.0](https://img.shields.io/github/license/biblelamp/WinGit)](LICENSE)
+[![CI](https://github.com/biblelamp/WinGit/actions/workflows/ci.yml/badge.svg)](https://github.com/biblelamp/WinGit/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/biblelamp/WinGit)](https://github.com/biblelamp/WinGit/releases/latest)
+[![As seen on Open Source Alternatives](https://www.opensourcealternatives.to/badge-osa.svg)](https://www.opensourcealternatives.to)
+
 <a href="https://apps.microsoft.com/detail/9n63b9trbd92"><picture><source media="(prefers-color-scheme: dark)" srcset="site/assets/store-badge-en-light.svg"><img src="site/assets/store-badge-en-dark.svg" height="46" alt="Get it from Microsoft Store"></picture></a>
 
 **Website:** [wgit.cz](https://wgit.cz/) · **Other downloads:** [latest release](https://github.com/biblelamp/WinGit/releases/latest)
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="site/assets/screenshot-dark.png"><img src="site/assets/screenshot.png" alt="WinGit main window: repositories, changed files, diff and commit graph" width="900"></picture>
 
 WinGit is a free, open-source desktop Git client written in Java (Swing).
 It runs on Windows and Linux; macOS builds are planned. The user interface is available
 in English, Russian and Czech, with a light and a dark theme, or one that follows the system.
 
+**Free forever · no accounts · no telemetry.** WinGit has no paid edition, needs no sign-up
+and collects no data about you or your repositories.
+
 The "Win" in WinGit stands for *window*: a windowed Git client, not a Windows-only one.
+
+> **Status:** early but working; I use it every day for my own work. Windows and Linux builds
+> are ready, macOS is planned. The Windows installer and ZIP are not code-signed yet, so Windows
+> may warn before the first start (the Microsoft Store version does not). Next: partial (hunk)
+> staging, checkout and cherry-pick from the history, a built-in three-way merge editor; the full
+> plan is in the [roadmap](ROADMAP.md) ([на русском](ROADMAP.ru.md)).
 
 ## Why WinGit?
 
@@ -86,31 +102,6 @@ myself while it grows.
 - Changes made outside WinGit are picked up automatically; Help → Check for Updates tells
   whether a newer version is out.
 
-### Status and plans
-
-- **Status:** early but working; I use it every day. Version 0.6.3 no longer runs programs
-  named in the own settings of a repository you have not trusted (e.g. the `filter` commands
-  of a downloaded repository's `.git/config`) when it reads the repository; a strip above the
-  files lets you trust it. It also fixes switching to a ref that belongs to no configured
-  remote (e.g. `pr/7`), which left its files behind as changes.
-  Version 0.6.2 adds a built-in text
-  editor (or opens text files in a program you choose), a history filter by path, removing
-  the remote "origin", the Git commands shown in the Merge dialog and in the force push and
-  discard confirmations, and a safer hand-over of the password you enter to Git. Version 0.6.1
-  shows every Git command WinGit runs, with its output, in a Git command log; it also adds a
-  theme that follows the system and lets repositories stored in WSL use the Git of their Linux
-  distribution (both contributed by Jan Voňavka). Version 0.6.0 undoes commits from the history (revert), resets
-  a branch to any commit with clear warnings, and brings back commits lost after a reset, an
-  amend, a rebase or a force push. Since 0.5.3 WinGit explains in plain words why a merge or a
-  switch was refused and offers the fix; since 0.5.0 merge conflicts are resolved right in
-  WinGit, side by side.
-- **Next:** partial (hunk) staging, checkout and cherry-pick from the history, a built-in
-  three-way merge editor. The full plan is in
-  the [roadmap](ROADMAP.md) ([на русском](ROADMAP.ru.md)).
-
-Want to help test WinGit or contribute? Open an issue. Feedback, bug reports,
-and ideas are welcome.
-
 ## Install
 
 - **Windows:** [Microsoft Store](https://apps.microsoft.com/detail/9n63b9trbd92) — the simplest way:
@@ -125,9 +116,29 @@ Every [release](https://github.com/biblelamp/WinGit/releases/latest) also has:
 
 WinGit brings its own Java runtime; it needs Git installed on the computer.
 
+## Build from source
+
+You need JDK 17 or newer, Maven and Git.
+
+```
+mvn -q verify                            # build and run the tests
+mvn -q -pl app -am compile exec:java     # start WinGit
+```
+
+## Contributing
+
+Want to help test WinGit or contribute? Open an [issue](https://github.com/biblelamp/WinGit/issues):
+feedback, bug reports and ideas are welcome, and so are pull requests. Thanks to Jan Voňavka
+for the theme that follows the system and for Git of the Linux distribution in WSL.
+
+**Security:** please report a security problem privately by e-mail to
+javageek@email.cz, not in a public issue.
+
 ## License
 
 WinGit is licensed under the [Apache License 2.0](LICENSE).
 Third-party components and their licenses are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
-[![As seen on Open Source Alternatives](https://www.opensourcealternatives.to/badge-osa.svg)](https://www.opensourcealternatives.to)
+## Author
+
+Iryupin Sergey · javageek@email.cz · [wgit.cz](https://wgit.cz/)

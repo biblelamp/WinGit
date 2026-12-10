@@ -17,13 +17,14 @@
   <meta property="og:description" content="WinGit je bezplatný open-source desktopový klient pro Git: graf historie, porovnání ve dvou sloupcích, stage, větve a merge v jednom okně.">
   <meta property="og:url" content="https://wgit.cz/cs/">
   <meta property="og:image" content="https://wgit.cz/assets/screenshot.png">
-  <meta property="og:image:width" content="1430">
-  <meta property="og:image:height" content="967">
+  <meta property="og:image:width" content="1410">
+  <meta property="og:image:height" content="1022">
   <meta property="og:locale" content="cs_CZ">
   <meta property="og:locale:alternate" content="en_US">
   <meta property="og:locale:alternate" content="ru_RU">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="../assets/style.css">
+  <script src="../assets/theme.js"></script>
   <link rel="me" href="https://mastodon.social/@javageek_cz">
 </head>
 <body>
@@ -38,6 +39,7 @@
         <a href="https://github.com/biblelamp/WinGit">GitHub</a>
       </nav>
       <div class="lang"><a href="../" hreflang="en">EN</a><a href="../ru/" hreflang="ru">RU</a><span>CS</span></div>
+      <button class="theme-toggle" id="theme" type="button" aria-pressed="false" aria-label="Tmavý motiv" title="Tmavý motiv" hidden><svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg><svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg></button>
     </div>
   </header>
 
@@ -49,8 +51,8 @@
           <p class="lead">WinGit je bezplatný open-source desktopový klient pro Git. Graf historie, porovnání
             ve dvou sloupcích, stage, větve a merge — vše v jednom okně.</p>
           <div class="actions">
-            <a class="store-badge" id="store" href="https://apps.microsoft.com/detail/9n63b9trbd92"><picture><source srcset="../assets/store-badge-cs-light.svg" media="(prefers-color-scheme: dark)"><img src="../assets/store-badge-cs-dark.svg" width="161" height="44" alt="Získat z Microsoft Store"></picture></a>
-            <a class="btn btn-primary" id="download" href="https://github.com/biblelamp/WinGit/releases/latest" hidden
+            <a class="store-badge js-store" href="https://apps.microsoft.com/detail/9n63b9trbd92"><img class="on-light" src="../assets/store-badge-cs-dark.svg" width="161" height="44" alt="Získat z Microsoft Store"><img class="on-dark" src="../assets/store-badge-cs-light.svg" width="161" height="44" alt="Získat z Microsoft Store"></a>
+            <a class="btn btn-primary js-download" href="https://github.com/biblelamp/WinGit/releases/latest" hidden
                data-label-linux="Stáhnout {version} pro Linux (.deb)">Stáhnout pro Linux</a>
             <a class="btn btn-secondary" href="https://github.com/biblelamp/WinGit">Zobrazit na GitHubu</a>
           </div>
@@ -59,7 +61,10 @@
           <p class="note"><a href="start/">Nováček v Gitu? Začněte zde →</a></p>
           <p class="note">Apache-2.0 · <a href="privacy/">Zásady ochrany soukromí</a></p>
         </div>
-        <a href="../assets/screenshot.png"><img class="shot" src="../assets/screenshot.png" width="1430" height="967" alt="Hlavní okno WinGit: repozitáře, větve, graf historie a porovnání souborů"></a>
+        <div class="shots">
+          <a class="on-light" href="../assets/screenshot.png"><img class="shot" src="../assets/screenshot.png" width="1410" height="1022" alt="Hlavní okno WinGit: repozitáře, větve, graf historie a porovnání souborů"></a>
+          <a class="on-dark" href="../assets/screenshot-dark.png"><img class="shot" src="../assets/screenshot-dark.png" width="1410" height="1022" alt="Hlavní okno WinGit: repozitáře, větve, graf historie a porovnání souborů"></a>
+        </div>
       </div>
     </section>
 
@@ -109,6 +114,49 @@
           <a class="btn btn-secondary" href="start/">Začínáme</a>
           <a class="btn btn-secondary" href="https://github.com/biblelamp/WinGit">Zdrojový kód</a>
         </div>
+      </div>
+    </section>
+    <section class="block" id="install">
+      <div class="wrap prose">
+        <h2>Před instalací</h2>
+        <p>Ve Windows je nejjednodušší nainstalovat WinGit z Microsoft Storu: Microsoft aplikaci kontroluje, nainstaluje se bez varování a aktualizuje se sama.</p>
+        <p>Instalátor MSI a archiv ZIP zatím nejsou digitálně podepsané. Při prvním spuštění může Windows zobrazit okno „Systém Windows ochránil váš počítač“: klikněte na <strong>Další informace</strong> a pak na <strong>Přesto spustit</strong>. Prohlížeč se také může zeptat, zda stažený soubor ponechat.</p>
+        <p>Stahujte WinGit jen z tohoto webu, z Microsoft Storu, z Chocolatey nebo z <a href="https://github.com/biblelamp/WinGit/releases">vydání na GitHubu</a>, kde je zveřejněn zdrojový kód každé verze.</p>
+        <p>Prostředí Java je součástí WinGitu, Git je ale potřeba nainstalovat zvlášť: stáhněte ho z <a href="https://git-scm.com/downloads">git-scm.com</a> (Chocolatey ho nainstaluje sám). V Linuxu nainstalujte Git z balíčků vaší distribuce.</p>
+      </div>
+    </section>
+
+    <section class="block soft" id="facts">
+      <div class="wrap prose">
+        <h2>Projekt v kostce</h2>
+        <dl class="facts">
+          <dt>Co to je</dt><dd>Desktopový Git klient s grafickým rozhraním</dd>
+          <dt>Pro koho</dt><dd>Pro každého, kdo pracuje s Gitem, od začátečníků po každodenní uživatele</dd>
+          <dt>Cena</dt><dd>Zdarma, bez placené verze</dd>
+          <dt>Licence</dt><dd>Apache-2.0, otevřený zdrojový kód</dd>
+          <dt>Platformy</dt><dd>Windows (x64), Linux (DEB, RPM, tar.gz); macOS se plánuje</dd>
+          <dt>Jazyky</dt><dd>čeština, angličtina, ruština</dd>
+          <dt>Vyžaduje</dt><dd>Git (prostředí Java je součástí WinGitu)</dd>
+          <dt>Stav</dt><dd>Raná, ale funkční verze, autor ji denně používá</dd>
+          <dt>Účty a telemetrie</dt><dd>Žádné</dd>
+          <dt>Technologie</dt><dd>Java, Swing, JGit</dd>
+          <dt>Zdrojový kód</dt><dd><a href="https://github.com/biblelamp/WinGit">github.com/biblelamp/WinGit</a></dd>
+          <dt>Vývojář</dt><dd>Iryupin Sergey a přispěvatelé</dd>
+        </dl>
+      </div>
+    </section>
+
+    <section class="block get" id="get">
+      <div class="wrap">
+        <h2>Stáhnout WinGit</h2>
+        <div class="actions">
+          <a class="store-badge js-store" href="https://apps.microsoft.com/detail/9n63b9trbd92"><img class="on-light" src="../assets/store-badge-cs-dark.svg" width="161" height="44" alt="Získat z Microsoft Store"><img class="on-dark" src="../assets/store-badge-cs-light.svg" width="161" height="44" alt="Získat z Microsoft Store"></a>
+          <a class="btn btn-primary js-download" href="https://github.com/biblelamp/WinGit/releases/latest" hidden
+             data-label-linux="Stáhnout {version} pro Linux (.deb)">Stáhnout pro Linux</a>
+          <a class="btn btn-secondary" href="https://github.com/biblelamp/WinGit">Zobrazit na GitHubu</a>
+        </div>
+        <p class="note">Další soubory ke stažení — Windows: <a data-asset="msi" href="https://github.com/biblelamp/WinGit/releases/latest">MSI</a>, <a data-asset="windows-zip" href="https://github.com/biblelamp/WinGit/releases/latest">ZIP</a>, <a href="https://community.chocolatey.org/packages/wingit">Chocolatey</a> · Linux: <a data-asset="deb" href="https://github.com/biblelamp/WinGit/releases/latest">DEB</a>, <a data-asset="rpm" href="https://github.com/biblelamp/WinGit/releases/latest">RPM</a>, <a data-asset="tar" href="https://github.com/biblelamp/WinGit/releases/latest">tar.gz</a> · macOS se plánuje</p>
+        <p class="tagline">Zdarma a s otevřeným zdrojovým kódem navždy. Bez účtů. Bez telemetrie.</p>
       </div>
     </section>
   </main>

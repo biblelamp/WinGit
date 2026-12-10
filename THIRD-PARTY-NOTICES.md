@@ -86,6 +86,13 @@ Common icons in `ui/src/main/resources/cz/wingit/ui/icons/common/` (same version
 |-----------|------------------------------------|
 | help.svg  | info                               |
 
+The light/dark theme switch of the website (inline SVG in `site/**/index.html`, same version):
+
+| Use                       | Lucide icon |
+|---------------------------|-------------|
+| switch to the dark theme  | moon        |
+| switch to the light theme | sun         |
+
 License: ISC (some icons MIT via Feather), full text in
 [`licenses/LICENSE-lucide.txt`](licenses/LICENSE-lucide.txt).
 
