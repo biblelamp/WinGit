@@ -141,4 +141,4 @@ Third-party components and their licenses are listed in [THIRD-PARTY-NOTICES.md]
 
 ## Author
 
-Iryupin Sergey · javageek@email.cz · [wgit.cz](https://wgit.cz/)
+Developed by **Sergey Iryupin** · javageek@email.cz · [wgit.cz](https://wgit.cz/)
