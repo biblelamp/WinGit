@@ -7,7 +7,7 @@
     <parent>
         <groupId>cz.wingit</groupId>
         <artifactId>wingit-parent</artifactId>
-        <version>0.6.4-SNAPSHOT</version>
+        <version>0.6.5-SNAPSHOT</version>
     </parent>
 
     <artifactId>wingit-app</artifactId>
@@ -20,10 +20,19 @@
         <!-- jpackage: numeric version only (no -SNAPSHOT); type msi/exe needs WiX 3 on PATH,
              app-image works without it -->
         <jpackage.type>msi</jpackage.type>
-        <jpackage.appVersion>0.6.4</jpackage.appVersion>
+        <jpackage.appVersion>0.6.5</jpackage.appVersion>
         <jpackage.input>${project.build.directory}/jpackage-input</jpackage.input>
         <!-- options file src/jpackage/<argsFile>.args; the linux profile adds a "linux-" prefix -->
         <jpackage.argsFile>${jpackage.type}</jpackage.argsFile>
+        <!-- Modules of the bundled runtime: what jdeps reports for the app and its libraries plus
+             what is loaded only at run time (all charsets for repository encodings, EC for TLS in
+             the update check, screen readers, locale data); the OS profiles add their own.
+             A module missing here fails only when the app runs, so after a change try the app image. -->
+        <jpackage.modules>java.base,java.desktop,java.management,java.net.http,java.prefs,java.security.jgss,java.sql,jdk.unsupported,jdk.charsets,jdk.crypto.ec,jdk.accessibility,jdk.localedata</jpackage.modules>
+        <jpackage.osModules></jpackage.osModules>
+        <!-- replaces jpackage's default jlink options, so it repeats them; locale data only for
+             the languages the app and its site speak -->
+        <jpackage.jlinkOptions>--strip-native-commands --strip-debug --no-man-pages --no-header-files --include-locales=en,cs,ru</jpackage.jlinkOptions>
     </properties>
 
     <dependencies>
@@ -62,6 +71,18 @@
     </build>
 
     <profiles>
+        <!-- On Windows the runtime also gets the Windows certificate store (TLS trust) -->
+        <profile>
+            <id>windows</id>
+            <activation>
+                <os>
+                    <family>windows</family>
+                </os>
+            </activation>
+            <properties>
+                <jpackage.osModules>,jdk.crypto.mscapi</jpackage.osModules>
+            </properties>
+        </profile>
         <!-- On Linux: jpackage builds a DEB by default (-Djpackage.type=rpm|app-image for the
              others) and reads its options from src/jpackage/linux-<type>.args -->
         <profile>
@@ -217,6 +238,10 @@
                                         <argument>${project.build.finalName}.jar</argument>
                                         <argument>--main-class</argument>
                                         <argument>${exec.mainClass}</argument>
+                                        <argument>--add-modules</argument>
+                                        <argument>${jpackage.modules}${jpackage.osModules}</argument>
+                                        <argument>--jlink-options</argument>
+                                        <argument>${jpackage.jlinkOptions}</argument>
                                         <!-- options valid only for this type, e.g. the license page -->
                                         <argument>@src/jpackage/${jpackage.argsFile}.args</argument>
                                         <argument>--dest</argument>

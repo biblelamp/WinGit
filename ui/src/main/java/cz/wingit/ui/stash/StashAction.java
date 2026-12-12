@@ -86,7 +86,7 @@ public final class StashAction extends AbstractAction {
             Dialogs.showInfo(pane, Messages.get("stash.title"), Messages.get("stash.conflicts"));
             return;
         }
-        int untracked = (int) changes.stream().filter(c -> c.unstaged() == ChangeType.UNTRACKED).count();
+        int untracked = (int) changes.stream().filter(FileChange::untrackedFile).count();
         StashDialog.show(pane, changes.size(), untracked).ifPresent(choice -> stash(repo, choice));
     }
 

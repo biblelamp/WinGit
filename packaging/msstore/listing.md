@@ -35,6 +35,11 @@ WinGit is an early but working version, developed in the open at https://github.
 
 ### What's new in this version
 
+Version 0.6.5:
+- A file renamed or moved in the working copy is one "Renamed" row in Files right away, as soon as WinGit recognises it (the same content, or a name that differs only in letter case), not a deleted file plus a new one. Stage, Commit and Discard handle both names together; Discard gives the file its old name back
+- Fix: renaming a file by letter case only (e.g. notes.txt to Notes.txt, or заметки.txt to Заметки.txt) can be committed: the commit has the new name only. Before, such a commit could get the file under both names, or fail, and Discard failed with "File exists"
+- About 40% smaller download (the portable ZIP for Windows is 33 MB instead of 57 MB): the Java runtime that comes with WinGit now holds only the parts the app uses, without debugging data, and with language data only for English, Russian and Czech
+
 Version 0.6.4:
 - Fix: Discard can no longer delete new files. A file that is not in the last commit yet (untracked, or only added to the index) has no version to go back to, so Discard leaves it out: it applies only to the changed files among the selected ones and is off when only new files are selected; Unstage takes it out of the index, Delete removes it. In a new repository with all files staged, Discard used to delete them from disk
 - Discard is set apart from Unstage on the toolbar, and No is the default button of its confirmation. In every confirmation of an action after which work cannot be brought back (Discard, deleting a stash or an unmerged branch, a hard reset, aborting a merge, deleting without the Recycle Bin), the warning about what is lost is in bold red
@@ -248,6 +253,11 @@ WinGit — ранняя, но уже рабочая версия; разрабо
 
 ### Что нового в этой версии
 
+Версия 0.6.5:
+- Файл, переименованный или перемещённый в рабочей копии, сразу показывается в «Файлах» одной строкой «Переименован», как только WinGit его узнаёт (то же содержимое или имя, отличающееся только регистром букв), а не удалённым файлом и новым. «В индекс», «Коммит» и «Откатить» действуют на оба имени вместе; «Откатить» возвращает файлу старое имя
+- Исправление: переименование файла только сменой регистра букв (например, notes.txt в Notes.txt или заметки.txt в Заметки.txt) можно закоммитить: в коммит попадает только новое имя. Раньше такой коммит мог получить файл под обоими именами или не пройти, а «Откатить» выдавало ошибку «File exists»
+- Установщик стал меньше примерно на 40% (портативный ZIP для Windows — 33 МБ вместо 57 МБ): встроенная в WinGit среда Java теперь содержит только те части, которыми пользуется приложение, без отладочных данных и с языковыми данными только для английского, русского и чешского
+
 Версия 0.6.4:
 - Исправление: «Откатить» (раньше «Отменить») больше не может удалить новые файлы. У файла, которого ещё нет в последнем коммите (нового или только добавленного в индекс), нет версии, к которой можно вернуться, поэтому «Откатить» его пропускает: кнопка действует только на изменённые файлы среди выбранных и неактивна, если выбраны одни новые; убрать его из индекса можно кнопкой «Из индекса», удалить — кнопкой «Удалить». Раньше в новом репозитории, где все файлы добавлены в индекс, эта кнопка удаляла их с диска
 - Кнопка «Откатить» на панели отделена от «Из индекса», а в её подтверждении по умолчанию выбрана кнопка «Нет». Во всех подтверждениях действий, после которых работу не вернуть (откат, удаление stash или не слитой ветки, сброс ветки в режиме hard, прерывание слияния, удаление без корзины), предупреждение о потере выделено жирным красным
@@ -460,6 +470,11 @@ Požadavky: musí být nainstalován Git pro Windows (https://git-scm.com/downlo
 WinGit je raná, ale funkční verze, vyvíjená otevřeně na https://github.com/biblelamp/WinGit. Hlášení chyb, nápady i pull requesty jsou vítány.
 
 ### Co je nového v této verzi
+
+Verze 0.6.5:
+- Soubor přejmenovaný nebo přesunutý v pracovní kopii se v Souborech hned ukáže jako jeden řádek Přejmenován, jakmile ho WinGit pozná (stejný obsah nebo jméno lišící se jen velikostí písmen), ne jako smazaný soubor a nový. Do stage, Commit a Zahodit pracují s oběma jmény najednou; Zahodit vrátí souboru staré jméno
+- Oprava: přejmenování souboru jen změnou velikosti písmen (např. notes.txt na Notes.txt nebo заметки.txt na Заметки.txt) lze commitnout: commit obsahuje jen nové jméno. Dříve mohl takový commit dostat soubor pod oběma jmény nebo selhat a Zahodit hlásilo chybu „File exists“
+- Instalační balíček je asi o 40 % menší (přenosný ZIP pro Windows má 33 MB místo 57 MB): prostředí Java dodávané s WinGitem teď obsahuje jen části, které aplikace používá, bez ladicích dat a s jazykovými daty jen pro angličtinu, ruštinu a češtinu
 
 Verze 0.6.4:
 - Oprava: Zahodit už nemůže smazat nové soubory. Soubor, který ještě není v posledním commitu (nový nebo jen přidaný do stage), nemá verzi, ke které by se vrátil, proto ho Zahodit vynechá: týká se jen změněných souborů mezi vybranými a je vypnuté, když jsou vybrané jen nové; ze stage ho vyjme tlačítko Ze stage, smaže ho tlačítko Smazat. V novém repozitáři se všemi soubory ve stage je toto tlačítko dříve smazalo z disku

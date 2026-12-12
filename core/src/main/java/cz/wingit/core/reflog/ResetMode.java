@@ -2,7 +2,6 @@ package cz.wingit.core.reflog;
 
 import java.util.List;
 
-import cz.wingit.core.status.ChangeType;
 import cz.wingit.core.status.FileChange;
 
 /** What a reset does with the files besides moving the branch. */
@@ -27,11 +26,12 @@ public enum ResetMode {
 
     /**
      * The files whose uncommitted changes a {@link #HARD} reset loses for good: every changed file Git knows
-     * (also one only staged, e.g. a new file added), but not untracked ones, which Git leaves alone.
+     * (also one only staged, e.g. a new file added), but not untracked ones, which Git leaves alone. A rename in the
+     * working tree only loses nothing: the original comes back and the file under the new name stays.
      */
     public static List<String> lostByHard(List<FileChange> changes) {
         return changes.stream()
-                .filter(c -> !(c.staged() == null && c.unstaged() == ChangeType.UNTRACKED))
+                .filter(c -> !(c.staged() == null && c.untrackedFile()))
                 .map(FileChange::path)
                 .toList();
     }

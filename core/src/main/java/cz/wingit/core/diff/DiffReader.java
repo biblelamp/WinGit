@@ -59,9 +59,11 @@ public final class DiffReader {
             leftSource = Source.HEAD;
             rightSource = Source.INDEX;
         }
-        // A staged rename compares the original file in HEAD with the moved one.
-        String leftPath = leftSource == Source.HEAD && change.originalPath() != null
-                ? change.originalPath() : change.path();
+        // A rename compares the original file (in HEAD when staged, in the index when only in the working tree)
+        // with the moved one.
+        boolean fromOriginal = change.originalPath() != null
+                && (leftSource == Source.HEAD || change.unstaged() == ChangeType.RENAMED);
+        String leftPath = fromOriginal ? change.originalPath() : change.path();
         FileVersion left = version(repository, leftPath, leftSource);
         FileVersion right = version(repository, change.path(), rightSource);
         return compare(change.path(), left, right);

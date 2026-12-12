@@ -102,6 +102,7 @@ import cz.wingit.core.status.FileChange;
 import cz.wingit.core.status.RepositoryStatus;
 import cz.wingit.core.status.StagedRenames;
 import cz.wingit.core.status.StatusMapper;
+import cz.wingit.core.status.WorkingTreeRenames;
 import cz.wingit.core.text.RepositoryEncoding;
 import cz.wingit.core.watch.RepositoryWatch;
 import cz.wingit.core.watch.RepositoryWatcher;
@@ -474,7 +475,8 @@ public final class DefaultGitService implements GitService {
         try (Git git = openGit(workTree)) {
             ignoreFileModeInWsl(workTree, git.getRepository());
             Status status = git.status().call();
-            return StatusMapper.from(status, StagedRenames.find(git.getRepository(), status));
+            return StatusMapper.from(status, StagedRenames.find(git.getRepository(), status),
+                    WorkingTreeRenames.find(git.getRepository(), status));
         } catch (IOException | GitAPIException e) {
             throw new GitException("Cannot read status of " + workTree + ": " + e.getMessage(), e);
         }
@@ -1515,7 +1517,7 @@ public final class DefaultGitService implements GitService {
             return Optional.empty(); // e.g. merge-tree without --write-tree or --merge-base (Git < 2.40)
         }
         List<String> untracked = status(workTree).changes().stream()
-                .filter(c -> c.unstaged() == ChangeType.UNTRACKED).map(FileChange::path).toList();
+                .filter(FileChange::untrackedFile).map(FileChange::path).toList();
         List<String> asked = new ArrayList<>(clashing);
         asked.addAll(untracked);
         Set<String> there = readRepository(workTree, repository -> existingIn(repository, other, asked));
@@ -1725,7 +1727,22 @@ public final class DefaultGitService implements GitService {
 
     @Override
     public void stage(Path workTree, List<FileChange> changes) {
-        List<String> paths = changes.stream().filter(c -> c.unstaged() != null).map(FileChange::path).toList();
+        addToIndex(workTree, changes.stream().filter(c -> c.unstaged() != null).toList());
+    }
+
+    /**
+     * Puts the working tree state of {@code changes} into the index ({@code git add --all}). A rename in the
+     * working tree first takes its original out of the index: when the two names differ only in letter case,
+     * {@code git add} alone would keep the old name (on Windows both are the same file).
+     */
+    private void addToIndex(Path workTree, List<FileChange> changes) {
+        List<String> originals = changes.stream().filter(c -> c.unstaged() == ChangeType.RENAMED)
+                .map(FileChange::originalPath).toList();
+        if (!originals.isEmpty()) {
+            cli.run(workTree, List.of("--literal-pathspecs", "rm", "--cached", "-q",
+                    "--pathspec-from-file=-", "--pathspec-file-nul"), null, Map.of(), nulSeparated(originals));
+        }
+        List<String> paths = changes.stream().map(FileChange::path).toList();
         if (!paths.isEmpty()) {
             cli.run(workTree, List.of("--literal-pathspecs", "add", "--all",
                     "--pathspec-from-file=-", "--pathspec-file-nul"), null, Map.of(), nulSeparated(paths));
@@ -1793,17 +1810,25 @@ public final class DefaultGitService implements GitService {
     }
 
     /**
-     * What {@link #discard} runs: undo staged renames, restore the other files from HEAD. New files
+     * What {@link #discard} runs: undo renames, restore the other files from HEAD. A rename in the working tree
+     * is staged first, so that it is undone like a staged one also when the names differ only in letter case
+     * (there Git cannot bring back the original while the renamed file is in its place). New files
      * ({@link GitService#isNew}) are refused: discarding them would mean deleting them.
      */
     static List<DiscardStep> discardSteps(List<FileChange> changes) {
+        List<String> unstagedOriginals = new ArrayList<>();
+        List<String> unstagedMovedTo = new ArrayList<>();
         List<String> movedTo = new ArrayList<>();
         List<String> tracked = new ArrayList<>();
         for (FileChange change : changes) {
             if (GitService.isNew(change)) {
                 throw new IllegalArgumentException("A new file has no version to go back to: " + change.path());
             }
-            if (change.staged() == ChangeType.RENAMED) {
+            if (change.unstaged() == ChangeType.RENAMED) {
+                unstagedOriginals.add(change.originalPath());
+                unstagedMovedTo.add(change.path());
+            }
+            if (change.staged() == ChangeType.RENAMED || change.unstaged() == ChangeType.RENAMED) {
                 // Undo the move: drop the new path, bring the original back from HEAD (which has the content).
                 movedTo.add(change.path());
                 tracked.add(change.originalPath());
@@ -1812,6 +1837,10 @@ public final class DefaultGitService implements GitService {
             }
         }
         List<DiscardStep> steps = new ArrayList<>();
+        if (!unstagedOriginals.isEmpty()) {
+            steps.add(new DiscardStep(List.of("rm", "--cached", "-q"), unstagedOriginals, true));
+            steps.add(new DiscardStep(List.of("add", "--all"), unstagedMovedTo, true));
+        }
         if (!movedTo.isEmpty()) {
             steps.add(new DiscardStep(List.of("rm", "-f", "-q"), movedTo, true));
         }
@@ -1831,18 +1860,20 @@ public final class DefaultGitService implements GitService {
         }
         // Files whose change is only in the index (e.g. a staged deletion) are not in the working
         // tree any more and would make 'git add' fail; they are committed as staged.
-        List<String> toAdd = new ArrayList<>();
-        List<String> paths = new ArrayList<>();
+        List<FileChange> toAdd = new ArrayList<>();
+        Set<String> uniquePaths = new LinkedHashSet<>();
+        boolean originalOnDisk = false;
         for (FileChange change : changes) {
-            paths.addAll(change.paths()); // a rename is committed together with the deletion of its original
+            uniquePaths.addAll(change.paths()); // a rename is committed together with the deletion of its original
             if (change.unstaged() != null) {
-                toAdd.add(change.path());
+                toAdd.add(change);
+            }
+            if (change.originalPath() != null && Files.exists(workTree.resolve(change.originalPath()))) {
+                originalOnDisk = true;
             }
         }
-        if (!toAdd.isEmpty()) {
-            cli.run(workTree, List.of("--literal-pathspecs", "add", "--all",
-                    "--pathspec-from-file=-", "--pathspec-file-nul"), null, Map.of(), nulSeparated(toAdd));
-        }
+        List<String> paths = new ArrayList<>(uniquePaths);
+        addToIndex(workTree, toAdd);
         Map<String, String> environment = date == null ? Map.of() : Map.of(
                 "GIT_AUTHOR_DATE", gitDate(date, ZoneId.systemDefault()),
                 "GIT_COMMITTER_DATE", gitDate(date, ZoneId.systemDefault()));
@@ -1866,6 +1897,10 @@ public final class DefaultGitService implements GitService {
             List<String> args = new ArrayList<>(List.of("commit", "--only", "--file=-"));
             args.addAll(amendArgs);
             cli.run(workTree, args, null, environment, message);
+            return;
+        }
+        if (originalOnDisk) {
+            commitFromOwnIndex(workTree, paths, message, environment, amendArgs);
             return;
         }
         Path pathspecFile = null;
@@ -1895,6 +1930,66 @@ public final class DefaultGitService implements GitService {
                 }
             }
         }
+    }
+
+    /**
+     * Commits {@code paths} as they are in the index, and nothing else staged, through an index of its own (HEAD
+     * plus those paths). {@code git commit <paths>} cannot do it when the original path of a rename still names a
+     * file on disk: it reads every given path from the working tree, so with names that differ only in letter
+     * case (on Windows one file) the commit would get the file under both names, or fail.
+     */
+    private void commitFromOwnIndex(Path workTree, List<String> paths, String message,
+                                    Map<String, String> environment, List<String> amendArgs) {
+        Path gitDir = readRepository(workTree, r -> r.getDirectory().toPath());
+        Path index = gitDir.resolve("wingit-commit.index");
+        try {
+            Files.deleteIfExists(index);
+            Optional<WslPath> wsl = cli.wslLocation(workTree);
+            String indexArg = wsl.isEmpty() ? index.toAbsolutePath().toString()
+                    : WslPath.toLinux(index.toAbsolutePath().toString(), wsl.get().distro())
+                            .orElseThrow(() -> new GitException("Git folder of " + workTree + " is not in WSL"));
+            Map<String, String> ownIndex = new HashMap<>(environment);
+            ownIndex.put("GIT_INDEX_FILE", indexArg);
+            String entries = readRepository(workTree, r -> {
+                try {
+                    return indexInfo(r.readDirCache(), paths);
+                } catch (IOException e) {
+                    throw new GitException("Cannot read the index of " + workTree + ": " + e.getMessage(), e);
+                }
+            });
+            cli.run(workTree, List.of("read-tree", "HEAD"), null, ownIndex, null);
+            cli.run(workTree, List.of("update-index", "-z", "--index-info"), null, ownIndex, entries);
+            List<String> args = new ArrayList<>(List.of("commit", "--file=-"));
+            args.addAll(amendArgs);
+            cli.run(workTree, args, null, ownIndex, message);
+        } catch (IOException e) {
+            throw new GitException("Cannot prepare the commit: " + e.getMessage(), e);
+        } finally {
+            try {
+                Files.deleteIfExists(index);
+                Files.deleteIfExists(gitDir.resolve("wingit-commit.index.lock"));
+            } catch (IOException ignored) {
+                // left in the Git folder; the next such commit replaces it
+            }
+        }
+    }
+
+    /**
+     * Input of {@code git update-index -z --index-info}: each path as {@code index} has it, or its removal (mode 0)
+     * when the index does not have it.
+     */
+    static String indexInfo(DirCache index, List<String> paths) {
+        StringBuilder info = new StringBuilder();
+        for (String path : paths) {
+            DirCacheEntry entry = index.getEntry(path);
+            if (entry == null) {
+                info.append("0 ").append(ObjectId.zeroId().name());
+            } else {
+                info.append(Integer.toOctalString(entry.getRawMode())).append(' ').append(entry.getObjectId().name());
+            }
+            info.append('\t').append(path).append('\0');
+        }
+        return info.toString();
     }
 
     /** Local config key ({@code wingit.commitDate}) of the remembered commit date, an ISO-8601 instant. */

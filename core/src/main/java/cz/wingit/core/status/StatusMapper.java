@@ -12,7 +12,8 @@ import org.eclipse.jgit.api.Status;
 /**
  * Converts a JGit {@link Status} into {@link RepositoryStatus}: one entry per path,
  * combining its staged and unstaged change. Conflicts override other states. A staged rename
- * (see {@link StagedRenames}) becomes one entry at the new path instead of a deletion plus an addition.
+ * (see {@link StagedRenames}) becomes one entry at the new path instead of a deletion plus an addition; so does a
+ * rename in the working tree (see {@link WorkingTreeRenames}) instead of a deleted file plus an untracked one.
  */
 public final class StatusMapper {
 
@@ -25,6 +26,15 @@ public final class StatusMapper {
 
     /** @param renames staged renames, new path to original path */
     public static RepositoryStatus from(Status status, Map<String, String> renames) {
+        return from(status, renames, Map.of());
+    }
+
+    /**
+     * @param renames            staged renames, new path to original path
+     * @param workingTreeRenames renames in the working tree only, new path to original path
+     */
+    public static RepositoryStatus from(Status status, Map<String, String> renames,
+                                        Map<String, String> workingTreeRenames) {
         Map<String, ChangeType[]> byPath = new TreeMap<>();
 
         putStaged(byPath, status.getAdded(), ChangeType.ADDED);
@@ -52,6 +62,19 @@ public final class StatusMapper {
             } else {
                 removed[0] = null; // e.g. a new file created again at the old path: stays as untracked
             }
+        });
+
+        workingTreeRenames.forEach((newPath, oldPath) -> {
+            ChangeType[] added = byPath.get(newPath);
+            ChangeType[] removed = byPath.get(oldPath);
+            if (added == null || removed == null || originals.containsKey(newPath)
+                    || added[0] != null || added[1] != ChangeType.UNTRACKED
+                    || removed[0] != null || removed[1] != ChangeType.DELETED) {
+                return;
+            }
+            added[1] = ChangeType.RENAMED;
+            originals.put(newPath, oldPath);
+            byPath.remove(oldPath);
         });
 
         List<FileChange> changes = new ArrayList<>(byPath.size());

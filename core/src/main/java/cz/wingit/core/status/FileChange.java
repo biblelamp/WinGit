@@ -9,7 +9,8 @@ import java.util.Objects;
  * @param path         repository-relative path with {@code /} separators (as Git reports it)
  * @param staged       change recorded in the index relative to HEAD, or {@code null}
  * @param unstaged     change in the working tree relative to the index, or {@code null}
- * @param originalPath for a staged {@link ChangeType#RENAMED rename}, the path in HEAD; otherwise {@code null}
+ * @param originalPath for a {@link ChangeType#RENAMED rename}, the path it had: in HEAD for a staged one, in the
+ *                     index for one only in the working tree; otherwise {@code null}
  */
 public record FileChange(String path, ChangeType staged, ChangeType unstaged, String originalPath) {
 
@@ -18,11 +19,11 @@ public record FileChange(String path, ChangeType staged, ChangeType unstaged, St
         if (staged == null && unstaged == null) {
             throw new IllegalArgumentException("Unchanged file: " + path);
         }
-        if ((staged == ChangeType.RENAMED) != (originalPath != null)) {
-            throw new IllegalArgumentException("Original path must be given exactly for a staged rename: " + path);
+        if ((staged == ChangeType.RENAMED || unstaged == ChangeType.RENAMED) != (originalPath != null)) {
+            throw new IllegalArgumentException("Original path must be given exactly for a rename: " + path);
         }
-        if (unstaged == ChangeType.RENAMED) {
-            throw new IllegalArgumentException("Renames are only reported as staged: " + path);
+        if (unstaged == ChangeType.RENAMED && staged != null) {
+            throw new IllegalArgumentException("A rename in the working tree has nothing staged: " + path);
         }
     }
 
@@ -34,6 +35,19 @@ public record FileChange(String path, ChangeType staged, ChangeType unstaged, St
     /** A staged rename from {@code originalPath}, possibly changed again in the working tree. */
     public static FileChange renamed(String originalPath, String path, ChangeType unstaged) {
         return new FileChange(path, ChangeType.RENAMED, unstaged, Objects.requireNonNull(originalPath));
+    }
+
+    /**
+     * A file moved or renamed in the working tree only: {@code originalPath} is deleted there and {@code path} is
+     * not tracked yet. Git itself shows the two separately until both are staged.
+     */
+    public static FileChange renamedInWorkingTree(String originalPath, String path) {
+        return new FileChange(path, null, ChangeType.RENAMED, Objects.requireNonNull(originalPath));
+    }
+
+    /** The file at {@link #path()} is not tracked: an untracked file, or the new name of a rename in the working tree. */
+    public boolean untrackedFile() {
+        return unstaged == ChangeType.UNTRACKED || unstaged == ChangeType.RENAMED;
     }
 
     /** All paths this change touches: the original path of a rename first, then {@link #path()}. */

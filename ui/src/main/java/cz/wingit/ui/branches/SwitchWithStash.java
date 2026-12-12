@@ -84,7 +84,7 @@ final class SwitchWithStash {
         List<String> conflicts = changes.stream()
                 .filter(c -> c.staged() == ChangeType.CONFLICTED || c.unstaged() == ChangeType.CONFLICTED)
                 .map(FileChange::path).toList();
-        int untracked = (int) changes.stream().filter(c -> c.unstaged() == ChangeType.UNTRACKED).count();
+        int untracked = (int) changes.stream().filter(FileChange::untrackedFile).count();
         Optional<List<SwitchClash>> clashes = conflicts.isEmpty()
                 ? git.predictSwitchClashes(repo, branch, remote) : Optional.empty();
         return Optional.of(new Refusal(failure, changes.size(), untracked, conflicts, clashes));

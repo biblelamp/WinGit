@@ -72,6 +72,8 @@ a { color: var(--accent); }
 .brand { display: flex; align-items: center; gap: 10px; color: var(--text); text-decoration: none; font-weight: 600; font-size: 18px; }
 .brand img { width: 28px; height: 28px; }
 .nav { display: flex; gap: 18px; margin-left: auto; flex-wrap: wrap; }
+.nav a + a { position: relative; }
+.nav a + a::before { content: "\00B7"; content: "\00B7" / ""; position: absolute; left: -9px; transform: translateX(-50%); color: var(--text-muted); pointer-events: none; }
 .nav a { color: var(--text-muted); text-decoration: none; font-size: 15px; }
 .nav a:hover { color: var(--text); }
 .lang { display: flex; gap: 4px; font-size: 14px; }
@@ -149,6 +151,7 @@ footer .osa-badge img { display: block; width: auto; height: 20px; max-width: 10
   .step { grid-template-columns: 28px minmax(0, 1fr); gap: 12px; }
   .step-num { width: 28px; height: 28px; font-size: 14px; }
   .nav { margin-left: 0; width: 100%; order: 3; gap: 14px; }
+  .nav a + a::before { left: -7px; }
   .lang { margin-left: auto; }
 }
 
