@@ -35,6 +35,9 @@ WinGit is an early but working version, developed in the open at https://github.
 
 ### What's new in this version
 
+Version 0.6.6:
+- Fix: after the computer woke from sleep, WinGit could seem to hang for up to 10 minutes: the Pull, Push or Fetch window stayed open with a progress bar that did not move although Git had finished, and the panes could stay at "Reading…". The background fetch no longer uses a Swing timer, which kept the app from waking up after sleep
+
 Version 0.6.5:
 - A file renamed or moved in the working copy is one "Renamed" row in Files right away, as soon as WinGit recognises it (the same content, or a name that differs only in letter case), not a deleted file plus a new one. Stage, Commit and Discard handle both names together; Discard gives the file its old name back
 - Fix: renaming a file by letter case only (e.g. notes.txt to Notes.txt, or заметки.txt to Заметки.txt) can be committed: the commit has the new name only. Before, such a commit could get the file under both names, or fail, and Discard failed with "File exists"
@@ -253,6 +256,9 @@ WinGit — ранняя, но уже рабочая версия; разрабо
 
 ### Что нового в этой версии
 
+Версия 0.6.6:
+- Исправление: после выхода компьютера из спящего режима WinGit могла казаться зависшей на срок до 10 минут: окно «Забрать», «Отправить» или «Получить» оставалось открытым с остановившейся полосой прогресса, хотя Git уже закончил, а панели могли оставаться в состоянии «Чтение…». Фоновое получение изменений больше не использует таймер Swing, из-за которого приложение не «просыпалось» после сна
+
 Версия 0.6.5:
 - Файл, переименованный или перемещённый в рабочей копии, сразу показывается в «Файлах» одной строкой «Переименован», как только WinGit его узнаёт (то же содержимое или имя, отличающееся только регистром букв), а не удалённым файлом и новым. «В индекс», «Коммит» и «Откатить» действуют на оба имени вместе; «Откатить» возвращает файлу старое имя
 - Исправление: переименование файла только сменой регистра букв (например, notes.txt в Notes.txt или заметки.txt в Заметки.txt) можно закоммитить: в коммит попадает только новое имя. Раньше такой коммит мог получить файл под обоими именами или не пройти, а «Откатить» выдавало ошибку «File exists»
@@ -470,6 +476,9 @@ Požadavky: musí být nainstalován Git pro Windows (https://git-scm.com/downlo
 WinGit je raná, ale funkční verze, vyvíjená otevřeně na https://github.com/biblelamp/WinGit. Hlášení chyb, nápady i pull requesty jsou vítány.
 
 ### Co je nového v této verzi
+
+Verze 0.6.6:
+- Oprava: po probuzení počítače z režimu spánku mohl WinGit vypadat až 10 minut jako zamrzlý: okno Stáhnout, Odeslat nebo Načíst zůstalo otevřené s nehybným ukazatelem průběhu, přestože Git už skončil, a panely mohly zůstat ve stavu „Načítám…“. Načítání na pozadí už nepoužívá časovač Swing, kvůli kterému se aplikace po spánku „neprobudila“
 
 Verze 0.6.5:
 - Soubor přejmenovaný nebo přesunutý v pracovní kopii se v Souborech hned ukáže jako jeden řádek Přejmenován, jakmile ho WinGit pozná (stejný obsah nebo jméno lišící se jen velikostí písmen), ne jako smazaný soubor a nový. Do stage, Commit a Zahodit pracují s oběma jmény najednou; Zahodit vrátí souboru staré jméno

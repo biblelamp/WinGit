@@ -5,6 +5,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import javax.swing.SwingUtilities;
 
@@ -33,5 +36,24 @@ class AutoFetchTest {
             autoFetch.setInterval(Optional.empty());
             assertThat(autoFetch.isRunning()).isFalse();
         });
+    }
+
+    @Test
+    void periodicFetchAsksForTheRepositoriesOnTheEdt() throws Exception {
+        CountDownLatch asked = new CountDownLatch(2);
+        AtomicBoolean offEdt = new AtomicBoolean();
+        SwingUtilities.invokeAndWait(() -> {
+            AutoFetch autoFetch = new AutoFetch(new DefaultGitService(new GitCli()), () -> {
+                if (!SwingUtilities.isEventDispatchThread()) {
+                    offEdt.set(true);
+                }
+                asked.countDown();
+                return List.of();
+            }, path -> { });
+            autoFetch.setInterval(Optional.of(Duration.ofMillis(20)));
+            autoFetch.start();
+        });
+        assertThat(asked.await(5, TimeUnit.SECONDS)).isTrue();
+        assertThat(offEdt).isFalse();
     }
 }
