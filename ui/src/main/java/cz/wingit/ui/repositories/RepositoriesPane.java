@@ -26,6 +26,8 @@ import javax.swing.KeyStroke;
 import javax.swing.ListSelectionModel;
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
+import javax.swing.event.ListDataEvent;
+import javax.swing.event.ListDataListener;
 
 import cz.wingit.core.GitException;
 import cz.wingit.core.GitService;
@@ -120,6 +122,12 @@ public final class RepositoriesPane extends TitledPane {
         return entry != null ? Optional.of(entry.path()) : Optional.empty();
     }
 
+    /** The selected repository unless its folder is known to be missing (for actions that need the folder). */
+    public Optional<Path> selectedExistingRepository() {
+        RepositoryEntry entry = list.getSelectedValue();
+        return entry != null && !entry.missing() ? Optional.of(entry.path()) : Optional.empty();
+    }
+
     /**
      * Opens the selected repository (same as double-click / Enter). If its folder no longer exists,
      * it is marked as missing and the user is offered to remove it from the list. Call on the EDT.
@@ -149,6 +157,21 @@ public final class RepositoriesPane extends TitledPane {
         String name = path.getFileName() != null ? path.getFileName().toString() : path.toString();
         return Dialogs.confirm(SwingUtilities.getWindowAncestor(this), Messages.get("missingRepo.title"),
                 Messages.format("missingRepo.message", name, path));
+    }
+
+    /** Marks the repository at {@code index} missing, or no longer missing, as its folder is now. */
+    private void checkFolder(int index) {
+        RepositoryEntry entry = model.get(index);
+        boolean missing = !Files.isDirectory(entry.path());
+        if (entry.missing() != missing) {
+            model.set(index, entry.withMissing(missing));
+        }
+    }
+
+    /** Opens the context menu at the repository {@code index} as a right-click would (for tests). */
+    void prepareContextMenu(int index) {
+        list.setSelectedIndex(index);
+        checkFolder(index);
     }
 
     private void markMissing(int index) {
@@ -236,10 +259,26 @@ public final class RepositoriesPane extends TitledPane {
         }
     }
 
-    /** Notified (on the EDT) whenever the selection changes. */
+    /** Notified (on the EDT) whenever the selection changes, or a row changes (e.g. found missing). */
     public void addSelectionListener(Runnable listener) {
         list.addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) {
+                listener.run();
+            }
+        });
+        model.addListDataListener(new ListDataListener() {
+            @Override
+            public void intervalAdded(ListDataEvent e) {
+                // a new row is selected separately
+            }
+
+            @Override
+            public void intervalRemoved(ListDataEvent e) {
+                // the selection moves separately
+            }
+
+            @Override
+            public void contentsChanged(ListDataEvent e) {
                 listener.run();
             }
         });
@@ -272,6 +311,7 @@ public final class RepositoriesPane extends TitledPane {
                     return;
                 }
                 list.setSelectedIndex(index);
+                checkFolder(index); // deleted since the last refresh: the menu offers only what still makes sense
                 popup.show(list, e.getX(), e.getY());
             }
         });

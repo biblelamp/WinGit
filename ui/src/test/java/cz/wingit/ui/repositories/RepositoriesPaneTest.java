@@ -137,6 +137,50 @@ class RepositoriesPaneTest {
     }
 
     @Test
+    void folderActionsAreOffForARepositoryDeletedFromDisk() throws Exception {
+        Path kept = createRepo("kept");
+        Path deleted = createRepo("deleted");
+        RepositoryList list = RepositoryList.load(tempDir.resolve("deleted.txt"));
+        list.add(kept);
+        list.add(deleted);
+
+        AtomicReference<RepositoriesPane> pane = new AtomicReference<>();
+        AtomicReference<OpenRepositoryAction> folder = new AtomicReference<>();
+        AtomicReference<OpenRepositoryAction> terminal = new AtomicReference<>();
+        SwingUtilities.invokeAndWait(() -> {
+            pane.set(track(new RepositoriesPane(new DefaultGitService(new GitCli()), list)));
+            folder.set(OpenRepositoryAction.folder(pane.get()));
+            terminal.set(OpenRepositoryAction.terminal(pane.get()));
+        });
+        List<RepositoryEntry> entries = awaitLoaded(pane.get());
+        int index = entries.get(0).path().equals(deleted) ? 0 : 1;
+
+        SwingUtilities.invokeAndWait(() -> pane.get().prepareContextMenu(index));
+        assertThat(folder.get().isEnabled()).isTrue();
+        assertThat(terminal.get().isEnabled()).isTrue();
+
+        // deleted after the list was read: found when the context menu opens
+        deleteTree(deleted);
+        SwingUtilities.invokeAndWait(() -> pane.get().prepareContextMenu(index));
+        assertThat(pane.get().selectedRepository()).contains(deleted);
+        assertThat(pane.get().selectedExistingRepository()).isEmpty();
+        assertThat(folder.get().isEnabled()).isFalse();
+        assertThat(terminal.get().isEnabled()).isFalse();
+
+        SwingUtilities.invokeAndWait(() -> pane.get().prepareContextMenu(1 - index));
+        assertThat(folder.get().isEnabled()).isTrue();
+    }
+
+    private static void deleteTree(Path root) throws Exception {
+        try (java.util.stream.Stream<Path> paths = Files.walk(root)) {
+            for (Path path : paths.sorted(java.util.Comparator.reverseOrder()).collect(java.util.stream.Collectors.toList())) {
+                path.toFile().setWritable(true);
+                Files.delete(path);
+            }
+        }
+    }
+
+    @Test
     void missingFolderIsMarkedAndOfferedForRemoval() throws Exception {
         Path present = createRepo("present");
         Path gone = tempDir.resolve("gone");

@@ -13,7 +13,7 @@ import cz.wingit.ui.common.SystemShell;
 
 /**
  * "Open in Explorer" / "Open in Terminal" for the repository selected in the list. Enabled while a
- * repository is selected.
+ * repository whose folder exists is selected.
  */
 public final class OpenRepositoryAction extends AbstractAction {
 
@@ -42,12 +42,12 @@ public final class OpenRepositoryAction extends AbstractAction {
     }
 
     private void updateEnabled() {
-        setEnabled(pane.selectedRepository().isPresent());
+        setEnabled(pane.selectedExistingRepository().isPresent());
     }
 
     @Override
     public void actionPerformed(ActionEvent e) {
-        pane.selectedRepository().ifPresent(this::open);
+        pane.selectedExistingRepository().ifPresent(this::open);
     }
 
     private void open(Path repository) {

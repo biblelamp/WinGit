@@ -35,6 +35,9 @@ WinGit is an early but working version, developed in the open at https://github.
 
 ### What's new in this version
 
+Version 0.6.7:
+- Fix: for a repository whose folder was deleted from disk, Repository Settings, Open in Explorer and Open in Terminal are off (in the context menu of the repository list and in the Repository menu); Remove from List stays. The folder is checked again when the context menu opens
+
 Version 0.6.6:
 - Fix: after the computer woke from sleep, WinGit could seem to hang for up to 10 minutes: the Pull, Push or Fetch window stayed open with a progress bar that did not move although Git had finished, and the panes could stay at "Reading…". The background fetch no longer uses a Swing timer, which kept the app from waking up after sleep
 
@@ -256,6 +259,9 @@ WinGit — ранняя, но уже рабочая версия; разрабо
 
 ### Что нового в этой версии
 
+Версия 0.6.7:
+- Исправление: для репозитория, папка которого удалена с диска, пункты «Настройки репозитория», «Открыть в проводнике» и «Открыть в терминале» недоступны (в контекстном меню списка репозиториев и в меню «Репозиторий»); «Убрать из списка» остаётся. Папка проверяется заново при открытии контекстного меню
+
 Версия 0.6.6:
 - Исправление: после выхода компьютера из спящего режима WinGit могла казаться зависшей на срок до 10 минут: окно «Забрать», «Отправить» или «Получить» оставалось открытым с остановившейся полосой прогресса, хотя Git уже закончил, а панели могли оставаться в состоянии «Чтение…». Фоновое получение изменений больше не использует таймер Swing, из-за которого приложение не «просыпалось» после сна
 
@@ -476,6 +482,9 @@ Požadavky: musí být nainstalován Git pro Windows (https://git-scm.com/downlo
 WinGit je raná, ale funkční verze, vyvíjená otevřeně na https://github.com/biblelamp/WinGit. Hlášení chyb, nápady i pull requesty jsou vítány.
 
 ### Co je nového v této verzi
+
+Verze 0.6.7:
+- Oprava: u repozitáře, jehož složka byla smazána z disku, jsou Nastavení repozitáře, Otevřít v Průzkumníkovi a Otevřít v terminálu vypnuté (v kontextové nabídce seznamu repozitářů i v nabídce Repozitář); Odebrat ze seznamu zůstává. Složka se znovu ověří při otevření kontextové nabídky
 
 Verze 0.6.6:
 - Oprava: po probuzení počítače z režimu spánku mohl WinGit vypadat až 10 minut jako zamrzlý: okno Stáhnout, Odeslat nebo Načíst zůstalo otevřené s nehybným ukazatelem průběhu, přestože Git už skončil, a panely mohly zůstat ve stavu „Načítám…“. Načítání na pozadí už nepoužívá časovač Swing, kvůli kterému se aplikace po spánku „neprobudila“

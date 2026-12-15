@@ -15,7 +15,7 @@ import cz.wingit.ui.repositories.RepositoriesPane;
 
 /**
  * "Repository Settings…": settings of the repository selected in the list, stored in its own Git
- * configuration (URL of origin, SSH key). Enabled while a repository is selected.
+ * configuration (URL of origin, SSH key). Enabled while a repository whose folder exists is selected.
  */
 public final class RepositorySettingsAction extends AbstractAction {
 
@@ -40,7 +40,7 @@ public final class RepositorySettingsAction extends AbstractAction {
 
     @Override
     public void actionPerformed(ActionEvent e) {
-        pane.selectedRepository().ifPresent(path -> open(pane, path));
+        pane.selectedExistingRepository().ifPresent(path -> open(pane, path));
     }
 
     /** Opens the settings of {@code repository} over {@code owner}, e.g. from the commit dialog. */
@@ -56,6 +56,6 @@ public final class RepositorySettingsAction extends AbstractAction {
     }
 
     private void updateEnabled() {
-        setEnabled(pane.selectedRepository().isPresent());
+        setEnabled(pane.selectedExistingRepository().isPresent());
     }
 }
