@@ -2,11 +2,15 @@ package cz.wingit.ui.reposettings;
 
 import java.awt.BorderLayout;
 import java.awt.Component;
+import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
+import java.awt.GridLayout;
 import java.awt.Insets;
+import java.awt.Toolkit;
+import java.awt.datatransfer.StringSelection;
 import java.awt.Window;
 import java.awt.event.KeyEvent;
 import java.nio.file.Path;
@@ -23,12 +27,14 @@ import javax.swing.JComboBox;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JPasswordField;
 import javax.swing.JRadioButton;
 import javax.swing.JSeparator;
 import javax.swing.JTextField;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
+import javax.swing.Timer;
 import javax.swing.UIManager;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
@@ -39,6 +45,7 @@ import com.formdev.flatlaf.util.UIScale;
 import cz.wingit.core.GitIdentity;
 import cz.wingit.core.GitService;
 import cz.wingit.core.RepositoryIdentity;
+import cz.wingit.core.remote.Credentials;
 import cz.wingit.core.remote.RemoteUrls;
 import cz.wingit.core.remote.SshCommand;
 import cz.wingit.core.text.TextDecoding;
@@ -49,8 +56,9 @@ import cz.wingit.ui.common.WillRunLine;
 import cz.wingit.ui.common.SshKeyField;
 
 /**
- * Settings of one repository: the Git user its commits get, the URL of {@code origin} and the SSH
- * key used for its remotes ({@code core.sshCommand}). The current values are read and the new ones written
+ * Settings of one repository: the Git user its commits get, the URL of {@code origin} (with the sign-in
+ * saved for it, which can be shown, copied or forgotten) and the SSH key used for its remotes
+ * ({@code core.sshCommand}). The current values are read and the new ones written
  * off the EDT; only what the user changed is written.
  */
 final class RepositorySettingsDialog extends JDialog {
@@ -71,6 +79,19 @@ final class RepositorySettingsDialog extends JDialog {
     private final JTextField urlField = new JTextField(36);
     private final JLabel urlNote = new JLabel(" ");
     private final JButton removeButton = new JButton(Messages.get("repoSettings.remote.remove"));
+    /** The sign-in saved for an HTTPS origin (Git's credential helper); hidden for other URLs. */
+    private final JLabel loginLabel = new JLabel(Messages.get("repoSettings.login"));
+    private final JPanel loginRow = new JPanel(new BorderLayout(UIScale.scale(6), 0));
+    private final JLabel loginUser = new JLabel();
+    private final JPasswordField passwordField = new JPasswordField(12);
+    private final JButton showButton = new JButton(Messages.get("repoSettings.login.show"));
+    private final JButton copyButton = new JButton(Messages.get("repoSettings.login.copy"));
+    private final JButton forgetButton = new JButton(Messages.get("repoSettings.login.forget"));
+    private final char echoChar = passwordField.getEchoChar();
+    /** The URL whose sign-in is shown; {@code null}: none. */
+    private transient String loginUrl;
+    /** The saved sign-in shown; {@code null}: none (yet). */
+    private transient Credentials login;
     private final JRadioButton inheritButton = new JRadioButton(Messages.get("repoSettings.ssh.inherit"));
     private final JRadioButton ownButton = new JRadioButton(Messages.get("repoSettings.ssh.own"));
     private final SshKeyField keyField = new SshKeyField(Messages.get("repoSettings.ssh.key.placeholder"));
@@ -175,6 +196,9 @@ final class RepositorySettingsDialog extends JDialog {
 
         okButton.addActionListener(e -> accept());
         removeButton.addActionListener(e -> removeRemote());
+        showButton.addActionListener(e -> togglePassword());
+        copyButton.addActionListener(e -> copyPassword());
+        forgetButton.addActionListener(e -> forgetLogin());
         trustButton.addActionListener(e -> forgetTrust());
         getRootPane().setDefaultButton(okButton);
         getRootPane().registerKeyboardAction(e -> dispose(),
@@ -225,6 +249,7 @@ final class RepositorySettingsDialog extends JDialog {
         urlRow.add(removeButton, BorderLayout.EAST);
         form.add(urlRow, c);
         addNote(form, c, 7, urlNote, 4);
+        createLoginRow(form, c, 8);
 
         addSection(form, c, 9, Messages.get("settings.pull.header"), false);
         addRow(form, c, 10, "settings.pull.mode", pullBox);
@@ -274,6 +299,49 @@ final class RepositorySettingsDialog extends JDialog {
         form.add(trustRow, c);
         showTrust(false);
         return form;
+    }
+
+    /** "Saved sign-in: user [••••] Show Copy Forget…" under the URL of origin. */
+    private void createLoginRow(JPanel form, GridBagConstraints c, int row) {
+        passwordField.setEditable(false);
+        passwordField.setToolTipText(Messages.get("repoSettings.login.tooltip"));
+        loginUser.setToolTipText(Messages.get("repoSettings.login.tooltip"));
+        sameWidth(showButton, "repoSettings.login.show", "repoSettings.login.hide");
+        sameWidth(copyButton, "repoSettings.login.copy", "repoSettings.login.copied");
+        JPanel buttons = new JPanel(new GridLayout(1, 0, UIScale.scale(6), 0));
+        buttons.add(showButton);
+        buttons.add(copyButton);
+        buttons.add(forgetButton);
+        loginRow.add(loginUser, BorderLayout.WEST);
+        loginRow.add(passwordField, BorderLayout.CENTER);
+        loginRow.add(buttons, BorderLayout.EAST);
+        loginLabel.setLabelFor(passwordField);
+        c.gridx = 0;
+        c.gridy = row;
+        c.gridwidth = 1;
+        c.fill = GridBagConstraints.NONE;
+        c.weightx = 0;
+        c.insets = new Insets(8, 0, 0, 8);
+        form.add(loginLabel, c);
+        c.gridx = 1;
+        c.fill = GridBagConstraints.HORIZONTAL;
+        c.weightx = 1;
+        c.insets = new Insets(8, 0, 0, 0);
+        form.add(loginRow, c);
+        setLoginVisible(false);
+        showLogin(null, " ");
+    }
+
+    /** Keeps {@code button} as wide as its widest text, so it does not jump when the text changes. */
+    private static void sameWidth(JButton button, String... keys) {
+        String text = button.getText();
+        int width = 0;
+        for (String key : keys) {
+            button.setText(Messages.get(key));
+            width = Math.max(width, button.getPreferredSize().width);
+        }
+        button.setText(text);
+        button.setPreferredSize(new Dimension(width, button.getPreferredSize().height));
     }
 
     private static void addRow(JPanel form, GridBagConstraints c, int row, String labelKey, JComponent field) {
@@ -366,6 +434,7 @@ final class RepositorySettingsDialog extends JDialog {
                     Current current = get();
                     showIdentity(current.identity(), current.global());
                     show(current.url(), current.sshCommand());
+                    readLogin(current.url());
                     showPull(current.globalPull(), current.ownPull());
                     showEncoding(current.encoding());
                     showTrust(current.trusted());
@@ -530,11 +599,143 @@ final class RepositorySettingsDialog extends JDialog {
                     readUrl = null;
                     urlField.setText("");
                     updateUrlNote();
+                    loginUrl = null;
+                    showLogin(null, " ");
+                    setLoginVisible(false);
+                    pack();
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                 } catch (ExecutionException e) {
                     removeButton.setEnabled(true);
                     header.showError(Messages.format("repoSettings.remote.remove.error",
+                            Dialogs.describe(e.getCause())));
+                }
+            }
+        }.execute();
+    }
+
+    /**
+     * Reads in the background what the credential helper saved for {@code url} (only for HTTPS: other
+     * URLs sign in without a password). Not for a repository whose own settings name programs and that the
+     * user does not trust: reading would run them.
+     */
+    private void readLogin(String url) {
+        loginUrl = url;
+        boolean https = url != null && RemoteUrls.transport(url) == RemoteUrls.Transport.HTTPS;
+        setLoginVisible(https);
+        if (!https) {
+            pack();
+            return;
+        }
+        showLogin(null, Messages.get("settings.git.loading"));
+        pack();
+        new SwingWorker<Optional<Credentials>, Void>() {
+            private boolean untrusted;
+
+            @Override
+            protected Optional<Credentials> doInBackground() {
+                untrusted = !git.untrustedCommandSettings(repository).isEmpty();
+                return untrusted ? Optional.empty() : git.storedCredentials(repository, url);
+            }
+
+            @Override
+            protected void done() {
+                if (!url.equals(loginUrl)) {
+                    return; // origin removed meanwhile
+                }
+                try {
+                    Optional<Credentials> found = get();
+                    showLogin(found.orElse(null),
+                            Messages.get(untrusted ? "repoSettings.login.untrusted" : "repoSettings.login.none"));
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                } catch (ExecutionException e) {
+                    showLogin(null, Messages.format("repoSettings.login.error", Dialogs.describe(e.getCause())));
+                }
+            }
+        }.execute();
+    }
+
+    private void setLoginVisible(boolean visible) {
+        loginLabel.setVisible(visible);
+        loginRow.setVisible(visible);
+    }
+
+    /**
+     * Shows {@code found} with the password hidden, or (with {@code null}) {@code status} in the empty
+     * field, e.g. that nothing is saved.
+     */
+    void showLogin(Credentials found, String status) {
+        login = found;
+        String user = found == null ? "" : found.username();
+        loginUser.setText(user);
+        loginUser.setVisible(!user.isEmpty());
+        passwordField.setText(found == null ? "" : found.password());
+        passwordField.setCaretPosition(0);
+        passwordField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, found == null ? status : null);
+        passwordField.setEchoChar(echoChar);
+        showButton.setText(Messages.get("repoSettings.login.show"));
+        showButton.setEnabled(found != null);
+        copyButton.setEnabled(found != null);
+        forgetButton.setEnabled(found != null);
+    }
+
+    /** "Show" / "Hide": the password in plain text until hidden again or the dialog closes. */
+    private void togglePassword() {
+        boolean shown = isPasswordShown();
+        passwordField.setEchoChar(shown ? echoChar : (char) 0);
+        showButton.setText(Messages.get(shown ? "repoSettings.login.show" : "repoSettings.login.hide"));
+    }
+
+    boolean isPasswordShown() {
+        return passwordField.getEchoChar() == 0;
+    }
+
+    /** "Copy": the password to the clipboard without showing it; the button says so for a moment. */
+    private void copyPassword() {
+        if (login == null) {
+            return;
+        }
+        Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(login.password()), null);
+        copyButton.setText(Messages.get("repoSettings.login.copied"));
+        Timer reset = new Timer(1500, e -> copyButton.setText(Messages.get("repoSettings.login.copy")));
+        reset.setRepeats(false);
+        reset.start();
+    }
+
+    /** "Forget…": after a confirmation, removes the saved sign-in at once (not on OK). */
+    private void forgetLogin() {
+        Credentials stored = login;
+        String url = loginUrl;
+        if (stored == null || url == null) {
+            return;
+        }
+        String message = stored.username().isEmpty()
+                ? Messages.format("repoSettings.login.forget.confirmNoUser", url)
+                : Messages.format("repoSettings.login.forget.confirm", stored.username(), url);
+        if (!Dialogs.confirmWarning(this, Messages.get("repoSettings.login.forget.title"), Dialogs.wrapped(message))) {
+            return;
+        }
+        forgetButton.setEnabled(false);
+        new SwingWorker<Void, Void>() {
+            @Override
+            protected Void doInBackground() {
+                git.forgetCredentials(repository, url, stored);
+                return null;
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    get();
+                    if (url.equals(loginUrl)) {
+                        showLogin(null, Messages.get("repoSettings.login.none"));
+                    }
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                } catch (ExecutionException e) {
+                    forgetButton.setEnabled(true);
+                    header.showError(Messages.format("repoSettings.login.forget.error",
                             Dialogs.describe(e.getCause())));
                 }
             }
@@ -588,6 +789,26 @@ final class RepositorySettingsDialog extends JDialog {
 
     JButton removeButton() {
         return removeButton;
+    }
+
+    JPasswordField passwordField() {
+        return passwordField;
+    }
+
+    JLabel loginUser() {
+        return loginUser;
+    }
+
+    JButton showButton() {
+        return showButton;
+    }
+
+    JButton copyButton() {
+        return copyButton;
+    }
+
+    JButton forgetButton() {
+        return forgetButton;
     }
 
     /** The URL OK writes, or empty if it stays as it is. */

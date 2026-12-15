@@ -2423,6 +2423,56 @@ public final class DefaultGitService implements GitService {
         cli.run(workTree, List.of("credential", "approve"), null, Map.of(), input);
     }
 
+    @Override
+    public Optional<Credentials> storedCredentials(Path workTree, String url) {
+        checkHelperTrusted(workTree);
+        GitResult result;
+        try {
+            result = cli.run(workTree, List.of("credential", "fill"), null, noPromptEnvironment(),
+                    "url=" + singleLine(url) + "\n\n");
+        } catch (GitCommandException e) {
+            return Optional.empty(); // nothing stored: Git wanted to ask, which is switched off
+        }
+        String username = null;
+        String password = null;
+        for (String line : result.stdout().split("\n")) {
+            if (line.startsWith("username=")) {
+                username = line.substring("username=".length()).strip();
+            } else if (line.startsWith("password=")) {
+                password = line.substring("password=".length()).replace("\r", "");
+            }
+        }
+        return password == null || password.isEmpty() ? Optional.empty()
+                : Optional.of(new Credentials(username == null ? "" : username, password));
+    }
+
+    @Override
+    public void forgetCredentials(Path workTree, String url, Credentials stored) {
+        checkHelperTrusted(workTree);
+        String input = "url=" + singleLine(url) + "\n"
+                + (stored.username().isEmpty() ? "" : "username=" + singleLine(stored.username()) + "\n")
+                + "password=" + singleLine(stored.password()) + "\n\n";
+        cli.run(workTree, List.of("credential", "reject"), null, noPromptEnvironment(), input);
+    }
+
+    /**
+     * For reading saved credentials only: Git Credential Manager shows no window, and Git runs no askpass
+     * program (an empty {@code GIT_ASKPASS} also hides {@code core.askPass} and {@code SSH_ASKPASS}); the
+     * terminal prompt is off anyway.
+     */
+    private static Map<String, String> noPromptEnvironment() {
+        Map<String, String> environment = new HashMap<>(AskPass.storedOnlyEnvironment());
+        environment.put("GIT_ASKPASS", "");
+        return environment;
+    }
+
+    /** A credential helper named by the repository's own settings runs only in a trusted repository. */
+    private void checkHelperTrusted(Path workTree) {
+        if (!trusted.isTrusted(workTree) && !readRepository(workTree, CommandSettings::find).isEmpty()) {
+            throw new GitException("The repository's own settings name programs; trust it first");
+        }
+    }
+
     /** {@code https://host[:port]} of an HTTP(S) URL (without user and path), or {@code null}. */
     static String credentialOrigin(String url) {
         try {

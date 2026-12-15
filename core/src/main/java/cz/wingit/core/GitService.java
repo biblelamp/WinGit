@@ -1019,4 +1019,23 @@ public interface GitService {
      * choose between several saved accounts of one host on its own).
      */
     void storeCredentials(Path workTree, String url, Credentials credentials);
+
+    /**
+     * The user name and password (or token) the configured credential helper (normally Git Credential
+     * Manager) holds for {@code url}, via {@code git credential fill}; empty if it holds none. Never asks:
+     * no window of the helper, no prompt. The output of {@code git credential} is not shown in the command
+     * log.
+     *
+     * @throws GitException if the repository's own settings name programs (e.g. a {@code credential.helper})
+     *                      and the user does not trust it ({@link #untrustedCommandSettings})
+     */
+    Optional<Credentials> storedCredentials(Path workTree, String url);
+
+    /**
+     * Removes {@code stored} (as {@link #storedCredentials} returned it) for {@code url} from the credential
+     * helper via {@code git credential reject}; Git asks again at the next sign-in.
+     *
+     * @throws GitException as {@link #storedCredentials}
+     */
+    void forgetCredentials(Path workTree, String url, Credentials stored);
 }

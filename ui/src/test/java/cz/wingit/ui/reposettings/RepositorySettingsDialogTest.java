@@ -22,6 +22,7 @@ import cz.wingit.core.DefaultGitService;
 import cz.wingit.core.GitIdentity;
 import cz.wingit.core.RepositoryIdentity;
 import cz.wingit.core.cli.GitCli;
+import cz.wingit.core.remote.Credentials;
 import cz.wingit.core.remote.RemoteUrls;
 import cz.wingit.core.remote.SshCommand;
 import cz.wingit.ui.Messages;
@@ -201,6 +202,37 @@ class RepositorySettingsDialogTest {
             assertThat(dialog.identityChanged()).isFalse();
             dialog.nameField().setText("");
             assertThat(dialog.identityChanged()).isTrue();
+            dialog.dispose();
+        });
+    }
+
+    @Test
+    void savedSignInIsHiddenUntilShownAndItsButtonsNeedOne() throws Exception {
+        onEdt(() -> {
+            dialog = new RepositorySettingsDialog(null, new DefaultGitService(new GitCli()), repo, Optional.empty());
+            dialog.showLogin(null, Messages.get("repoSettings.login.none"));
+            assertThat(dialog.passwordField().getPassword()).isEmpty();
+            assertThat(dialog.passwordField().getClientProperty(FlatClientProperties.PLACEHOLDER_TEXT))
+                    .isEqualTo(Messages.get("repoSettings.login.none"));
+            assertThat(dialog.showButton().isEnabled()).isFalse();
+            assertThat(dialog.copyButton().isEnabled()).isFalse();
+            assertThat(dialog.forgetButton().isEnabled()).isFalse();
+
+            dialog.showLogin(new Credentials("octo", "glpat-token"), " ");
+            assertThat(dialog.loginUser().getText()).isEqualTo("octo");
+            assertThat(new String(dialog.passwordField().getPassword())).isEqualTo("glpat-token");
+            assertThat(dialog.isPasswordShown()).isFalse();
+            assertThat(dialog.forgetButton().isEnabled()).isTrue();
+
+            dialog.showButton().doClick();
+            assertThat(dialog.isPasswordShown()).isTrue();
+            assertThat(dialog.showButton().getText()).isEqualTo(Messages.get("repoSettings.login.hide"));
+            dialog.showButton().doClick();
+            assertThat(dialog.isPasswordShown()).isFalse();
+
+            dialog.showButton().doClick();
+            dialog.showLogin(new Credentials("other", "x"), " "); // another sign-in starts hidden again
+            assertThat(dialog.isPasswordShown()).isFalse();
             dialog.dispose();
         });
     }

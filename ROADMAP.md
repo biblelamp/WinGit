@@ -13,16 +13,20 @@ clarity for Git newcomers first, power-user features second.
 - Panes: files, branches, history with commit graph, diff. The window title shows the
   repository name and folder and the WinGit version.
 - Working tree: stage / unstage / discard whole files, commit; renamed files are shown as
-  renames (the old name in the tooltip). The Files list shows in its
-  title how many files it lists (after the filter), an "i" icon explains what it contains, an
-  empty list says "No changed files"; a file can be shown in Explorer or, if it holds text,
-  opened in an editor (0.6.2; never run): WinGit's own (a window per file with syntax
-  highlighting, line numbers, undo, search, a status line; the encoding, byte order mark and
-  line endings are kept, also mixed ones) or a program chosen in Settings; new files can be
-  ignored from the context menu (by name, extension or folder, added to `.gitignore`).
-- Discard (0.6.4): only for changed files; new ones (untracked or only added to the index) among
-  the selected are left out, and with only new files selected it is off: a new file has no
-  version to go back to, so discarding it would delete it; Unstage or Delete are for that. On the toolbar Discard is set apart from Unstage; its confirmation defaults to No.
+  renames (the old name in the tooltip). A long path in the Folder column (Files, the Commit
+  window, the History window) loses its middle, not its end: files of the same name in
+  different folders can be told apart, the whole path is in the tooltip (0.6.7). The Files
+  list shows in its title how many files it lists (after the filter), an "i" icon explains
+  what it contains, an empty list says "No changed files"; a file can be shown in Explorer
+  or, if it holds text, opened in an editor (0.6.2; never run): WinGit's own (a window per
+  file with syntax highlighting, line numbers, undo, search, a status line; the encoding,
+  byte order mark and line endings are kept, also mixed ones) or a program chosen in
+  Settings; new files can be ignored from the context menu (by name, extension or folder,
+  added to `.gitignore`).
+- Discard (0.6.4): only for changed files; new ones (untracked or only added to the index)
+  among the selected are left out, and with only new files selected it is off: a new file
+  has no version to go back to, so discarding it would delete it; Unstage or Delete are for
+  that. On the toolbar Discard is set apart from Unstage; its confirmation defaults to No.
 - Commit dialog: an unfinished message is kept as a draft per repository and offered
   again (cleared after the commit); the Git user (name and e-mail) of the commit is shown;
   a custom commit date can be set (remembered per repository).
@@ -87,7 +91,8 @@ clarity for Git newcomers first, power-user features second.
   for one and saves it globally.
 - Repository Settings: the Git user for commits of the repository (editable), the origin
   URL (change, add or remove; removing asks first, 0.6.2) with a hint how WinGit signs in
-  (SSH key, or user name and token), an own SSH key of the repository, the encoding of text
+  (SSH key, or user name and token), the sign-in saved for an HTTPS origin (show, copy or forget
+  the password or token, 0.6.7), an own SSH key of the repository, the encoding of text
   files that are not UTF-8 (0.6.3: `gui.encoding`, used by the diff and the built-in editor;
   the diff is read again after OK).
 - Clear explanations of SSH errors and failed sign-ins, with what to do.

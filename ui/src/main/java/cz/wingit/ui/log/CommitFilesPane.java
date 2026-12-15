@@ -32,6 +32,7 @@ import cz.wingit.ui.common.Icons;
 import cz.wingit.ui.common.PlaceholderTable;
 import cz.wingit.ui.common.TitledPane;
 import cz.wingit.ui.files.FileChangeTableModel;
+import cz.wingit.ui.files.FolderCellRenderer;
 
 /** Files changed by a commit (the log window, recover lost work): name with a status icon, change, folder. One file can be selected. */
 public final class CommitFilesPane extends TitledPane {
@@ -60,6 +61,7 @@ public final class CommitFilesPane extends TitledPane {
         table.getColumnModel().getColumn(FilesModel.STATUS).setPreferredWidth(UIScale.scale(90));
         table.getColumnModel().getColumn(FilesModel.FOLDER).setPreferredWidth(UIScale.scale(220));
         table.getColumnModel().getColumn(FilesModel.NAME).setCellRenderer(new NameRenderer(model));
+        table.getColumnModel().getColumn(FilesModel.FOLDER).setCellRenderer(new FolderCellRenderer());
         showMessage(Messages.get("log.files.placeholder"));
     }
 

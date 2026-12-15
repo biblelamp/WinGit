@@ -407,6 +407,7 @@ public final class FilesPane extends TitledPane {
         table.getColumnModel().getColumn(FileChangeTableModel.NAME).setPreferredWidth(UIScale.scale(300));
         table.getColumnModel().getColumn(FileChangeTableModel.STATUS).setPreferredWidth(UIScale.scale(160));
         table.getColumnModel().getColumn(FileChangeTableModel.FOLDER).setPreferredWidth(UIScale.scale(400));
+        table.getColumnModel().getColumn(FileChangeTableModel.FOLDER).setCellRenderer(new FolderCellRenderer());
     }
 
     private void configureFilter() {

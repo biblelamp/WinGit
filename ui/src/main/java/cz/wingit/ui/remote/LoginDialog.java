@@ -26,6 +26,8 @@ import javax.swing.SwingUtilities;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 
+import com.formdev.flatlaf.FlatClientProperties;
+
 import cz.wingit.core.remote.Credentials;
 import cz.wingit.ui.Messages;
 import cz.wingit.ui.common.DialogHeader;
@@ -71,6 +73,7 @@ final class LoginDialog extends JDialog {
         };
         usernameField.getDocument().addDocumentListener(validate);
         passwordField.getDocument().addDocumentListener(validate);
+        showRevealButton(passwordField);
         updateButton();
 
         signInButton.addActionListener(e -> accept());
@@ -190,6 +193,11 @@ final class LoginDialog extends JDialog {
     // For tests.
     JTextField usernameField() {
         return usernameField;
+    }
+
+    /** An eye inside the field shows the password or token as typed (a pasted token is easy to get wrong). */
+    static void showRevealButton(JPasswordField field) {
+        field.putClientProperty(FlatClientProperties.STYLE, "showRevealButton: true");
     }
 
     JPasswordField passwordField() {

@@ -58,6 +58,7 @@ import cz.wingit.core.status.FileChange;
 import cz.wingit.ui.Messages;
 import cz.wingit.ui.common.Dialogs;
 import cz.wingit.ui.common.Icons;
+import cz.wingit.ui.files.FolderCellRenderer;
 import cz.wingit.ui.tags.TagNameCheck;
 
 /**
@@ -278,6 +279,7 @@ final class CommitDialog extends JDialog {
         table.getColumnModel().getColumn(CommitFileTableModel.NAME).setPreferredWidth(UIScale.scale(220));
         table.getColumnModel().getColumn(CommitFileTableModel.STATUS).setPreferredWidth(UIScale.scale(140));
         table.getColumnModel().getColumn(CommitFileTableModel.FOLDER).setPreferredWidth(UIScale.scale(280));
+        table.getColumnModel().getColumn(CommitFileTableModel.FOLDER).setCellRenderer(new FolderCellRenderer());
         // Space toggles all selected rows (JTable alone toggles only the lead row).
         table.getInputMap(JComponent.WHEN_FOCUSED).put(KeyStroke.getKeyStroke(KeyEvent.VK_SPACE, 0), "toggleIncluded");
         table.getActionMap().put("toggleIncluded", new AbstractAction() {

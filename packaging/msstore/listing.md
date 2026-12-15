@@ -36,7 +36,9 @@ WinGit is an early but working version, developed in the open at https://github.
 ### What's new in this version
 
 Version 0.6.7:
+- Repository Settings show the sign-in saved for an HTTPS server: the user name and the password or token, hidden until you click Show. Copy puts it on the clipboard without showing it; Forget removes it from the credential store (e.g. an expired token), and Git asks for it again at the next Fetch, Pull or Push. Never read for a repository you have not trusted. In the sign-in window, an eye in the password field shows the typed or pasted password or token
 - Fix: for a repository whose folder was deleted from disk, Repository Settings, Open in Explorer and Open in Terminal are off (in the context menu of the repository list and in the Repository menu); Remove from List stays. The folder is checked again when the context menu opens
+- Fix: a long path in the Folder column of a file list (Files, the Commit window, the History window) loses its middle, not its end, so files of the same name in different folders can be told apart; the tooltip shows the whole path
 
 Version 0.6.6:
 - Fix: after the computer woke from sleep, WinGit could seem to hang for up to 10 minutes: the Pull, Push or Fetch window stayed open with a progress bar that did not move although Git had finished, and the panes could stay at "Reading…". The background fetch no longer uses a Swing timer, which kept the app from waking up after sleep
@@ -260,7 +262,9 @@ WinGit — ранняя, но уже рабочая версия; разрабо
 ### Что нового в этой версии
 
 Версия 0.6.7:
+- В настройках репозитория виден вход, сохранённый для HTTPS-сервера: логин и пароль или токен, скрытый, пока не нажать «Показать». «Копировать» кладёт его в буфер обмена, не показывая; «Забыть» удаляет его из хранилища учётных данных (например, просроченный токен), и Git спросит его снова при следующем «Получить», «Забрать» или «Отправить». Для репозитория без доверия не читается. В окне входа значок-глаз в поле пароля показывает введённый или вставленный пароль или токен
 - Исправление: для репозитория, папка которого удалена с диска, пункты «Настройки репозитория», «Открыть в проводнике» и «Открыть в терминале» недоступны (в контекстном меню списка репозиториев и в меню «Репозиторий»); «Убрать из списка» остаётся. Папка проверяется заново при открытии контекстного меню
+- Исправление: длинный путь в колонке «Папка» списков файлов («Файлы», окно коммита, окно истории) сокращается в середине, а не в конце, поэтому файлы с одинаковым именем в разных папках различимы; подсказка показывает путь целиком
 
 Версия 0.6.6:
 - Исправление: после выхода компьютера из спящего режима WinGit могла казаться зависшей на срок до 10 минут: окно «Забрать», «Отправить» или «Получить» оставалось открытым с остановившейся полосой прогресса, хотя Git уже закончил, а панели могли оставаться в состоянии «Чтение…». Фоновое получение изменений больше не использует таймер Swing, из-за которого приложение не «просыпалось» после сна
@@ -484,7 +488,9 @@ WinGit je raná, ale funkční verze, vyvíjená otevřeně na https://github.co
 ### Co je nového v této verzi
 
 Verze 0.6.7:
+- Nastavení repozitáře ukazují přihlášení uložené pro HTTPS server: jméno a heslo nebo token, skryté, dokud nekliknete na Zobrazit. Kopírovat ho vloží do schránky, aniž by se ukázal; Zapomenout ho odstraní z úložiště přihlašovacích údajů (např. prošlý token) a Git se na něj znovu zeptá při příštím Načíst, Stáhnout nebo Odeslat. U repozitáře, kterému nedůvěřujete, se nečte. V okně přihlášení ukáže ikona oka v poli hesla zadané nebo vložené heslo či token
 - Oprava: u repozitáře, jehož složka byla smazána z disku, jsou Nastavení repozitáře, Otevřít v Průzkumníkovi a Otevřít v terminálu vypnuté (v kontextové nabídce seznamu repozitářů i v nabídce Repozitář); Odebrat ze seznamu zůstává. Složka se znovu ověří při otevření kontextové nabídky
+- Oprava: dlouhá cesta ve sloupci Složka seznamů souborů (Soubory, okno commitu, okno historie) se zkracuje uprostřed, ne na konci, takže soubory stejného jména v různých složkách jdou rozlišit; nápověda ukazuje celou cestu
 
 Verze 0.6.6:
 - Oprava: po probuzení počítače z režimu spánku mohl WinGit vypadat až 10 minut jako zamrzlý: okno Stáhnout, Odeslat nebo Načíst zůstalo otevřené s nehybným ukazatelem průběhu, přestože Git už skončil, a panely mohly zůstat ve stavu „Načítám…“. Načítání na pozadí už nepoužívá časovač Swing, kvůli kterému se aplikace po spánku „neprobudila“
