@@ -89,7 +89,7 @@ final class RepositoryCellRenderer extends DefaultListCellRenderer {
         return this;
     }
 
-    private static String countText(int count) {
+    static String countText(int count) {
         return count >= RepositoriesPane.MAX_UNPUSHED ? (RepositoriesPane.MAX_UNPUSHED - 1) + "+" : Integer.toString(count);
     }
 

@@ -78,7 +78,7 @@ class GraphMessageRendererTest {
 
         assertThat(messages.getTableCellRendererComponent(table, "Local", false, false, 0, 0).getFont().isBold())
                 .isTrue();
-        assertThat(messages.getToolTipText()).isEqualTo("ccccccc  Local  (not pushed yet)");
+        assertThat(messages.getToolTipText()).isEqualTo("ccccccc  Local  (not in the branch on the server yet)");
         BufferedImage image = paint(messages);
         int laneX = 4 + 7;
         Color background = new Color(image.getRGB(image.getWidth() - 1, 0));
@@ -90,7 +90,7 @@ class GraphMessageRendererTest {
         assertThat(columnColors(image, laneX, ROW_HEIGHT / 2 + 6, ROW_HEIGHT))
                 .contains(GraphMessageRenderer.UNPUSHED_COLOR, background);
         assertThat(texts.getTableCellRendererComponent(table, "T", false, false, 0, 1).getFont().isBold()).isTrue();
-        assertThat(texts.getToolTipText()).isEqualTo("Not pushed yet");
+        assertThat(texts.getToolTipText()).isEqualTo("Not in the branch on the server yet: Push sends it");
 
         assertThat(messages.getTableCellRendererComponent(table, "Pushed", false, false, 1, 0).getFont().isBold())
                 .isFalse();

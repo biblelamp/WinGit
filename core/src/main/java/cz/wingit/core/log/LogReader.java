@@ -26,7 +26,8 @@ import org.eclipse.jgit.revwalk.RevWalk;
  * (the whole history is never loaded), together with the branch/tag labels of each commit.
  * <p>
  * Commits are ordered by commit time, newest first (streamed; a topological sort would have to
- * read the whole history first). Commits not yet on any remote-tracking branch are marked as unpushed.
+ * read the whole history first). Commits a push of the current branch would send are marked as unpushed
+ * ({@link #toPush}).
  * The commits of the current branch's upstream that the branch does not have yet (fetched, not
  * pulled) are included too and marked as unpulled.
  */
@@ -50,8 +51,8 @@ public final class LogReader {
             return List.of();
         }
         Map<ObjectId, List<RefLabel>> labels = labels(repository);
-        Set<ObjectId> unpushed = unpushed(repository, head, limit);
         ObjectId upstream = upstream(repository);
+        Set<ObjectId> unpushed = toPush(repository, head, upstream, limit);
         Set<ObjectId> unpulled = upstream == null ? Set.of() : unpulled(repository, head, upstream, limit);
         List<CommitInfo> commits = new ArrayList<>(limit);
         try (RevWalk walk = new RevWalk(repository)) {
@@ -110,12 +111,28 @@ public final class LogReader {
     }
 
     /**
-     * Number of commits on HEAD that are on no remote-tracking branch yet, counted up to {@code max}.
-     * 0 without commits or without any remote-tracking branch (same rule as {@link CommitInfo#unpushed()}).
+     * Number of commits a push of the checked-out branch would send, counted up to {@code max}: those on
+     * HEAD but not on its upstream (as last fetched), as {@code git status} counts them, even if they are
+     * on another remote branch (e.g. after merging main into release). Without an upstream (detached HEAD,
+     * a branch not pushed yet): the commits on no remote-tracking branch ({@link CommitInfo#unpushed()}).
+     * 0 without commits or without any remote-tracking branch.
      */
     public static int unpushedCount(Repository repository, int max) throws IOException {
         ObjectId head = repository.resolve(Constants.HEAD);
-        return head == null ? 0 : unpushed(repository, head, max).size();
+        if (head == null) {
+            return 0;
+        }
+        return toPush(repository, head, upstream(repository), max).size();
+    }
+
+    /**
+     * Commits a push of a branch at {@code tip} would send, at most {@code limit}: with an {@code upstream}
+     * those not on it ({@code tip --not upstream}, also when another remote branch has them, e.g. after
+     * merging main into release), otherwise those on no remote-tracking branch ({@link #unpushed}).
+     */
+    static Set<ObjectId> toPush(Repository repository, ObjectId tip, ObjectId upstream, int limit)
+            throws IOException {
+        return upstream == null ? unpushed(repository, tip, limit) : unpulled(repository, upstream, tip, limit);
     }
 
     /** Whether {@code commit} is on any remote-tracking branch, i.e. was pushed or fetched. */

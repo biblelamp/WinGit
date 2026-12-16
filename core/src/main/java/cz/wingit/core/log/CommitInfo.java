@@ -12,8 +12,10 @@ import java.util.List;
  * @param author     author name
  * @param authorTime when the change was authored
  * @param refs       branches/tags pointing at this commit, in display order
- * @param unpushed   the commit is on no remote-tracking branch yet (only local); always {@code false}
- *                   in a repository without remote-tracking branches, where "pushed" has no meaning
+ * @param unpushed   a push of the branch would send it: it is not on the branch's upstream yet (it may be
+ *                   on another remote branch, e.g. after merging main into release), or, without an
+ *                   upstream, on no remote-tracking branch; always {@code false} in a repository without
+ *                   remote-tracking branches, where "pushed" has no meaning
  * @param unpulled   the commit is on the upstream of the checked-out branch (as last fetched) but not
  *                   on the branch itself yet: a pull would bring it
  */

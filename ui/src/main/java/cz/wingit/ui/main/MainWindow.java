@@ -265,11 +265,19 @@ public final class MainWindow extends JFrame {
         });
         autoFetch.start();
         mainContent = new MainContent(repositoriesPane, branchesPane, filesPane, diffPane, historyPane);
-        setContentPane(createContent(Map.ofEntries(Map.entry("commit", commit), Map.entry("merge", merge),
-                        Map.entry("fetch", fetch), Map.entry("pull", pull), Map.entry("push", push),
-                        Map.entry("stage", stage), Map.entry("unstage", unstage), Map.entry("discard", discard),
-                        Map.entry("delete", deleteFiles), Map.entry("stash", stash), Map.entry("history", history)),
-                mainContent, new StatusBar(git.commandLog(), () -> gitCommands.actionPerformed(null))));
+        MainToolBar toolBar = new MainToolBar(Map.ofEntries(Map.entry("commit", commit), Map.entry("merge", merge),
+                Map.entry("fetch", fetch), Map.entry("pull", pull), Map.entry("push", push),
+                Map.entry("stage", stage), Map.entry("unstage", unstage), Map.entry("discard", discard),
+                Map.entry("delete", deleteFiles), Map.entry("stash", stash), Map.entry("history", history)));
+        // Push shows what it would send: the list re-reads the count after commits, merges, pulls, fetches.
+        Runnable showPushCount = () -> {
+            Optional<Map.Entry<String, String>> unpushed = repositoriesPane.openedUnpushed();
+            toolBar.showPushCount(unpushed.map(Map.Entry::getKey), unpushed.map(Map.Entry::getValue).orElse(""));
+        };
+        repositoriesPane.addSelectionListener(showPushCount);
+        repositoriesPane.addOpenListener(opened -> showPushCount.run());
+        setContentPane(createContent(toolBar, mainContent,
+                new StatusBar(git.commandLog(), () -> gitCommands.actionPerformed(null))));
 
         setMinimumSize(new Dimension(640, 400));
         setSize(FrameGeometry.fitToScreen(1280, 820));
@@ -360,8 +368,12 @@ public final class MainWindow extends JFrame {
     }
 
     static JPanel createContent(Map<String, Action> toolbarActions, MainContent mainContent, StatusBar statusBar) {
+        return createContent(new MainToolBar(toolbarActions), mainContent, statusBar);
+    }
+
+    private static JPanel createContent(MainToolBar toolBar, MainContent mainContent, StatusBar statusBar) {
         JPanel root = new JPanel(new BorderLayout());
-        root.add(new MainToolBar(toolbarActions), BorderLayout.NORTH);
+        root.add(toolBar, BorderLayout.NORTH);
         root.add(mainContent, BorderLayout.CENTER);
         root.add(statusBar, BorderLayout.SOUTH);
         return root;

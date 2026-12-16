@@ -133,8 +133,9 @@ public interface GitService {
     List<String> recentMessages(Path workTree, int limit);
 
     /**
-     * How many commits of the checked-out branch are not pushed yet (on no remote-tracking branch),
-     * counted up to {@code max}. 0 for a repository without commits or remote-tracking branches.
+     * How many commits a push of the checked-out branch would send: those not on its upstream (as last
+     * fetched), or, without an upstream, those on no remote-tracking branch; counted up to {@code max}.
+     * 0 for a repository without commits or remote-tracking branches.
      *
      * @throws GitException if the repository cannot be read
      */

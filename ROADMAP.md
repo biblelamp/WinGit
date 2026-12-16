@@ -55,7 +55,10 @@ clarity for Git newcomers first, power-user features second.
   uncommitted changes aside and brings them back itself, `--autostash`), push,
   credential prompt; remotes are listed
   with their address in the branches tree; commits not pulled yet are counted in the
-  repository list and shown in the history.
+  repository list and shown in the history. Commits to push are counted in the repository
+  list and on the Push button ("Push ↑3", 0.6.7) against the branch's upstream, as `git status`
+  counts them, so they also show right after merging a branch that is already on the server;
+  the history marks the same commits.
 - Untrusted repositories (0.6.3): programs a repository's own settings name (`filter`
   commands, `core.sshCommand`, fetch hooks, ...) are not run while WinGit reads it and it is
   not fetched in the background, until the user trusts it in a strip above the files; the

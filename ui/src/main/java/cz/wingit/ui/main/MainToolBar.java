@@ -3,7 +3,9 @@ package cz.wingit.ui.main;
 import java.awt.Insets;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
+import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 
 import javax.swing.Action;
 import javax.swing.JButton;
@@ -41,17 +43,46 @@ public final class MainToolBar extends JToolBar {
             {"stash", "history"},
     };
 
+    private final transient Map<String, Action> actions;
+    private final Map<String, JButton> buttons = new HashMap<>();
+
     /** @param actions button id to action; the button follows the action's enabled state */
     public MainToolBar(Map<String, Action> actions) {
+        this.actions = actions;
         setFloatable(false);
         for (int i = 0; i < GROUPS.length; i++) {
             if (i > 0) {
                 addSeparator();
             }
             for (String id : GROUPS[i]) {
-                add(createButton(id, actions.get(id)));
+                JButton button = createButton(id, actions.get(id));
+                buttons.put(id, button);
+                add(button);
             }
         }
+    }
+
+    /**
+     * What Push would send: the label becomes e.g. "Push ↑3" and the tooltip names the commits, so the next
+     * step after a commit or a merge is visible where it is taken. Empty: the plain label.
+     *
+     * @param count  the number of commits as shown (e.g. "3" or "99+")
+     * @param branch the current branch
+     */
+    public void showPushCount(Optional<String> count, String branch) {
+        JButton button = buttons.get("push");
+        String label = Messages.get("toolbar.push");
+        String tooltip = tooltip("push", actions.get("push"));
+        if (count.isPresent()) {
+            label = Messages.format("toolbar.push.count", label, count.get());
+            tooltip += " \u2013 " + Messages.format("toolbar.push.pending", count.get(), branch);
+        }
+        button.setText(label);
+        button.setToolTipText(tooltip);
+    }
+
+    JButton button(String id) {
+        return buttons.get(id);
     }
 
     private static JButton createButton(String id, Action action) {

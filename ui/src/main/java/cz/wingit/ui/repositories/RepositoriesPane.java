@@ -218,6 +218,22 @@ public final class RepositoriesPane extends TitledPane {
         return Optional.ofNullable(opened);
     }
 
+    /**
+     * The commits a push of the opened repository's current branch would send, as the list shows them (e.g.
+     * "3", or "99+" beyond what is counted), with that branch; empty if none or not known yet.
+     */
+    public Optional<Map.Entry<String, String>> openedUnpushed() {
+        int index = opened == null ? -1 : indexOf(opened);
+        if (index < 0) {
+            return Optional.empty();
+        }
+        RepositoryEntry entry = model.get(index);
+        if (!entry.needsPush() || entry.branch() == null) {
+            return Optional.empty();
+        }
+        return Optional.of(Map.entry(RepositoryCellRenderer.countText(entry.unpushed()), entry.branch()));
+    }
+
     /** Notified (on the EDT) when a repository is opened, or with empty when the opened one is closed or removed. */
     public void addOpenListener(Consumer<Optional<Path>> listener) {
         openListeners.add(listener);

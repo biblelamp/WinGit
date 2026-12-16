@@ -16,6 +16,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import cz.wingit.core.cli.GitCli;
 import cz.wingit.core.log.CommitInfo;
+import cz.wingit.core.log.HistoryReader;
 
 class FetchTest {
 
@@ -26,6 +27,40 @@ class FetchTest {
     private final GitService git = new DefaultGitService(cli);
     /** Commits get increasing dates, so the history order does not depend on commits made within a second. */
     private Instant nextDate = Instant.parse("2025-01-01T10:00:00Z");
+
+    @Test
+    void commitsMergedFromAnotherPushedBranchStillCountForThePush() throws Exception {
+        Path server = tempDir.resolve("server.git");
+        cli.run(tempDir, List.of("init", "--bare", "-q", "--initial-branch=main", server.toString()));
+        Path mine = createRepo("mine", server);
+        commit(mine, "a.txt", "first");
+        git.push(mine, null, line -> { });
+        cli.run(mine, List.of("switch", "-q", "-c", "release"));
+        cli.run(mine, List.of("push", "-q", "-u", "origin", "release"));
+        cli.run(mine, List.of("switch", "-q", "main"));
+        commit(mine, "b.txt", "second");
+        commit(mine, "c.txt", "third");
+        git.push(mine, null, line -> { });
+        cli.run(mine, List.of("switch", "-q", "release"));
+        assertThat(git.unpushedCount(mine, 100)).isZero();
+
+        cli.run(mine, List.of("merge", "-q", "--ff-only", "main"));
+        // both commits are on origin/main already, but origin/release does not have them yet
+        assertThat(git.unpushedCount(mine, 100)).isEqualTo(2);
+        assertThat(git.unpushedCount(mine, 1)).isEqualTo(1);
+        // the history marks the same commits
+        assertThat(git.recentCommits(mine, 10)).extracting(CommitInfo::unpushed).containsExactly(true, true, false);
+        try (HistoryReader history = git.openHistory(mine, "HEAD")) {
+            assertThat(history.next(10)).extracting(CommitInfo::unpushed).containsExactly(true, true, false);
+        }
+        try (HistoryReader history = git.openHistory(mine, "refs/heads/main")) {
+            assertThat(history.next(10)).noneMatch(CommitInfo::unpushed); // main is pushed
+        }
+
+        git.push(mine, null, line -> { });
+        assertThat(git.unpushedCount(mine, 100)).isZero();
+        assertThat(git.recentCommits(mine, 10)).noneMatch(CommitInfo::unpushed);
+    }
 
     @Test
     void fetchedCommitsAreCountedAndShownAsUnpulledUntilPulled() throws Exception {

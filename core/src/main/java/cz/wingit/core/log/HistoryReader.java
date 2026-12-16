@@ -24,9 +24,9 @@ import cz.wingit.core.GitException;
  * time, as in the main window's history.
  * <p>
  * For a local branch with an upstream, the upstream's commits that the branch does not have yet are
- * included and marked unpulled. Commits reachable from the start but from no remote-tracking branch are
- * marked unpushed; those are found when the reader is opened (the walk stops where the remote branches
- * join the history).
+ * included and marked unpulled. The commits a push of the branch would send (those not on its upstream;
+ * for other revisions those on no remote-tracking branch) are marked unpushed; they are found when the
+ * reader is opened (the walk stops where the remote branches join the history).
  * <p>
  * Use from one thread at a time; {@link #close()} releases the repository.
  */
@@ -80,7 +80,7 @@ public final class HistoryReader implements AutoCloseable {
                 walk.markStart(walk.parseCommit(upstream));
             }
             return new HistoryReader(repository, walk, LogReader.labels(repository),
-                    LogReader.unpushed(repository, start, Integer.MAX_VALUE), unpulled);
+                    LogReader.toPush(repository, start, upstream, Integer.MAX_VALUE), unpulled);
         } catch (IOException | RuntimeException e) {
             if (walk != null) {
                 walk.close();
