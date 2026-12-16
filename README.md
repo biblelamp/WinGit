@@ -74,8 +74,11 @@ myself while it grows.
   push. A pull joins the commits with a merge or puts yours on top of the others (rebase), as
   you choose in Settings or per repository; Remote → Pull with Rebase does it once. With a
   rebase, Git puts your uncommitted changes aside and brings them back itself (`--autostash`).
+  The Push button shows how many commits it would send ("Push ↑3"), and the history marks
+  them, also right after merging a branch that is already on the server.
   WinGit asks for a user name and password (or token) when the server needs them and never
-  stores them itself (Git's credential helper can remember them). When a push or pull fails,
+  stores them itself (Git's credential helper can remember them); Repository Settings show the
+  sign-in remembered for an HTTPS server and can forget it (e.g. an expired token). When a push or pull fails,
   WinGit says why in plain words and offers the fix: pull first and push again, replace the
   branch on the server (force push, after showing which commits would be removed), put local
   changes aside, pull and bring them back, or join a server branch with an unrelated history
