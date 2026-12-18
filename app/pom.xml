@@ -7,7 +7,7 @@
     <parent>
         <groupId>cz.wingit</groupId>
         <artifactId>wingit-parent</artifactId>
-        <version>0.6.7-SNAPSHOT</version>
+        <version>0.6.8-SNAPSHOT</version>
     </parent>
 
     <artifactId>wingit-app</artifactId>
@@ -20,7 +20,9 @@
         <!-- jpackage: numeric version only (no -SNAPSHOT); type msi/exe needs WiX 3 on PATH,
              app-image works without it -->
         <jpackage.type>msi</jpackage.type>
-        <jpackage.appVersion>0.6.7</jpackage.appVersion>
+        <jpackage.appVersion>0.6.8</jpackage.appVersion>
+        <!-- what the app shows and the update check compares; a beta has a suffix here (0.7.0-beta.1) -->
+        <jpackage.fullVersion>${jpackage.appVersion}</jpackage.fullVersion>
         <jpackage.input>${project.build.directory}/jpackage-input</jpackage.input>
         <!-- options file src/jpackage/<argsFile>.args; the linux profile adds a "linux-" prefix -->
         <jpackage.argsFile>${jpackage.type}</jpackage.argsFile>
@@ -228,6 +230,8 @@
                                         <argument>WinGit</argument>
                                         <argument>--app-version</argument>
                                         <argument>${jpackage.appVersion}</argument>
+                                        <argument>--java-options</argument>
+                                        <argument>-Dwingit.version=${jpackage.fullVersion}</argument>
                                         <argument>--vendor</argument>
                                         <argument>WinGit project</argument>
                                         <argument>--description</argument>

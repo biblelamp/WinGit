@@ -65,7 +65,7 @@ final class SettingsDialog extends JDialog {
     SettingsDialog(Window owner, Preferences saved, GitService git) {
         super(owner, Messages.get("settings.title"), ModalityType.APPLICATION_MODAL);
         this.saved = saved;
-        appearancePage = new AppearancePage(saved.appearance());
+        appearancePage = new AppearancePage(saved);
         editorPage = new EditorPage(saved.editorFont(), saved.textEditor(), this::updateOkButton);
         gitPage = new GitPage(saved, git, this::updateOkButton);
         networkPage = new NetworkPage(saved);

@@ -35,6 +35,12 @@ WinGit is an early but working version, developed in the open at https://github.
 
 ### What's new in this version
 
+Version 0.6.8:
+- Security: stricter protection for repositories you have not trusted, such as ones from a downloaded archive: more of the settings and hooks that make Git run programs are recognised and kept from running on their own. Submodules of such a repository are not fetched in the background; Fetch works as before. Updating is recommended
+- The history can show a small colored circle with the author's initials next to the name; each author keeps the same color. Turn it on in Settings → Appearance ("Show a circle with the initials next to the name"; off by default). With "Load pictures from the internet" turned on as well, the author's picture from GitHub or Gravatar takes its place, if there is one; GitHub then gets the account number or name from a noreply address, and Gravatar the hash of any other e-mail address
+- The Git command a dialog will run (Discard, Merge, Reset and others) stands out: the Git logo and "Will run:" over the command on a code plate. A button copies the command; a long one wraps, so the dialog no longer grows past the screen
+- Fix: after the screen changed (another resolution or scaling, or a monitor disconnected, e.g. a laptop taken home from its dock), the WinGit window could stay drawn at its old size: only its top left part was painted and the rest stayed empty. The window is now laid out again for the new screen when you come back to it
+
 Version 0.6.7:
 - Repository Settings show the sign-in saved for an HTTPS server: the user name and the password or token, hidden until you click Show. Copy puts it on the clipboard without showing it; Forget removes it from the credential store (e.g. an expired token), and Git asks for it again at the next Fetch, Pull or Push. Never read for a repository you have not trusted. In the sign-in window, an eye in the password field shows the typed or pasted password or token
 - Fix: for a repository whose folder was deleted from disk, Repository Settings, Open in Explorer and Open in Terminal are off (in the context menu of the repository list and in the Repository menu); Remove from List stays. The folder is checked again when the context menu opens
@@ -262,6 +268,12 @@ WinGit — ранняя, но уже рабочая версия; разрабо
 
 ### Что нового в этой версии
 
+Версия 0.6.8:
+- Безопасность: усилена защита от репозиториев, которым вы не доверяете, например из скачанного архива: WinGit распознаёт больше настроек и хуков, из-за которых Git запускает программы, и не даёт им запускаться самим. Подмодули такого репозитория не загружаются в фоне; Fetch работает как раньше. Рекомендуем обновиться
+- В истории рядом с именем автора можно показывать цветной кружок с его инициалами; цвет у каждого автора всегда один и тот же. Включается в Настройки → Внешний вид («Показывать рядом с именем кружок с инициалами»; по умолчанию выключено). Если включить ещё и «Загружать картинки из интернета», вместо инициалов появится картинка автора с GitHub или Gravatar, когда она есть; GitHub тогда получает номер или имя аккаунта из адреса noreply, а Gravatar — хеш любой другой почты
+- Команда Git, которую выполнит окно («Откатить», слияние, reset и другие), стала заметнее: логотип Git и «Будет выполнено:» над командой на плашке. Кнопка копирует команду; длинная команда переносится, и окно больше не растягивается за край экрана
+- Исправлено: после смены экрана (другое разрешение или масштаб, отключённый монитор, например у ноутбука, унесённого домой от док-станции) окно WinGit могло остаться нарисованным в старом размере: прорисовывалась только его левая верхняя часть, а остальное оставалось пустым. Теперь окно заново раскладывается под новый экран, как только вы к нему возвращаетесь
+
 Версия 0.6.7:
 - В настройках репозитория виден вход, сохранённый для HTTPS-сервера: логин и пароль или токен, скрытый, пока не нажать «Показать». «Копировать» кладёт его в буфер обмена, не показывая; «Забыть» удаляет его из хранилища учётных данных (например, просроченный токен), и Git спросит его снова при следующем «Получить», «Забрать» или «Отправить». Для репозитория без доверия не читается. В окне входа значок-глаз в поле пароля показывает введённый или вставленный пароль или токен
 - Исправление: для репозитория, папка которого удалена с диска, пункты «Настройки репозитория», «Открыть в проводнике» и «Открыть в терминале» недоступны (в контекстном меню списка репозиториев и в меню «Репозиторий»); «Убрать из списка» остаётся. Папка проверяется заново при открытии контекстного меню
@@ -488,6 +500,12 @@ Požadavky: musí být nainstalován Git pro Windows (https://git-scm.com/downlo
 WinGit je raná, ale funkční verze, vyvíjená otevřeně na https://github.com/biblelamp/WinGit. Hlášení chyb, nápady i pull requesty jsou vítány.
 
 ### Co je nového v této verzi
+
+Verze 0.6.8:
+- Zabezpečení: přísnější ochrana před repozitáři, kterým nedůvěřujete, například ze staženého archivu: WinGit rozpozná více nastavení a hooků, kvůli kterým Git spouští programy, a nenechá je spouštět samovolně. Submoduly takového repozitáře se nestahují na pozadí; Fetch funguje jako dřív. Doporučujeme aktualizovat
+- Historie může vedle jména autora zobrazovat barevný kroužek s jeho iniciálami; každý autor má stále stejnou barvu. Zapíná se v Nastavení → Vzhled („Zobrazovat vedle jména kroužek s iniciálami“; ve výchozím stavu vypnuto). Když zapnete i „Načítat obrázky z internetu“, nahradí ho obrázek autora z GitHubu nebo Gravataru, pokud existuje; GitHub pak dostane číslo nebo jméno účtu z adresy noreply a Gravatar hash každé jiné e-mailové adresy
+- Příkaz Gitu, který okno spustí (Zahodit, sloučení, reset a další), je lépe vidět: logo Gitu a „Spustí se:“ nad příkazem na podložce. Tlačítko příkaz zkopíruje; dlouhý příkaz se zalomí, takže okno už nepřeroste přes okraj obrazovky
+- Oprava: po změně obrazovky (jiné rozlišení nebo měřítko, odpojený monitor, např. u notebooku odneseného domů z dokovací stanice) mohlo okno WinGit zůstat vykreslené ve staré velikosti: vykreslila se jen jeho levá horní část a zbytek zůstal prázdný. Okno se teď pro novou obrazovku znovu rozvrhne, jakmile se k němu vrátíte
 
 Verze 0.6.7:
 - Nastavení repozitáře ukazují přihlášení uložené pro HTTPS server: jméno a heslo nebo token, skryté, dokud nekliknete na Zobrazit. Kopírovat ho vloží do schránky, aniž by se ukázal; Zapomenout ho odstraní z úložiště přihlašovacích údajů (např. prošlý token) a Git se na něj znovu zeptá při příštím Načíst, Stáhnout nebo Odeslat. U repozitáře, kterému nedůvěřujete, se nečte. V okně přihlášení ukáže ikona oka v poli hesla zadané nebo vložené heslo či token

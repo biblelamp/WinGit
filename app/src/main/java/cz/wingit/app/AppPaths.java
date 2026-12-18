@@ -28,6 +28,11 @@ final class AppPaths {
         return dataDir().resolve("trusted-repositories.txt");
     }
 
+    /** Downloaded pictures of commit authors ({@code AvatarStore}); only copies, can be deleted any time. */
+    static Path avatarsDir() {
+        return dataDir().resolve("avatars");
+    }
+
     static Path settingsFile() {
         return dataDir().resolve("settings.properties");
     }

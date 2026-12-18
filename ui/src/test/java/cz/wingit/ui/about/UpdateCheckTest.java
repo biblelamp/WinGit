@@ -26,6 +26,13 @@ class UpdateCheckTest {
     }
 
     @Test
+    void betaIsOfferedItsReleaseButNotAnOlderOne() {
+        assertThat(UpdateCheck.isNewer("0.7.0", "0.7.0-beta.1")).isTrue();
+        assertThat(UpdateCheck.isNewer("0.7.1", "0.7.0-beta.1")).isTrue();
+        assertThat(UpdateCheck.isNewer("0.6.7", "0.7.0-beta.1")).isFalse();
+    }
+
+    @Test
     void releaseIsNewerThanItsSnapshotOrADevelopmentBuild() {
         assertThat(UpdateCheck.isNewer("0.5.0", "0.5.0-SNAPSHOT")).isTrue();
         assertThat(UpdateCheck.isNewer("0.5.0", "0.6.0-SNAPSHOT")).isFalse();

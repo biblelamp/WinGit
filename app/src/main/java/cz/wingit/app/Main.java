@@ -14,6 +14,7 @@ import javax.swing.SwingUtilities;
 
 import cz.wingit.core.DefaultGitService;
 import cz.wingit.core.GitService;
+import cz.wingit.core.avatar.AvatarStore;
 import cz.wingit.core.cli.GitCli;
 import cz.wingit.core.remote.AskPassMain;
 import cz.wingit.core.repo.RepositoryList;
@@ -24,6 +25,7 @@ import cz.wingit.ui.Theme;
 import cz.wingit.ui.about.HelpActions;
 import cz.wingit.ui.common.WindowLayout;
 import cz.wingit.ui.editor.TextEditors;
+import cz.wingit.ui.history.AuthorPictures;
 import cz.wingit.ui.log.LogWindow;
 import cz.wingit.ui.main.MainWindow;
 import cz.wingit.ui.settings.Appearance;
@@ -79,6 +81,8 @@ public final class Main {
         Theme.install(theme);
         EditorFont.setCurrent(settings.editorFont());
         TextEditors.setProgram(settings.textEditor());
+        AuthorPictures.shared().setSource(new AvatarStore(AppPaths.avatarsDir())::load);
+        AuthorPictures.shared().setDisplay(settings.authorDisplay());
         MainWindow window = new MainWindow(git, repositories, new MainWindow.Settings(appearance,
                 settings::preferences, settings::setPreferences,
                 Restarter.currentCommand().map(command -> w -> restart(settings, w, command))));
@@ -102,12 +106,13 @@ public final class Main {
     }
 
     /**
-     * The jpackage launcher passes the release version ({@code --app-version}, taken from the tag) as
-     * {@code jpackage.app-version}; otherwise (jar, IDE) the Maven version from {@code version.properties}.
+     * The packaged app gets the release version, taken from the tag, as {@code wingit.version}
+     * (jpackage's own {@code jpackage.app-version} has only numbers, so a beta would look like the
+     * release); otherwise (jar, IDE) the Maven version from {@code version.properties}.
      * {@code null} if neither is known.
      */
     static String version() {
-        String version = System.getProperty("jpackage.app-version");
+        String version = System.getProperty("wingit.version");
         return version == null || version.isBlank() ? mavenVersion() : version;
     }
 

@@ -96,6 +96,9 @@ public final class HistoryPane extends TitledPane {
     /** Opens the whole history from {@link #moreHint}; {@code null} = no link. */
     private transient Runnable showAll;
 
+    /** Paints the rows again when a picture of an author arrives. */
+    private final transient Runnable picturesListener;
+
     /** The last {@link #LIMIT} commits, as in the main window. */
     public HistoryPane(GitService git) {
         this(git, false);
@@ -119,6 +122,7 @@ public final class HistoryPane extends TitledPane {
         this.git = git;
         this.model = model;
         this.table = table;
+        this.picturesListener = table::repaint;
         this.loader = new LatestLoader<>(this::show, this::showError);
         this.stream = full ? new HistoryStreamLoader(this::showPortion, this::showError) : null;
         this.filter = full ? createFilter() : null;
@@ -141,12 +145,24 @@ public final class HistoryPane extends TitledPane {
         table.getColumnModel().getColumn(CommitTableModel.MESSAGE).setCellRenderer(new GraphMessageRenderer(model));
         table.setRowHeight(Math.max(table.getRowHeight(), UIScale.scale(22)));
         table.setIntercellSpacing(new Dimension(0, 0));
-        table.getColumnModel().getColumn(CommitTableModel.AUTHOR).setPreferredWidth(UIScale.scale(180));
+        table.getColumnModel().getColumn(CommitTableModel.AUTHOR).setPreferredWidth(UIScale.scale(200));
         table.getColumnModel().getColumn(CommitTableModel.DATE).setPreferredWidth(UIScale.scale(160));
-        CommitTextRenderer textRenderer = new CommitTextRenderer(model);
-        table.getColumnModel().getColumn(CommitTableModel.AUTHOR).setCellRenderer(textRenderer);
-        table.getColumnModel().getColumn(CommitTableModel.DATE).setCellRenderer(textRenderer);
+        table.getColumnModel().getColumn(CommitTableModel.AUTHOR)
+                .setCellRenderer(new AuthorRenderer(model, AuthorPictures.shared()));
+        table.getColumnModel().getColumn(CommitTableModel.DATE).setCellRenderer(new CommitTextRenderer(model));
         showRepository(Optional.empty());
+    }
+
+    @Override
+    public void addNotify() {
+        super.addNotify();
+        AuthorPictures.shared().addChangeListener(picturesListener);
+    }
+
+    @Override
+    public void removeNotify() {
+        AuthorPictures.shared().removeChangeListener(picturesListener);
+        super.removeNotify();
     }
 
     /**

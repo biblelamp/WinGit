@@ -7,3 +7,5 @@
 --icon src/jpackage/wingit.ico
 # home page link in Windows "Installed apps" / "Programs and Features"
 --about-url https://wgit.cz/
+# windows/main.wxs replaces jpackage's WiX template: a release also replaces its own beta.
+--resource-dir src/jpackage/windows

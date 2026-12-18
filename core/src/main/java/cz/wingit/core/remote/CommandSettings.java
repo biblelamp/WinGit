@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -16,15 +17,18 @@ import org.eclipse.jgit.util.FS;
 
 /**
  * Finds settings of a repository itself (its {@code .git/config} and hooks, not the user's global
- * configuration) that make {@code git fetch} run a program. A repository that came as a downloaded archive
+ * configuration) that make {@code git fetch} or a merge tried in advance run a program. A repository that came as a downloaded archive
  * brings these along, and Git honors them; WinGit must not run Git there on its own, only when the user asks.
  */
 public final class CommandSettings {
 
-    /** {@code section.key} (lower case) that hold a command or program Git may run during a fetch. */
+    /**
+     * {@code section.key} (lower case) that hold a command or program Git may run during a fetch (also in the
+     * automatic maintenance after it).
+     */
     private static final Set<String> COMMAND_KEYS = Set.of(
             "core.sshcommand", "core.gitproxy", "core.fsmonitor", "core.askpass",
-            "credential.helper", "protocol.allow");
+            "core.alternaterefscommand", "gc.recentobjectshook", "credential.helper", "protocol.allow");
 
     /** Sections in which any key counts (keys of subsections too, e.g. {@code filter.lfs.clean}). */
     private static final Set<String> COMMAND_SECTIONS = Set.of("filter", "include", "includeif");
@@ -32,22 +36,31 @@ public final class CommandSettings {
     /** Keys of {@code [remote "name"]} that hold a command. */
     private static final Set<String> REMOTE_COMMAND_KEYS = Set.of("uploadpack", "receivepack", "vcs");
 
-    /** Hooks Git runs during a fetch. */
-    private static final List<String> FETCH_HOOKS = List.of("reference-transaction", "post-index-change");
+    /** Hooks Git runs during a fetch or in the automatic maintenance after it. */
+    private static final List<String> FETCH_HOOKS =
+            List.of("reference-transaction", "post-index-change", "pre-auto-gc");
 
     private CommandSettings() {
     }
 
     /**
-     * The settings of {@code repository} that could run a program during a fetch, e.g.
-     * {@code core.sshCommand} or {@code hooks/reference-transaction}; empty if there are none.
+     * The settings of {@code repository} that could run a program during a fetch or a merge tried in advance,
+     * e.g. {@code core.sshCommand} or {@code hooks/reference-transaction}; empty if there are none.
+     * <p>
+     * A linked work tree (or any git directory with a {@code commondir} file) takes its configuration and
+     * hooks from the common git directory, so both directories are looked at.
      */
     public static List<String> find(Repository repository) {
-        List<String> found = new ArrayList<>();
+        Set<String> found = new LinkedHashSet<>();
         Path gitDir = repository.getDirectory().toPath();
+        Path commonDir = repository.getCommonDirectory().toPath();
+        Set<Path> files = new LinkedHashSet<>(); // in Git's order: a later hooksPath wins
+        for (Path dir : List.of(commonDir, gitDir)) {
+            files.add(dir.resolve("config"));
+            files.add(dir.resolve("config.worktree"));
+        }
         String hooksPath = null;
-        for (String file : List.of("config", "config.worktree")) {
-            Path path = gitDir.resolve(file);
+        for (Path path : files) {
             if (Files.isRegularFile(path)) {
                 Config config = readWithoutIncludes(path);
                 found.addAll(find(config));
@@ -58,13 +71,13 @@ public final class CommandSettings {
             }
         }
         // Tools such as Husky set core.hooksPath for commit hooks; only hooks a fetch runs count.
-        Path hooks = hooksPath == null ? gitDir.resolve("hooks") : hooksDir(repository, hooksPath);
+        Path hooks = hooksPath == null ? commonDir.resolve("hooks") : hooksDir(repository, hooksPath);
         for (String hook : FETCH_HOOKS) {
             if (hooks == null || Files.exists(hooks.resolve(hook)) || Files.exists(hooks.resolve(hook + ".exe"))) {
                 found.add(hooksPath == null ? "hooks/" + hook : "core.hooksPath/" + hook);
             }
         }
-        return found;
+        return List.copyOf(found);
     }
 
     /** The folder {@code core.hooksPath} names; {@code null} if it cannot be told (then it counts). */
@@ -106,9 +119,13 @@ public final class CommandSettings {
                 }
             }
             for (String subsection : config.getSubsections(section)) {
+                if (lowerSection.equals("hook") && runsOnFetch(config, section, subsection)) {
+                    found.add(section + "." + subsection);
+                }
                 for (String name : config.getNames(section, subsection)) {
                     String lowerName = name.toLowerCase(Locale.ROOT);
                     if (lowerSection.equals("remote") && REMOTE_COMMAND_KEYS.contains(lowerName)
+                            || lowerSection.equals("merge") && lowerName.equals("driver")
                             || lowerSection.equals("protocol") && lowerName.equals("allow")
                             || lowerSection.equals("credential") && lowerName.equals("helper")) {
                         found.add(section + "." + subsection + "." + name);
@@ -117,6 +134,18 @@ public final class CommandSettings {
             }
         }
         return found;
+    }
+
+    /**
+     * Whether the hook {@code [hook "name"]} (Git 2.54 and newer) has a command for one of the
+     * {@link #FETCH_HOOKS}; without an event (another file may name it) it counts too.
+     */
+    private static boolean runsOnFetch(Config config, String section, String name) {
+        if (config.getStringList(section, name, "command").length == 0) {
+            return false;
+        }
+        List<String> events = List.of(config.getStringList(section, name, "event"));
+        return events.isEmpty() || events.stream().anyMatch(FETCH_HOOKS::contains);
     }
 
     /**

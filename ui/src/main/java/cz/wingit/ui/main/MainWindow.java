@@ -28,6 +28,7 @@ import cz.wingit.ui.EditorFont;
 import cz.wingit.ui.Messages;
 import cz.wingit.ui.common.Dialogs;
 import cz.wingit.ui.common.FrameGeometry;
+import cz.wingit.ui.common.ScreenChangeRepair;
 import cz.wingit.ui.common.WindowLayout;
 import cz.wingit.ui.about.HelpActions;
 import cz.wingit.ui.branches.BranchesPane;
@@ -47,6 +48,7 @@ import cz.wingit.ui.files.TrustBanner;
 import cz.wingit.ui.files.OpenInEditorAction;
 import cz.wingit.ui.files.ShowInFolderAction;
 import cz.wingit.ui.files.FilesPane;
+import cz.wingit.ui.history.AuthorPictures;
 import cz.wingit.ui.history.HistoryPane;
 import cz.wingit.ui.history.CopyCommitAction;
 import cz.wingit.ui.log.LogAction;
@@ -283,6 +285,7 @@ public final class MainWindow extends JFrame {
         setSize(FrameGeometry.fitToScreen(1280, 820));
         setLocationRelativeTo(null);
         geometry = new FrameGeometry(this);
+        ScreenChangeRepair.watch(this); // re-layout after a resolution, scaling or monitor change
     }
 
     /** Repository → Settings…, which saves the choice and applies what can be applied without a restart. */
@@ -295,6 +298,7 @@ public final class MainWindow extends JFrame {
             git.setWslGit(chosen.wslGit());
             EditorFont.setCurrent(chosen.editorFont());
             TextEditors.setProgram(chosen.textEditor());
+            AuthorPictures.shared().setDisplay(chosen.authorDisplay());
         };
         // a restart ends this run: the text editor windows ask about unsaved changes first
         Optional<Runnable> restart = settings.restart().map(r -> () -> {

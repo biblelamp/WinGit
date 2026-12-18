@@ -877,21 +877,29 @@ public final class DefaultGitService implements GitService {
         if (!hasHead) {
             return new MergeConflicts(MergeConflicts.Certainty.EXACT, List.of()); // nothing to conflict with
         }
+        if (!untrustedCommandSettings(workTree).isEmpty()) {
+            return likelyConflicts(workTree, ref); // merge-tree would run the repository's own merge drivers
+        }
         GitResult result;
         try {
             result = cli.runAllowing(workTree,
                     List.of("merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", "HEAD", ref), 1);
         } catch (GitCommandException e) {
             // Git before 2.38 knows no --write-tree (usage error 129); also unrelated histories end here
-            try (Git git = openGit(workTree)) {
-                return new MergeConflicts(MergeConflicts.Certainty.LIKELY,
-                        MergePreviewReader.changedOnBothSides(git.getRepository(), ref));
-            } catch (IOException io) {
-                throw new GitException("Cannot read history of " + workTree + ": " + io.getMessage(), io);
-            }
+            return likelyConflicts(workTree, ref);
         }
         return new MergeConflicts(MergeConflicts.Certainty.EXACT,
                 result.exitCode() == 0 ? List.of() : parseMergeTreeConflicts(result.stdout()));
+    }
+
+    /** The files changed on both sides, read by JGit: runs no process. */
+    private MergeConflicts likelyConflicts(Path workTree, String ref) {
+        try (Git git = openGit(workTree)) {
+            return new MergeConflicts(MergeConflicts.Certainty.LIKELY,
+                    MergePreviewReader.changedOnBothSides(git.getRepository(), ref));
+        } catch (IOException e) {
+            throw new GitException("Cannot read history of " + workTree + ": " + e.getMessage(), e);
+        }
     }
 
     /**
@@ -1496,6 +1504,9 @@ public final class DefaultGitService implements GitService {
         ObjectId other = readRepository(workTree, repository -> resolve(repository, target));
         if (head == null || other == null) {
             return Optional.empty();
+        }
+        if (!untrustedCommandSettings(workTree).isEmpty()) {
+            return Optional.empty(); // the trial would run the repository's own filters and merge drivers
         }
         Set<String> clashing = new LinkedHashSet<>();
         try {
@@ -2197,8 +2208,13 @@ public final class DefaultGitService implements GitService {
         Map<String, String> environment = new HashMap<>(AskPass.storedOnlyEnvironment());
         // OpenSSH would wait for a passphrase or a host key answer nobody sees; fail instead.
         environment.putAll(sshEnvironment(workTree, !source.defaultSsh(), true));
+        List<String> args = new ArrayList<>(source.args(false));
+        if (!trustedRepository) {
+            // submodules have a configuration of their own, which was not checked
+            args.add(1, "--no-recurse-submodules");
+        }
         // Git reports updated refs on stderr; nothing there means nothing changed.
-        return CommandLog.automatic(() -> !cli.run(workTree, source.args(false), null, environment, null)
+        return CommandLog.automatic(() -> !cli.run(workTree, args, null, environment, null)
                 .stderr().isBlank());
     }
 

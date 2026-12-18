@@ -352,7 +352,9 @@ public interface GitService {
      * Which files would conflict if {@code ref} were merged into the current branch. Git tries the merge
      * in memory ({@code git merge-tree --write-tree}); the working tree, index and branches stay as they
      * are (the trial only adds unreferenced objects, which Git cleans up later). With a Git older than
-     * 2.38 the files changed differently on both branches are returned as likely conflicts instead.
+     * 2.38, or while {@link #untrustedCommandSettings} finds something (the trial would run the repository's
+     * own merge drivers), the files changed differently on both branches are returned as likely conflicts
+     * instead.
      * Runs a process: may take a moment on big repositories.
      *
      * @throws GitException if the repository cannot be read or {@code ref} is not a commit
@@ -380,7 +382,8 @@ public interface GitService {
      * program, e.g. {@code filter.crypt} or {@code core.sshCommand}, while the user does not trust the
      * repository; empty if there are none or the user trusts it. Until then the repository's own
      * {@code filter.*} commands are not run when its status or diffs are read (files they would convert may
-     * look changed) and it is not fetched in the background.
+     * look changed), it is not fetched in the background, and merges are not tried in advance
+     * ({@link #mergeConflicts}, {@link #predictSwitchClashes}).
      *
      * @throws GitException if the repository cannot be read
      */
@@ -673,7 +676,7 @@ public interface GitService {
      *
      * @param remote as for {@link #switchBranchWithStash}
      * @return the clashing changes (empty if all fit), or empty if it cannot be predicted (e.g. no commit
-     *         yet, Git older than 2.40)
+     *         yet, Git older than 2.40, {@link #untrustedCommandSettings} finds something)
      */
     Optional<List<SwitchClash>> predictSwitchClashes(Path workTree, String branch, String remote);
 

@@ -3,7 +3,7 @@
 #   Linux:   DEB, RPM and a portable tar.gz (app image).
 #   Microsoft Store: an unsigned MSIX, only as the workflow artifact WinGit-<version>-msstore.
 #
-# - Push a tag like v0.3.0 (or v0.3.0-beta.1 for a pre-release) -> a GitHub Release
+# - Push a tag like v0.3.0 (or v0.3.0-beta.1, v0.3.0-rc.1 for a pre-release) -> a GitHub Release
 #   with all files attached.
 # - Run manually (Actions -> Release -> Run workflow) -> the same files as workflow
 #   artifacts only, no release; useful to check packaging before tagging.
@@ -19,9 +19,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version for a test build (numbers only, e.g. 0.3.0)'
+        description: 'Version for a test build (e.g. 0.3.0 or 0.3.0-beta.1)'
         required: true
-        default: '0.6.7'
+        default: '0.6.8'
 
 permissions:
   contents: write
@@ -32,6 +32,8 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
       numeric: ${{ steps.version.outputs.numeric }}
+      windows: ${{ steps.version.outputs.windows }}
+      linux_release: ${{ steps.version.outputs.linux_release }}
       prerelease: ${{ steps.version.outputs.prerelease }}
     steps:
       - name: Determine version
@@ -44,16 +46,33 @@ jobs:
           else
             version="$INPUT_VERSION"
           fi
-          # jpackage accepts only numeric versions: v0.2.0-beta.1 -> 0.2.0
-          numeric="${version%%-*}"
-          if ! [[ "$numeric" =~ ^[0-9]+(\.[0-9]+){0,2}$ ]]; then
-            echo "::error::Version '$version' must look like 1.2.3 or 1.2.3-suffix"
+          if ! [[ "$version" =~ ^([0-9]+(\.[0-9]+){0,2})(-(beta|rc)\.([1-9][0-9]?))?$ ]]; then
+            echo "::error::Version '$version' must look like 1.2.3, 1.2.3-beta.1 or 1.2.3-rc.1 (1 to 99)"
             exit 1
           fi
+          # jpackage accepts only numeric versions: 0.7.0-beta.1 -> 0.7.0. So that the packages of
+          # betas and of the release still differ and update each other:
+          # - Windows gets a fourth number: beta.1 -> 0.7.0.1, rc.1 -> 0.7.0.101, the release 0.7.0
+          #   (see app/src/jpackage/windows/main.wxs);
+          # - Linux gets a package release below the 1 of the release: 0.7.0-0.beta.1 < 0.7.0-1.
+          numeric="${BASH_REMATCH[1]}"
+          stage="${BASH_REMATCH[4]}"
+          number="${BASH_REMATCH[5]}"
           prerelease=false
-          [ "$numeric" != "$version" ] && prerelease=true
+          windows="$numeric"
+          linux_release=1
+          if [ -n "$stage" ]; then
+            prerelease=true
+            full="$numeric"
+            while [[ "$full" != *.*.* ]]; do full="$full.0"; done
+            [ "$stage" = "rc" ] && number=$((number + 100))
+            windows="$full.$number"
+            linux_release="0.${version#*-}"
+          fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "numeric=$numeric" >> "$GITHUB_OUTPUT"
+          echo "windows=$windows" >> "$GITHUB_OUTPUT"
+          echo "linux_release=$linux_release" >> "$GITHUB_OUTPUT"
           echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
 
   windows:
@@ -65,6 +84,7 @@ jobs:
     env:
       VERSION: ${{ needs.version.outputs.version }}
       NUMERIC: ${{ needs.version.outputs.numeric }}
+      WINDOWS_VERSION: ${{ needs.version.outputs.windows }}
       SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
     steps:
       - uses: actions/checkout@v4
@@ -93,8 +113,8 @@ jobs:
 
       - name: Package MSI and app image
         run: |
-          mvn -B -ntp -pl app -am -Ppackage -DskipTests package -Djpackage.appVersion="$NUMERIC"
-          mvn -B -ntp -pl app -am -Ppackage -DskipTests package -Djpackage.appVersion="$NUMERIC" -Djpackage.type=app-image
+          mvn -B -ntp -pl app -am -Ppackage -DskipTests package -Djpackage.appVersion="$WINDOWS_VERSION" -Djpackage.fullVersion="$VERSION"
+          mvn -B -ntp -pl app -am -Ppackage -DskipTests package -Djpackage.appVersion="$WINDOWS_VERSION" -Djpackage.fullVersion="$VERSION" -Djpackage.type=app-image
 
       # Git must get the password through WinGit.exe (as GIT_ASKPASS, no window), and nothing of
       # its prompt (built from the remote URL) may run as a command (issue #5).
@@ -114,17 +134,20 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
-          Copy-Item "app/target/installer/WinGit-$env:NUMERIC.msi" "dist/WinGit-$env:VERSION-windows-x64.msi"
+          Copy-Item "app/target/installer/WinGit-$env:WINDOWS_VERSION.msi" "dist/WinGit-$env:VERSION-windows-x64.msi"
           Compress-Archive -Path app/target/installer/WinGit -DestinationPath "dist/WinGit-$env:VERSION-windows-x64.zip"
           Get-ChildItem dist
 
       # Microsoft Store package, see packaging/msstore/README.md. Kept out of dist/: the Store
-      # signs it, and an unsigned MSIX is of no use on the GitHub Release.
+      # signs it, and an unsigned MSIX is of no use on the GitHub Release. Not for a beta: the Store
+      # takes each version number once, and the fourth number must be 0.
       - name: Build MSIX for the Microsoft Store
+        if: needs.version.outputs.prerelease != 'true'
         shell: pwsh
         run: ./packaging/msstore/build-msix.ps1 -AppImage app/target/installer/WinGit -Version $env:NUMERIC -Output "msstore/WinGit-$env:VERSION.msix"
 
       - name: Upload MSIX
+        if: needs.version.outputs.prerelease != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: WinGit-${{ env.VERSION }}-msstore
@@ -169,6 +192,7 @@ jobs:
     env:
       VERSION: ${{ needs.version.outputs.version }}
       NUMERIC: ${{ needs.version.outputs.numeric }}
+      LINUX_RELEASE: ${{ needs.version.outputs.linux_release }}
     steps:
       - uses: actions/checkout@v4
 
@@ -186,9 +210,12 @@ jobs:
 
       - name: Package DEB, RPM and app image
         run: |
+          for type in deb rpm; do
+            echo "--linux-app-release $LINUX_RELEASE" >> "app/src/jpackage/linux-$type.args"
+          done
           for type in deb rpm app-image; do
             mvn -B -ntp -pl app -am -Ppackage -DskipTests package \
-              -Djpackage.appVersion="$NUMERIC" -Djpackage.type="$type"
+              -Djpackage.appVersion="$NUMERIC" -Djpackage.fullVersion="$VERSION" -Djpackage.type="$type"
           done
 
       - name: Collect files

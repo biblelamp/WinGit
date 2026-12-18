@@ -28,6 +28,14 @@ The installer embeds a Java runtime created by `jpackage` from the JDK used for 
 its license and notices are inside the installed runtime (`runtime/legal/`). Build release
 installers with an OpenJDK distribution (e.g. Eclipse Temurin, GPLv2 with Classpath Exception).
 
+## Git logo
+
+`ui/src/main/resources/cz/wingit/ui/icons/common/git.svg` is the Git logo (`Git-Icon-1788C.svg` from
+[git-scm.com/downloads/logos](https://git-scm.com/downloads/logos)) by Jason Long, used unmodified
+next to the Git commands a dialog will run. License: Creative Commons Attribution 3.0 Unported
+([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)). "Git" and the Git logo are trademarks
+of the Software Freedom Conservancy; WinGit is not affiliated with or endorsed by the Git project.
+
 ## Lucide icons
 
 Toolbar icons in `ui/src/main/resources/cz/wingit/ui/icons/toolbar/` are taken from
@@ -82,9 +90,11 @@ Commit dialog icons in `ui/src/main/resources/cz/wingit/ui/icons/commit/` (same 
 
 Common icons in `ui/src/main/resources/cz/wingit/ui/icons/common/` (same version):
 
-| File      | Lucide icon                        |
-|-----------|------------------------------------|
-| help.svg  | info                               |
+| File       | Lucide icon                        |
+|------------|------------------------------------|
+| help.svg   | info                               |
+| copy.svg   | copy                               |
+| copied.svg | check                              |
 
 The light/dark theme switch of the website (inline SVG in `site/**/index.html`, same version):
 

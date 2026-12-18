@@ -18,6 +18,7 @@ import cz.wingit.ui.EditorFont;
 import cz.wingit.ui.Language;
 import cz.wingit.ui.Theme;
 import cz.wingit.ui.common.WindowLayout;
+import cz.wingit.ui.history.AuthorDisplay;
 import cz.wingit.ui.settings.Appearance;
 import cz.wingit.ui.settings.FetchInterval;
 import cz.wingit.ui.settings.Preferences;
@@ -43,6 +44,7 @@ final class AppSettings {
     private static final String CHECK_UPDATES = "update.checkAtStart";
     private static final String WSL_GIT = "git.wsl";
     private static final String TEXT_EDITOR = "editor.program";
+    private static final String AUTHOR_DISPLAY = "history.authors";
 
     private final Path file;
     private final Properties properties = new Properties();
@@ -261,7 +263,12 @@ final class AppSettings {
     Preferences preferences() {
         return new Preferences(appearance(), fetchInterval(), sshKey(), gitExecutable(), editorFont(),
                 Boolean.parseBoolean(properties.getProperty(CHECK_UPDATES, "false").trim()), wslGit(),
-                textEditor());
+                textEditor(), authorDisplay());
+    }
+
+    /** What stands before the name of a commit author in the history. */
+    AuthorDisplay authorDisplay() {
+        return AuthorDisplay.fromCode(properties.getProperty(AUTHOR_DISPLAY));
     }
 
     /** The program text files open in; empty for WinGit's own editor. */
@@ -301,6 +308,7 @@ final class AppSettings {
         }
         properties.setProperty(CHECK_UPDATES, Boolean.toString(preferences.checkForUpdates()));
         properties.setProperty(WSL_GIT, Boolean.toString(preferences.wslGit()));
+        properties.setProperty(AUTHOR_DISPLAY, preferences.authorDisplay().code());
         preferences.textEditor().ifPresentOrElse(editor -> properties.setProperty(TEXT_EDITOR, editor.toString()),
                 () -> properties.remove(TEXT_EDITOR));
         save();

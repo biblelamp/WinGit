@@ -50,6 +50,21 @@ public final class Icons {
         return new FlatSVGIcon(BASE + "common/help.svg", LIST_SIZE, LIST_SIZE);
     }
 
+    /** The Git logo (CC BY 3.0, see THIRD-PARTY-NOTICES.md), next to the Git commands a dialog will run. */
+    public static FlatSVGIcon git() {
+        return new FlatSVGIcon(BASE + "common/git.svg", LIST_SIZE, LIST_SIZE);
+    }
+
+    /** Copy to the clipboard. */
+    public static FlatSVGIcon copy() {
+        return new FlatSVGIcon(BASE + "common/copy.svg", LIST_SIZE, LIST_SIZE);
+    }
+
+    /** Shown for a moment after a copy. */
+    public static FlatSVGIcon copied() {
+        return new FlatSVGIcon(BASE + "common/copied.svg", LIST_SIZE, LIST_SIZE);
+    }
+
     /** Small icon of the Diff header, {@code icons/diff/<name>.svg}, e.g. {@code next-change}. */
     public static FlatSVGIcon diff(String name) {
         return new FlatSVGIcon(BASE + "diff/" + name + ".svg", LIST_SIZE, LIST_SIZE);

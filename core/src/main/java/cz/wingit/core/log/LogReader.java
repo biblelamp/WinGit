@@ -77,7 +77,8 @@ public final class LogReader {
                         commit.getAuthorIdent().getWhenAsInstant(),
                         labels.getOrDefault(commit.getId(), List.of()),
                         unpushed.contains(commit.getId()),
-                        unpulled.contains(commit.getId())));
+                        unpulled.contains(commit.getId()),
+                        commit.getAuthorIdent().getEmailAddress()));
             }
         }
         return commits;

@@ -43,7 +43,9 @@ clarity for Git newcomers first, power-user features second.
   commit opens the history window with that commit selected. A local branch and its remote
   branch on the same commit share one label; long branch names are shortened. Context menu
   of a commit: open it in the full history, new branch or tag from it, revert it, reset the
-  branch to it, copy its id, short id or message.
+  branch to it, copy its id, short id or message. Here and in the history window a colored circle
+  with the initials can stand next to the author's name, or the author's picture from GitHub or
+  Gravatar (kept on disk); both are chosen in Settings and off by default (0.6.8).
 - History window (the History toolbar button or a double-click on a commit): the whole history
   of the current branch, read in portions in the background, so even 100k+ commits show up
   at once; details, changed files and diff of the selected commit; a filter by message,

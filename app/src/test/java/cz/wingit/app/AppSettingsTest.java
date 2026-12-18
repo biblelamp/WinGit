@@ -15,6 +15,7 @@ import cz.wingit.ui.EditorFont;
 import cz.wingit.ui.Language;
 import cz.wingit.ui.Theme;
 import cz.wingit.ui.common.WindowLayout;
+import cz.wingit.ui.history.AuthorDisplay;
 import cz.wingit.ui.settings.Appearance;
 import cz.wingit.ui.settings.FetchInterval;
 import cz.wingit.ui.settings.Preferences;
@@ -162,6 +163,21 @@ class AppSettingsTest {
 
         AppSettings.load(file).setPreferences(Preferences.DEFAULT);
         assertThat(AppSettings.load(file).preferences().checkForUpdates()).isFalse();
+    }
+
+    @Test
+    void authorsAreShownByNameOnlyUntilChosenOtherwise() throws Exception {
+        Path file = tempDir.resolve("settings.properties");
+        assertThat(AppSettings.load(file).authorDisplay()).isEqualTo(AuthorDisplay.NAME_ONLY);
+
+        for (AuthorDisplay display : AuthorDisplay.values()) {
+            Preferences chosen = Preferences.DEFAULT.withAuthorDisplay(display);
+            AppSettings.load(file).setPreferences(chosen);
+            assertThat(AppSettings.load(file).preferences()).isEqualTo(chosen);
+        }
+
+        Files.writeString(file, "history.authors=unknown\n", StandardCharsets.UTF_8);
+        assertThat(AppSettings.load(file).authorDisplay()).isEqualTo(AuthorDisplay.NAME_ONLY);
     }
 
     @Test

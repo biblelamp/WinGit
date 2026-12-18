@@ -18,13 +18,20 @@ import java.util.List;
  *                   remote-tracking branches, where "pushed" has no meaning
  * @param unpulled   the commit is on the upstream of the checked-out branch (as last fetched) but not
  *                   on the branch itself yet: a pull would bring it
+ * @param authorEmail e-mail of the author; empty if not known
  */
 public record CommitInfo(String id, List<String> parents, String message, String author, Instant authorTime,
-                         List<RefLabel> refs, boolean unpushed, boolean unpulled) {
+                         List<RefLabel> refs, boolean unpushed, boolean unpulled, String authorEmail) {
 
     public CommitInfo {
         parents = List.copyOf(parents);
         refs = List.copyOf(refs);
+    }
+
+    /** A commit without a known e-mail of its author. */
+    public CommitInfo(String id, List<String> parents, String message, String author, Instant authorTime,
+                      List<RefLabel> refs, boolean unpushed, boolean unpulled) {
+        this(id, parents, message, author, authorTime, refs, unpushed, unpulled, "");
     }
 
     /** A commit that is not waiting to be pulled. */

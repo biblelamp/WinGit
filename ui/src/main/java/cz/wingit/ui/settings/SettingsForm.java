@@ -101,8 +101,16 @@ final class SettingsForm extends JPanel {
         return this;
     }
 
+    /** As {@link #note(JLabel)}; a label does not wrap, so a long text has its line breaks in the resources. */
     SettingsForm note(String key) {
-        return note(new JLabel(Messages.get(key)));
+        return note(new JLabel(lines(Messages.get(key))));
+    }
+
+    private static String lines(String text) {
+        if (!text.contains("\n")) {
+            return text;
+        }
+        return "<html>" + text.replace("&", "&amp;").replace("<", "&lt;").replace("\n", "<br>") + "</html>";
     }
 
     /** A line under the field of the row above (not under its label), e.g. a check result. */

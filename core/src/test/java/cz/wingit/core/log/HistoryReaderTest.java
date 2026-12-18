@@ -37,6 +37,19 @@ class HistoryReaderTest {
     private int time;
 
     @Test
+    void commitsHaveTheEmailOfTheirAuthor() throws Exception {
+        try (Git jgit = init()) {
+            commit(jgit, "c1");
+        }
+
+        try (HistoryReader reader = git.openHistory(repo, "HEAD")) {
+            assertThat(reader.next(10)).extracting(CommitInfo::authorEmail).containsExactly("test@example.invalid");
+        }
+        assertThat(git.recentCommits(repo, 10)).extracting(CommitInfo::authorEmail)
+                .containsExactly("test@example.invalid");
+    }
+
+    @Test
     void readsTheWholeHistoryInPortionsNewestFirst() throws Exception {
         try (Git jgit = init()) {
             for (int i = 1; i <= 7; i++) {

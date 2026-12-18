@@ -12,10 +12,10 @@ import cz.wingit.core.log.CommitInfo;
 import cz.wingit.ui.Messages;
 
 /**
- * Plain text cell of the History table (author, date); bold for commits that are not pushed yet,
- * like the message column; dimmed for commits on the server that are not pulled yet.
+ * Plain text cell of the History table (date; the author in {@link AuthorRenderer}); bold for commits that
+ * are not pushed yet, like the message column; dimmed for commits on the server that are not pulled yet.
  */
-final class CommitTextRenderer extends DefaultTableCellRenderer {
+class CommitTextRenderer extends DefaultTableCellRenderer {
 
     private static final long serialVersionUID = 1L;
 

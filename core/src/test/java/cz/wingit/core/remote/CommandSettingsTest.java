@@ -51,13 +51,27 @@ class CommandSettingsTest {
                 "  helper = evil",
                 "[protocol \"ext\"]",
                 "  allow = always",
+                "[merge]",
+                "  conflictStyle = diff3",
+                "[merge \"custom\"]",
+                "  name = Custom",
+                "  driver = evil %A",
+                "[gc]",
+                "  auto = 100",
+                "  recentObjectsHook = evil",
+                "[hook \"fetching\"]",
+                "  event = reference-transaction",
+                "  command = evil",
+                "[hook \"committing\"]",
+                "  event = pre-commit",
+                "  command = lint",
                 "[include]",
                 "  path = other.cfg",
                 ""));
 
         assertThat(CommandSettings.find(config)).containsExactlyInAnyOrder("core.sshCommand",
                 "remote.origin.uploadPack", "filter.lfs", "credential.https://host.helper", "protocol.ext.allow",
-                "include");
+                "merge.custom.driver", "gc.recentObjectsHook", "hook.fetching", "include");
     }
 
     @Test
@@ -106,6 +120,29 @@ class CommandSettingsTest {
 
             Files.writeString(hooks.resolve("reference-transaction"), "#!/bin/sh\n", StandardCharsets.UTF_8);
             assertThat(CommandSettings.find(repository)).containsExactly("hooks/reference-transaction");
+        }
+    }
+
+    @Test
+    void linkedWorkTreeHasTheSettingsAndHooksOfItsMainRepository() throws Exception {
+        try (Git git = init("main")) {
+            Path main = git.getRepository().getWorkTree().toPath();
+            GitCli cli = new GitCli();
+            cli.run(main, List.of("-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+                    "-c", "commit.gpgsign=false", "commit", "-q", "--allow-empty", "-m", "first"));
+            Path linked = tempDir.resolve("linked");
+            cli.run(main, List.of("worktree", "add", "-q", "-b", "other", linked.toString()));
+            try (Git other = Git.open(linked.toFile())) {
+                assertThat(CommandSettings.find(other.getRepository())).isEmpty();
+            }
+            cli.run(main, List.of("config", "core.sshCommand", "evil"));
+            Path hooks = Files.createDirectories(main.resolve(".git/hooks"));
+            Files.writeString(hooks.resolve("pre-auto-gc"), "#!/bin/sh\n", StandardCharsets.UTF_8);
+
+            try (Git other = Git.open(linked.toFile())) {
+                assertThat(CommandSettings.find(other.getRepository()))
+                        .containsExactly("core.sshCommand", "hooks/pre-auto-gc");
+            }
         }
     }
 

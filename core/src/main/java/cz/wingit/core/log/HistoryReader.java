@@ -10,6 +10,7 @@ import java.util.Set;
 
 import org.eclipse.jgit.lib.Constants;
 import org.eclipse.jgit.lib.ObjectId;
+import org.eclipse.jgit.lib.PersonIdent;
 import org.eclipse.jgit.lib.Ref;
 import org.eclipse.jgit.lib.Repository;
 import org.eclipse.jgit.revwalk.RevCommit;
@@ -38,7 +39,7 @@ public final class HistoryReader implements AutoCloseable {
     private final Map<ObjectId, List<RefLabel>> labels;
     private final Set<ObjectId> unpushed;
     private final Set<ObjectId> unpulled;
-    /** Author names are repeated many times; one String instance per name saves memory. */
+    /** Author names and e-mails are repeated many times; one String instance of each saves memory. */
     private final Map<String, String> names = new HashMap<>();
     private int count;
 
@@ -129,16 +130,17 @@ public final class HistoryReader implements AutoCloseable {
         for (RevCommit parent : commit.getParents()) {
             parents.add(parent.getName());
         }
-        String author = commit.getAuthorIdent().getName();
+        PersonIdent author = commit.getAuthorIdent();
         return new CommitInfo(
                 commit.getName(),
                 parents,
                 commit.getShortMessage(),
-                names.computeIfAbsent(author, name -> name),
-                commit.getAuthorIdent().getWhenAsInstant(),
+                names.computeIfAbsent(author.getName(), name -> name),
+                author.getWhenAsInstant(),
                 labels.getOrDefault(commit.getId(), List.of()),
                 unpushed.contains(commit.getId()),
-                unpulled.contains(commit.getId()));
+                unpulled.contains(commit.getId()),
+                names.computeIfAbsent(author.getEmailAddress(), email -> email));
     }
 
     /** Upstream commit of {@code revision} if it is (or HEAD points to) a local branch with an upstream. */

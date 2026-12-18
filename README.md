@@ -89,6 +89,8 @@ myself while it grows.
   once even with 100k+ commits; the details, changed files and diff of each commit; a filter
   by message, author, commit id, branch or tag, and one by path (only the commits that changed
   a file or folder). A double-click on a branch there switches to it.
+  Next to the author's name it can show a colored circle with the initials or the author's
+  picture from GitHub or Gravatar; both are off until you turn them on in Settings.
   From the context menu of a commit: revert it (a new commit that undoes it, safe also for
   pushed commits) or reset the branch to it (keep the changes unstaged or staged, or delete
   them; a hard reset first lists the uncommitted edits it would lose).
@@ -99,7 +101,12 @@ myself while it grows.
   session, with its result, duration and output (passwords and tokens hidden); the status bar
   shows the last one. An error of a Git command offers to show it there, and Copy for Report
   copies the list for a bug report. The Merge and Reset dialogs and the confirmations of a
-  force push and of discarding changes show the commands they will run.
+  force push and of discarding changes show the commands they will run, with a button to copy
+  them.
+- **Untrusted repositories:** a repository from a downloaded archive can bring settings and hooks
+  that make Git run programs. Until you trust it, WinGit does not run them while it reads the
+  repository and does not fetch it in the background; a strip above the file list names them.
+  Actions you start yourself (commit, pull, checkout) run them, like Git in a console.
 - **Git user:** name and e-mail for commits, globally in Settings or per repository; before the
   first commit without them, WinGit asks for them.
 - Changes made outside WinGit are picked up automatically; Help → Check for Updates tells
