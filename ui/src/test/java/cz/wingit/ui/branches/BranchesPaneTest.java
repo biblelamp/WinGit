@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 
+import javax.swing.Action;
 import javax.swing.SwingUtilities;
 import javax.swing.tree.DefaultMutableTreeNode;
 
@@ -174,9 +175,11 @@ class BranchesPaneTest {
             pane.get().selectRowForTest("feature");
             assertThat(pane.get().selectedLocalBranch()).contains("feature");
             assertThat(delete.get().isEnabled()).isTrue();
+            assertThat(delete.get().getValue(Action.SHORT_DESCRIPTION)).isNull();
             pane.get().selectRowForTest("main"); // checked out
             assertThat(pane.get().selectedLocalBranch()).isEmpty();
             assertThat(delete.get().isEnabled()).isFalse();
+            assertThat(delete.get().getValue(Action.SHORT_DESCRIPTION)).asString().contains("main"); // says why
             assertThat(pane.get().selectedAnyLocalBranch()).contains("main"); // can still be renamed
             assertThat(pane.get().localBranchNames()).containsExactlyInAnyOrder("feature", "main");
         });

@@ -52,6 +52,9 @@ public final class DeleteBranchAction extends AbstractAction {
 
     private void updateEnabled() {
         setEnabled(!busy && (pane.selectedLocalBranch().isPresent() || pane.selectedRemoteBranch().isPresent()));
+        // off for the checked-out branch: its tooltip says why
+        putValue(SHORT_DESCRIPTION, pane.selectedLocalBranch().isPresent() ? null : pane.selectedAnyLocalBranch()
+                .map(current -> Messages.format("deleteBranch.current.tooltip", current)).orElse(null));
     }
 
     @Override

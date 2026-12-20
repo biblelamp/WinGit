@@ -55,6 +55,11 @@ public final class RepositoriesPane extends TitledPane {
     private final JList<RepositoryEntry> list;
     /** When the "has changes" flag of a path was last set; older background results don't overwrite it. */
     private final transient Map<Path, Long> changedStamps = new HashMap<>();
+    /**
+     * When the read whose branch and commit counts a path shows started; a read that started earlier and
+     * ends later (e.g. a slow refresh of all repositories, begun before a merge) doesn't overwrite them.
+     */
+    private final transient Map<Path, Long> infoStamps = new HashMap<>();
     private boolean fullRefreshRunning;
     private transient Path opened;
     private transient Predicate<Path> confirmRemoveMissing = this::askRemoveMissing;
@@ -409,7 +414,7 @@ public final class RepositoriesPane extends TitledPane {
     }
 
     /** Branch, "has changes", unpushed and unpulled commits of one repository; {@code null} parts are unknown. */
-    private record Info(String branch, Boolean changed, boolean missing, Integer unpushed, Integer unpulled) {
+    record Info(String branch, Boolean changed, boolean missing, Integer unpushed, Integer unpulled) {
     }
 
     /** Unpushed and unpulled commits are counted up to this number (shown as "999+" beyond). */
@@ -468,7 +473,8 @@ public final class RepositoriesPane extends TitledPane {
         }.execute();
     }
 
-    private void apply(Map<Path, Info> infos, long started) {
+    /** Applies background {@code infos} of a read that started at {@code started} ({@link System#nanoTime()}). */
+    void apply(Map<Path, Info> infos, long started) {
         for (int i = 0; i < model.size(); i++) {
             RepositoryEntry entry = model.get(i);
             Info info = infos.get(entry.path());
@@ -476,14 +482,17 @@ public final class RepositoriesPane extends TitledPane {
                 continue;
             }
             RepositoryEntry updated = entry.withMissing(info.missing());
-            if (info.branch() != null) {
-                updated = updated.withBranch(info.branch());
-            }
-            if (info.unpushed() != null) {
-                updated = updated.withUnpushed(info.unpushed());
-            }
-            if (info.unpulled() != null) {
-                updated = updated.withUnpulled(info.unpulled());
+            if (started >= infoStamps.getOrDefault(entry.path(), Long.MIN_VALUE)) {
+                infoStamps.put(entry.path(), started);
+                if (info.branch() != null) {
+                    updated = updated.withBranch(info.branch());
+                }
+                if (info.unpushed() != null) {
+                    updated = updated.withUnpushed(info.unpushed());
+                }
+                if (info.unpulled() != null) {
+                    updated = updated.withUnpulled(info.unpulled());
+                }
             }
             if (info.changed() != null && started >= changedStamps.getOrDefault(entry.path(), Long.MIN_VALUE)) {
                 changedStamps.put(entry.path(), started);

@@ -132,4 +132,38 @@ class LogTest {
             assertThat(git.recentMessages(repo, 10)).isEmpty();
         }
     }
+
+    @Test
+    void mergingAPushedBranchCountsItsCommitsAgainstTheUpstream() throws Exception {
+        PersonIdent ident = new PersonIdent("Test", "test@example.invalid");
+        try (Git jgit = Git.init().setDirectory(repo.toFile()).setInitialBranch("main").call()) {
+            Files.writeString(repo.resolve("a.txt"), "0", StandardCharsets.UTF_8);
+            jgit.add().addFilepattern("a.txt").call();
+            ObjectId base = jgit.commit().setMessage("base").setAuthor(ident).setCommitter(ident).setSign(false)
+                    .call();
+            jgit.branchCreate().setName("release").call();
+            Files.writeString(repo.resolve("a.txt"), "1", StandardCharsets.UTF_8);
+            jgit.add().addFilepattern("a.txt").call();
+            ObjectId onMain = jgit.commit().setMessage("on main").setAuthor(ident).setCommitter(ident)
+                    .setSign(false).call();
+            setRef(jgit, "refs/remotes/origin/main", onMain);
+            setRef(jgit, "refs/remotes/origin/release", base);
+            var config = jgit.getRepository().getConfig();
+            config.setString("remote", "origin", "url", "https://example.invalid/r.git");
+            config.setString("remote", "origin", "fetch", "+refs/heads/*:refs/remotes/origin/*");
+            config.setString("branch", "release", "remote", "origin");
+            config.setString("branch", "release", "merge", "refs/heads/release");
+            config.save();
+            jgit.checkout().setName("release").call();
+            jgit.merge().include(onMain).call(); // fast-forward: release now has a commit origin/main has
+
+            assertThat(git.unpushedCount(repo, 100)).isEqualTo(1);
+        }
+    }
+
+    private static void setRef(Git jgit, String name, ObjectId id) throws Exception {
+        RefUpdate update = jgit.getRepository().updateRef(name);
+        update.setNewObjectId(id);
+        update.forceUpdate();
+    }
 }

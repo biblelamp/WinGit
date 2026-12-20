@@ -7,6 +7,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicReference;
@@ -236,6 +237,29 @@ class RepositoriesPaneTest {
 
     /** Panes created by a test; their background reads must end before the temp folder is deleted. */
     private final List<RepositoriesPane> panes = new CopyOnWriteArrayList<>();
+
+    @Test
+    void anOlderReadEndingLaterDoesNotOverwriteTheCounts() throws Exception {
+        Path repo = createRepo("repo");
+        RepositoryList list = RepositoryList.load(tempDir.resolve("repos.txt"));
+        list.add(repo);
+        AtomicReference<RepositoriesPane> pane = new AtomicReference<>();
+        SwingUtilities.invokeAndWait(() -> pane.set(track(new RepositoriesPane(new DefaultGitService(new GitCli()), list))));
+        Path listed = awaitLoaded(pane.get()).get(0).path();
+        long now = System.nanoTime();
+
+        AtomicReference<RepositoryEntry> entry = new AtomicReference<>();
+        SwingUtilities.invokeAndWait(() -> {
+            // the read of this repository right after a merge: one commit to push
+            pane.get().apply(Map.of(listed, new RepositoriesPane.Info("release", null, false, 1, 0)), now + 2);
+            // a refresh of all repositories, started before the merge, ends later
+            pane.get().apply(Map.of(listed, new RepositoriesPane.Info("main", null, false, 0, 0)), now + 1);
+            entry.set(pane.get().entries().get(0));
+        });
+
+        assertThat(entry.get().unpushed()).isEqualTo(1);
+        assertThat(entry.get().branch()).isEqualTo("release");
+    }
 
     private RepositoriesPane track(RepositoriesPane pane) {
         panes.add(pane);

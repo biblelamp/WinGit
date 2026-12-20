@@ -35,6 +35,9 @@ WinGit is an early but working version, developed in the open at https://github.
 
 ### What's new in this version
 
+Version 0.6.9:
+- Fix: right after a merge, "Push ↑N" and the count in the repository list could stay missing for a while (until the window got focus again or the server was checked): a slower refresh of all repositories, begun before the merge, put back the old count. Now the newer count stays
+
 Version 0.6.8:
 - Security: stricter protection for repositories you have not trusted, such as ones from a downloaded archive: more of the settings and hooks that make Git run programs are recognised and kept from running on their own. Submodules of such a repository are not fetched in the background; Fetch works as before. Updating is recommended
 - The history can show a small colored circle with the author's initials next to the name; each author keeps the same color. Turn it on in Settings → Appearance ("Show a circle with the initials next to the name"; off by default). With "Load pictures from the internet" turned on as well, the author's picture from GitHub or Gravatar takes its place, if there is one; GitHub then gets the account number or name from a noreply address, and Gravatar the hash of any other e-mail address
@@ -268,6 +271,9 @@ WinGit — ранняя, но уже рабочая версия; разрабо
 
 ### Что нового в этой версии
 
+Версия 0.6.9:
+- Исправлено: сразу после слияния «Отправить ↑N» и счётчик в списке репозиториев могли какое-то время не показываться (пока окно снова не получало фокус или не проверялся сервер): более медленное обновление всех репозиториев, начатое до слияния, возвращало старое число. Теперь остаётся новое
+
 Версия 0.6.8:
 - Безопасность: усилена защита от репозиториев, которым вы не доверяете, например из скачанного архива: WinGit распознаёт больше настроек и хуков, из-за которых Git запускает программы, и не даёт им запускаться самим. Подмодули такого репозитория не загружаются в фоне; Fetch работает как раньше. Рекомендуем обновиться
 - В истории рядом с именем автора можно показывать цветной кружок с его инициалами; цвет у каждого автора всегда один и тот же. Включается в Настройки → Внешний вид («Показывать рядом с именем кружок с инициалами»; по умолчанию выключено). Если включить ещё и «Загружать картинки из интернета», вместо инициалов появится картинка автора с GitHub или Gravatar, когда она есть; GitHub тогда получает номер или имя аккаунта из адреса noreply, а Gravatar — хеш любой другой почты
@@ -500,6 +506,9 @@ Požadavky: musí být nainstalován Git pro Windows (https://git-scm.com/downlo
 WinGit je raná, ale funkční verze, vyvíjená otevřeně na https://github.com/biblelamp/WinGit. Hlášení chyb, nápady i pull requesty jsou vítány.
 
 ### Co je nového v této verzi
+
+Verze 0.6.9:
+- Oprava: hned po sloučení se „Odeslat ↑N“ a počet v seznamu repozitářů mohly chvíli neukazovat (dokud okno znovu nezískalo fokus nebo se nezkontroloval server): pomalejší obnovení všech repozitářů, začaté před sloučením, vrátilo starý počet. Teď zůstane nový
 
 Verze 0.6.8:
 - Zabezpečení: přísnější ochrana před repozitáři, kterým nedůvěřujete, například ze staženého archivu: WinGit rozpozná více nastavení a hooků, kvůli kterým Git spouští programy, a nenechá je spouštět samovolně. Submoduly takového repozitáře se nestahují na pozadí; Fetch funguje jako dřív. Doporučujeme aktualizovat
