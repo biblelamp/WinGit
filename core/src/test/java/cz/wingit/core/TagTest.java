@@ -98,8 +98,16 @@ class TagTest {
 
         // a tag on an already pushed commit, created later, can be pushed on its own
         git.createTag(repo, "later", null, null);
-        git.pushTag(repo, "origin", "later", null, line -> { });
+        assertThat(git.pushTag(repo, "origin", "later", null, line -> { })).isTrue();
         assertThat(serverTags(remote)).containsExactlyInAnyOrder("v0.1.0", "later");
+        assertThat(git.pushTag(repo, "origin", "later", null, line -> { })).isFalse(); // already there
+
+        // another tag of that name on the server is refused, not overwritten
+        commit(repo, "a.txt", "second");
+        git.deleteTag(repo, "later");
+        git.createTag(repo, "later", null, null);
+        assertThatThrownBy(() -> git.pushTag(repo, "origin", "later", null, line -> { }))
+                .isInstanceOf(GitCommandException.class);
 
         git.deleteRemoteTag(repo, "origin", "later", null, line -> { });
         assertThat(serverTags(remote)).containsExactly("v0.1.0");

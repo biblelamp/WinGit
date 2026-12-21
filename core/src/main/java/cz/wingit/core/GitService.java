@@ -584,10 +584,11 @@ public interface GitService {
      * Pushes the tag {@code name} to {@code remote}.
      *
      * @param credentials as for {@link #push}
+     * @return {@code false} if the server already had this tag, so nothing was sent
      * @throws GitAuthenticationException if the remote needs (other) credentials
      * @throws GitCommandException        if the server refuses (e.g. a different tag of that name exists)
      */
-    void pushTag(Path workTree, String remote, String name, Credentials credentials, Consumer<String> progress);
+    boolean pushTag(Path workTree, String remote, String name, Credentials credentials, Consumer<String> progress);
 
     /**
      * Deletes the tag {@code name} on the server of {@code remote}; the local tag is not touched.

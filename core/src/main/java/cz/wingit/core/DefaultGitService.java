@@ -1357,11 +1357,12 @@ public final class DefaultGitService implements GitService {
     }
 
     @Override
-    public void pushTag(Path workTree, String remote, String name, Credentials credentials,
-                        Consumer<String> progress) {
+    public boolean pushTag(Path workTree, String remote, String name, Credentials credentials,
+                           Consumer<String> progress) {
         String url = readRepository(workTree, repository -> RemoteTarget.pushUrl(repository, remote));
         String ref = Constants.R_TAGS + name;
-        runRemote(workTree, List.of("push", "--progress", remote, ref + ":" + ref), url, credentials, progress);
+        return !pushedNothing(runRemote(workTree, List.of("push", "--progress", remote, ref + ":" + ref), url,
+                credentials, progress).stderr());
     }
 
     @Override

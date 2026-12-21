@@ -140,12 +140,20 @@ public final class NewTagAction extends AbstractAction {
         }.execute();
     }
 
-    /** Pushes tag {@code name} to {@code remote} with progress and sign-in; returns whether it worked. */
+    /**
+     * Pushes tag {@code name} to {@code remote} with progress and sign-in, and says so if the server already
+     * had it; returns whether it worked.
+     */
     static boolean pushTag(GitService git, Component parent, Path repo, String remote, String name) {
-        return new RemoteOperation(git, parent).run(
+        boolean[] sent = {true};
+        boolean succeeded = new RemoteOperation(git, parent).run(
                 Messages.format("pushTag.progress", name, remote),
                 Messages.format("pushTag.error.title", name),
                 repo,
-                (credentials, progress) -> git.pushTag(repo, remote, name, credentials, progress));
+                (credentials, progress) -> sent[0] = git.pushTag(repo, remote, name, credentials, progress));
+        if (succeeded && !sent[0]) {
+            Dialogs.showInfo(parent, Messages.get("pushTag.title"), Messages.format("pushTag.nothing", name, remote));
+        }
+        return succeeded;
     }
 }
