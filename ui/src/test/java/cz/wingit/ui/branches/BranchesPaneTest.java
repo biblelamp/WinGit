@@ -11,6 +11,7 @@ import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 
 import javax.swing.Action;
+import javax.swing.JPopupMenu;
 import javax.swing.SwingUtilities;
 import javax.swing.tree.DefaultMutableTreeNode;
 
@@ -326,13 +327,15 @@ class BranchesPaneTest {
         DefaultGitService service = new DefaultGitService(new GitCli());
 
         AtomicReference<BranchesPane> pane = new AtomicReference<>();
+        JPopupMenu groupMenu = new JPopupMenu();
+        JPopupMenu stashMenu = new JPopupMenu();
         AtomicReference<SelectedStashAction> apply = new AtomicReference<>();
         AtomicReference<SelectedStashAction> delete = new AtomicReference<>();
         SwingUtilities.invokeAndWait(() -> {
             pane.set(new BranchesPane(service));
             apply.set(SelectedStashAction.apply(service, pane.get(), () -> { }));
             delete.set(SelectedStashAction.delete(service, pane.get(), () -> { }));
-            pane.get().installStashMenu(PopupMenus.of(apply.get(), delete.get()), delete.get());
+            pane.get().installStashMenus(groupMenu, stashMenu, delete.get());
             pane.get().showRepository(Optional.of(repo));
         });
         // Local, main, Tags (0), Stashes (1)
@@ -342,7 +345,10 @@ class BranchesPaneTest {
             assertThat(pane.get().selectedStash()).isEmpty();
             assertThat(apply.get().isEnabled()).isFalse();
             pane.get().expandRowForTest(3); // Stashes
+            pane.get().selectRowForTest("Stashes (1)");
+            assertThat(pane.get().popupForSelection()).isSameAs(groupMenu);
             pane.get().selectRowForTest("stash@{0}");
+            assertThat(pane.get().popupForSelection()).isSameAs(stashMenu);
             assertThat(pane.get().selectedStash()).hasValueSatisfying(s -> {
                 assertThat(s.index()).isZero();
                 assertThat(s.message()).isEqualTo("wip");

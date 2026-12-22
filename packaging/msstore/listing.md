@@ -36,6 +36,7 @@ WinGit is an early but working version, developed in the open at https://github.
 ### What's new in this version
 
 Version 0.6.9:
+- Stash Selected in the menu of changed files puts only the selected files aside, new ones included; the others stay as they are. If other files are staged, WinGit says so first, because Git would put their changes into the stash too
 - Fix: right after a merge, "Push ↑N" and the count in the repository list could stay missing for a while (until the window got focus again or the server was checked): a slower refresh of all repositories, begun before the merge, put back the old count. Now the newer count stays
 
 Version 0.6.8:
@@ -272,6 +273,7 @@ WinGit — ранняя, но уже рабочая версия; разрабо
 ### Что нового в этой версии
 
 Версия 0.6.9:
+- «Отложить выбранные…» в меню изменённых файлов откладывает только выбранные файлы, в том числе новые; остальные остаются как есть. Если в индексе есть другие файлы, WinGit сначала предупредит: Git отложил бы и их правки
 - Исправлено: сразу после слияния «Отправить ↑N» и счётчик в списке репозиториев могли какое-то время не показываться (пока окно снова не получало фокус или не проверялся сервер): более медленное обновление всех репозиториев, начатое до слияния, возвращало старое число. Теперь остаётся новое
 
 Версия 0.6.8:
@@ -508,6 +510,7 @@ WinGit je raná, ale funkční verze, vyvíjená otevřeně na https://github.co
 ### Co je nového v této verzi
 
 Verze 0.6.9:
+- „Odložit vybrané…“ v nabídce změněných souborů odloží jen vybrané soubory, i nové; ostatní zůstanou, jak jsou. Jsou-li ve stage jiné soubory, WinGit na to nejdřív upozorní: Git by odložil i jejich změny
 - Oprava: hned po sloučení se „Odeslat ↑N“ a počet v seznamu repozitářů mohly chvíli neukazovat (dokud okno znovu nezískalo fokus nebo se nezkontroloval server): pomalejší obnovení všech repozitářů, začaté před sloučením, vrátilo starý počet. Teď zůstane nový
 
 Verze 0.6.8:

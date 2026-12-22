@@ -85,7 +85,8 @@ clarity for Git newcomers first, power-user features second.
   mark as resolved, open in the text editor (WinGit's own or the chosen one, 0.6.2); a file
   deleted on one side can be kept or deleted.
 - Tags: create, rename (also on the server), delete, push.
-- Stash: save (optionally with new files), apply, apply and delete, delete.
+- Stash: save (optionally with new files) or only selected files (0.6.9), apply,
+  apply and delete, delete.
 - File watcher with automatic refresh.
 - Settings dialog (sections listed on the left, one page each): language, theme (system, light,
   dark, contrast dark; "system" follows the light or dark mode of the OS at start), the diff

@@ -15,6 +15,8 @@ import org.junit.jupiter.api.io.TempDir;
 
 import cz.wingit.core.cli.GitCli;
 import cz.wingit.core.refs.Stash;
+import cz.wingit.core.status.ChangeType;
+import cz.wingit.core.status.FileChange;
 
 class StashTest {
 
@@ -119,6 +121,61 @@ class StashTest {
                 .isInstanceOf(GitCommandException.class);
         assertThat(repo.resolve("a.txt")).hasContent("local edit\n");
         assertThat(git.refs(repo).stashes()).hasSize(1);
+    }
+
+    @Test
+    void stashesOnlyTheGivenFilesAndLeavesTheOthers() throws Exception {
+        init();
+        commit("[x].txt", "base\n", "names are not patterns");
+        commit("x.txt", "base\n", "x");
+        for (String name : List.of("a.txt", "[x].txt", "x.txt", "new.txt", "other.txt")) {
+            write(name, "edited\n");
+        }
+
+        assertThat(git.stashFiles(repo, changes("[x].txt", "new.txt"), "part")).isTrue();
+
+        assertThat(git.status(repo).changes()).extracting(FileChange::path)
+                .containsExactlyInAnyOrder("a.txt", "x.txt", "other.txt");
+        assertThat(repo.resolve("new.txt")).doesNotExist();
+        Stash stash = git.refs(repo).stashes().get(0);
+        assertThat(stash.message()).endsWith(": part");
+        assertThat(git.applyStash(repo, stash, true)).isEmpty();
+        assertThat(repo.resolve("[x].txt")).hasContent("edited\n");
+        assertThat(repo.resolve("new.txt")).hasContent("edited\n");
+        assertThat(git.stashFiles(repo, List.of(), "nothing")).isFalse(); // not everything
+        assertThat(git.refs(repo).stashes()).isEmpty();
+    }
+
+    @Test
+    void stashesFilesDeletedRenamedOrAddedInTheIndex() throws Exception {
+        init();
+        commit("gone.txt", "gone\n", "gone");
+        commit("old.txt", "a text long enough\nto be found again\nunder its new name\n", "old");
+        GitCli cli = new GitCli();
+        cli.run(repo, List.of("rm", "-q", "gone.txt"));
+        cli.run(repo, List.of("mv", "old.txt", "renamed.txt"));
+        write("added.txt", "added\n");
+        cli.run(repo, List.of("add", "added.txt"));
+        List<FileChange> all = git.status(repo).changes();
+        assertThat(all).extracting(FileChange::staged)
+                .containsExactlyInAnyOrder(ChangeType.DELETED, ChangeType.RENAMED, ChangeType.ADDED);
+
+        assertThat(git.stashFiles(repo, all, "index")).isTrue();
+
+        assertThat(git.status(repo).isClean()).isTrue();
+        assertThat(repo.resolve("gone.txt")).exists();
+        assertThat(repo.resolve("old.txt")).exists();
+        assertThat(repo.resolve("renamed.txt")).doesNotExist();
+        assertThat(repo.resolve("added.txt")).doesNotExist();
+        assertThat(git.applyStash(repo, git.refs(repo).stashes().get(0), true)).isEmpty();
+        assertThat(repo.resolve("gone.txt")).doesNotExist();
+        assertThat(repo.resolve("old.txt")).doesNotExist();
+        assertThat(repo.resolve("renamed.txt")).exists();
+        assertThat(repo.resolve("added.txt")).hasContent("added\n");
+    }
+
+    private List<FileChange> changes(String... paths) {
+        return git.status(repo).changes().stream().filter(c -> List.of(paths).contains(c.path())).toList();
     }
 
     private void init() throws Exception {

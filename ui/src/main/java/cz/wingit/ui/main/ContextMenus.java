@@ -50,13 +50,23 @@ final class ContextMenus {
     }
 
     /**
-     * The Stashes group and stashes:
+     * The Stashes group (not its stashes: there it would read as if it did something with that stash):
      * <pre>
-     * Stash Changes…, Apply Stash, Apply and Delete Stash, Delete Stash…
+     * Stash Changes…
      * </pre>
      */
-    static JPopupMenu stashes(Action stash, Action apply, Action pop, Action delete) {
-        return PopupMenus.of(stash, apply, pop, delete);
+    static JPopupMenu stashGroup(Action stash) {
+        return PopupMenus.of(stash);
+    }
+
+    /**
+     * Stashes:
+     * <pre>
+     * Apply Stash, Apply and Delete Stash, Delete Stash…
+     * </pre>
+     */
+    static JPopupMenu stashes(Action apply, Action pop, Action delete) {
+        return PopupMenus.of(apply, pop, delete);
     }
 
     /**
@@ -82,13 +92,13 @@ final class ContextMenus {
      * <pre>
      * Stage, Unstage
      * ───
-     * Discard Changes…, Delete…
+     * Stash Selected…, Discard Changes…, Delete…
      * ───
      * Open in Text Editor, Ignore (to .gitignore) ▸, Show in Explorer
      * </pre>
      */
-    static JPopupMenu files(Action stage, Action unstage, Action discard, Action delete, Action openInEditor,
-                            JMenu ignore, Action showInFolder) {
-        return PopupMenus.of(stage, unstage, null, discard, delete, null, openInEditor, ignore, showInFolder);
+    static JPopupMenu files(Action stage, Action unstage, Action stashSelected, Action discard, Action delete,
+                            Action openInEditor, JMenu ignore, Action showInFolder) {
+        return PopupMenus.of(stage, unstage, null, stashSelected, discard, delete, null, openInEditor, ignore, showInFolder);
     }
 }

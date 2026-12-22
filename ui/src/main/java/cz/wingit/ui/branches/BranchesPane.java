@@ -67,6 +67,7 @@ public final class BranchesPane extends TitledPane {
     private final transient List<Runnable> switchListeners = new ArrayList<>();
     private JPopupMenu branchPopup;
     private JPopupMenu tagPopup;
+    private JPopupMenu stashGroupPopup;
     private JPopupMenu stashPopup;
     private transient Action branchDelete;
     private transient Action branchRename;
@@ -351,15 +352,14 @@ public final class BranchesPane extends TitledPane {
         return Optional.empty();
     }
 
-    /** {@code true} if the Stashes group or a stash is selected (its context menu offers the stash actions). */
-    private boolean stashNodeSelected() {
+    /** {@code true} if the Stashes group itself is selected. */
+    private boolean stashGroupSelected() {
         TreePath selection = tree.getSelectionPath();
         if (selection == null) {
             return false;
         }
         Object user = ((DefaultMutableTreeNode) selection.getLastPathComponent()).getUserObject();
-        return user instanceof BranchItem item && (item.key().equals(BranchTreeBuilder.STASHES)
-                || item.key().startsWith(BranchTreeBuilder.STASH_KEY));
+        return user instanceof BranchItem item && item.key().equals(BranchTreeBuilder.STASHES);
     }
 
     /** Name of the selected local branch unless it is checked out (it cannot be deleted then). */
@@ -398,9 +398,10 @@ public final class BranchesPane extends TitledPane {
         tagDelete = delete;
     }
 
-    /** Context menu of the Stashes group and stashes; on a stash the Delete key runs {@code delete}. */
-    public void installStashMenu(JPopupMenu popup, Action delete) {
-        stashPopup = popup;
+    /** Context menus of the Stashes group and of a stash; on a stash the Delete key runs {@code delete}. */
+    public void installStashMenus(JPopupMenu group, JPopupMenu stash, Action delete) {
+        stashGroupPopup = group;
+        stashPopup = stash;
         stashDelete = delete;
     }
 
@@ -448,12 +449,23 @@ public final class BranchesPane extends TitledPane {
                 if (path != null) {
                     tree.setSelectionPath(path);
                 }
-                JPopupMenu popup = tagNodeSelected() ? tagPopup : stashNodeSelected() ? stashPopup : branchPopup;
+                JPopupMenu popup = popupForSelection();
                 if (popup != null) {
                     popup.show(tree, e.getX(), e.getY());
                 }
             }
         });
+    }
+
+    /** The context menu that fits the selected node; {@code null} if it was not installed. */
+    JPopupMenu popupForSelection() {
+        if (tagNodeSelected()) {
+            return tagPopup;
+        }
+        if (stashGroupSelected()) {
+            return stashGroupPopup;
+        }
+        return selectedStash().isPresent() ? stashPopup : branchPopup;
     }
 
     /** Selects the visible row whose label is {@code label} (for tests). */

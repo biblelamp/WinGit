@@ -1380,11 +1380,36 @@ public final class DefaultGitService implements GitService {
         if (includeUntracked) {
             args.add("--include-untracked");
         }
+        addStashMessage(args, message);
+        cli.run(workTree, args);
+        ObjectId after = readRepository(workTree, DefaultGitService::stashId);
+        return after != null && !after.equals(before);
+    }
+
+    private static void addStashMessage(List<String> args, String message) {
         String text = message == null ? "" : message.strip().replaceAll("\\s*\\R\\s*", " ");
         if (!text.isEmpty()) {
             args.add("--message=" + text);
         }
-        cli.run(workTree, args);
+    }
+
+    @Override
+    public boolean stashFiles(Path workTree, List<FileChange> changes, String message) {
+        if (changes.isEmpty()) {
+            return false; // without paths Git would stash everything
+        }
+        // Git stashes a path that is no longer in the index, but then fails to restore it: unstage it first
+        List<FileChange> goneFromIndex = changes.stream()
+                .filter(c -> c.staged() == ChangeType.DELETED || c.staged() == ChangeType.RENAMED).toList();
+        if (!goneFromIndex.isEmpty()) {
+            unstage(workTree, goneFromIndex);
+        }
+        ObjectId before = readRepository(workTree, DefaultGitService::stashId);
+        List<String> args = new ArrayList<>(List.of("--literal-pathspecs", "stash", "push", "--include-untracked"));
+        addStashMessage(args, message);
+        args.addAll(List.of("--pathspec-from-file=-", "--pathspec-file-nul"));
+        cli.run(workTree, args, null, Map.of(),
+                nulSeparated(changes.stream().flatMap(c -> c.paths().stream()).toList()));
         ObjectId after = readRepository(workTree, DefaultGitService::stashId);
         return after != null && !after.equals(before);
     }

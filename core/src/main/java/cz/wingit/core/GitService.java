@@ -612,6 +612,15 @@ public interface GitService {
     boolean stash(Path workTree, String message, boolean includeUntracked);
 
     /**
+     * Like {@link #stash}, but only the given files, new ones included; the other files stay as they are.
+     * Git puts the whole index into the stash, so changes of other staged files would be in it too: call it
+     * only when all staged files are among {@code changes}. Not for renames by letter case only.
+     *
+     * @return {@code false} if there was nothing to stash
+     */
+    boolean stashFiles(Path workTree, List<FileChange> changes, String message);
+
+    /**
      * Brings the changes of {@code stash} back into the working tree ({@code git stash apply}); with
      * {@code drop} the stash is deleted afterwards ({@code git stash pop}), but only if it applied
      * without conflicts. Conflicts stay in the files, to be resolved and staged.

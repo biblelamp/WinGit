@@ -36,9 +36,10 @@ class ContextMenusTest {
 
     @Test
     void filesMenuHoldsTheIgnoreSubmenu() {
-        assertThat(items(ContextMenus.files(action("Stage"), action("Unstage"), action("Discard"), action("Delete"),
-                action("Edit"), new JMenu("Ignore"), action("Show"))))
-                .containsExactly("Stage", "Unstage", "---", "Discard", "Delete", "---", "Edit", "Ignore", "Show");
+        assertThat(items(ContextMenus.files(action("Stage"), action("Unstage"), action("Stash"), action("Discard"),
+                action("Delete"), action("Edit"), new JMenu("Ignore"), action("Show"))))
+                .containsExactly("Stage", "Unstage", "---", "Stash", "Discard", "Delete", "---", "Edit", "Ignore",
+                        "Show");
     }
 
     @Test
@@ -47,8 +48,9 @@ class ContextMenusTest {
                 action("Delete")))).containsExactly("New", "Merge", "Again", "Rename", "Delete");
         assertThat(items(ContextMenus.tags(action("New"), action("Push"), action("Rename"), action("Delete"))))
                 .containsExactly("New", "Push", "Rename", "Delete");
-        assertThat(items(ContextMenus.stashes(action("Stash"), action("Apply"), action("Pop"), action("Delete"))))
-                .containsExactly("Stash", "Apply", "Pop", "Delete");
+        assertThat(items(ContextMenus.stashGroup(action("Stash")))).containsExactly("Stash");
+        assertThat(items(ContextMenus.stashes(action("Apply"), action("Pop"), action("Delete"))))
+                .containsExactly("Apply", "Pop", "Delete");
     }
 
     @Test

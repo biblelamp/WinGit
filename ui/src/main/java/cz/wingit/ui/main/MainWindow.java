@@ -75,6 +75,7 @@ import cz.wingit.ui.settings.Preferences;
 import cz.wingit.ui.settings.SettingsAction;
 import cz.wingit.ui.stash.SelectedStashAction;
 import cz.wingit.ui.stash.StashAction;
+import cz.wingit.ui.stash.StashSelectedAction;
 import cz.wingit.ui.tags.NewTagAction;
 import cz.wingit.ui.tags.SelectedTagAction;
 
@@ -216,7 +217,8 @@ public final class MainWindow extends JFrame {
                         renameBranch, deleteBranch),
                 renameBranch, deleteBranch);
         branchesPane.installTagMenu(ContextMenus.tags(newTag, pushTag, renameTag, deleteTag), renameTag, deleteTag);
-        branchesPane.installStashMenu(ContextMenus.stashes(stash, applyStash, popStash, deleteStash), deleteStash);
+        branchesPane.installStashMenus(ContextMenus.stashGroup(stash),
+                ContextMenus.stashes(applyStash, popStash, deleteStash), deleteStash);
         historyPane.installContextMenu(ContextMenus.history(
                 LogAction.onCommit(git, repositoriesPane, this, historyPane::selectedCommit),
                 NewBranchAction.onCommit(git, repositoriesPane, historyPane::selectedCommit, refresh),
@@ -227,7 +229,8 @@ public final class MainWindow extends JFrame {
                 CopyCommitAction.id(historyPane::selectedCommit),
                 CopyCommitAction.shortId(historyPane::selectedCommit),
                 CopyCommitAction.message(historyPane::selectedCommit, git, repositoriesPane::openedRepository)));
-        filesPane.installContextMenu(ContextMenus.files(stage, unstage, discard, deleteFiles,
+        filesPane.installContextMenu(ContextMenus.files(stage, unstage,
+                new StashSelectedAction(git, filesPane, refresh), discard, deleteFiles,
                 new OpenInEditorAction(filesPane), new IgnoreMenu(git, filesPane, refresh),
                 new ShowInFolderAction(filesPane)), deleteFiles);
         commitAction.setOpenRepositorySettings(repositorySettings::open); // the Git user icon of the commit dialog

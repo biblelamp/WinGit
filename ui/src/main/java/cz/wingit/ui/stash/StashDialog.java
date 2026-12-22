@@ -52,17 +52,17 @@ final class StashDialog extends JDialog {
     private transient Result result;
 
     /**
-     * @param changed   number of changed files, untracked ones included
-     * @param untracked number of untracked files; without any the checkbox is not shown
+     * @param header      bold first line
+     * @param description what will happen
+     * @param untracked   number of untracked files; without any the checkbox is not shown
      */
-    StashDialog(Window owner, int changed, int untracked) {
-        super(owner, Messages.get("stash.title"), ModalityType.APPLICATION_MODAL);
+    private StashDialog(Window owner, String title, String header, String description, int untracked) {
+        super(owner, title, ModalityType.APPLICATION_MODAL);
         untrackedBox = untracked == 0 ? null
                 : new JCheckBox(Messages.format("stash.untracked", untracked), untrackedChoice);
         messageField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, Messages.get("stash.message.placeholder"));
         JPanel root = new JPanel(new BorderLayout());
-        root.add(new DialogHeader(Messages.get("stash.header"), Messages.format("stash.description", changed)),
-                BorderLayout.NORTH);
+        root.add(new DialogHeader(header, description), BorderLayout.NORTH);
         root.add(createForm(), BorderLayout.CENTER);
         root.add(createButtons(), BorderLayout.SOUTH);
         setContentPane(root);
@@ -83,9 +83,24 @@ final class StashDialog extends JDialog {
         setLocationRelativeTo(owner);
     }
 
-    /** Shows the dialog; returns the user's choice unless cancelled. */
+    /**
+     * Shows the dialog for all changes; returns the user's choice unless cancelled.
+     *
+     * @param changed   number of changed files, untracked ones included
+     * @param untracked number of untracked files among them
+     */
     static Optional<Result> show(Component parent, int changed, int untracked) {
-        StashDialog dialog = new StashDialog(SwingUtilities.getWindowAncestor(parent), changed, untracked);
+        return show(new StashDialog(SwingUtilities.getWindowAncestor(parent), Messages.get("stash.title"),
+                Messages.get("stash.header"), Messages.format("stash.description", changed), untracked));
+    }
+
+    /** Shows the dialog for {@code count} selected files; new ones among them always go along. */
+    static Optional<Result> showSelected(Component parent, int count) {
+        return show(new StashDialog(SwingUtilities.getWindowAncestor(parent), Messages.get("stash.selected.title"),
+                Messages.get("stash.selected.header"), Messages.format("stash.selected.description", count), 0));
+    }
+
+    private static Optional<Result> show(StashDialog dialog) {
         dialog.setVisible(true);
         return Optional.ofNullable(dialog.result);
     }
