@@ -60,6 +60,7 @@ import cz.wingit.core.ignore.GitIgnoreFile;
 import cz.wingit.core.log.CommitInfo;
 import cz.wingit.core.log.CommitDetails;
 import cz.wingit.core.log.CommitFile;
+import cz.wingit.core.log.StashReader;
 import cz.wingit.core.log.CommitReader;
 import cz.wingit.core.log.HistoryReader;
 import cz.wingit.core.log.HistoryVersion;
@@ -1390,6 +1391,24 @@ public final class DefaultGitService implements GitService {
         String text = message == null ? "" : message.strip().replaceAll("\\s*\\R\\s*", " ");
         if (!text.isEmpty()) {
             args.add("--message=" + text);
+        }
+    }
+
+    @Override
+    public List<CommitFile> stashContents(Path workTree, Stash stash) {
+        try (Git git = openGit(workTree)) {
+            return StashReader.files(git.getRepository(), ObjectId.fromString(stash.id()));
+        } catch (IOException e) {
+            throw new GitException("Cannot read " + stash.ref() + ": " + e.getMessage(), e);
+        }
+    }
+
+    @Override
+    public FileDiff stashFileDiff(Path workTree, Stash stash, CommitFile file) {
+        try (Git git = openGit(workTree)) {
+            return DiffReader.readStash(git.getRepository(), ObjectId.fromString(stash.id()), file);
+        } catch (IOException e) {
+            throw new GitException("Cannot read " + file.path() + ": " + e.getMessage(), e);
         }
     }
 

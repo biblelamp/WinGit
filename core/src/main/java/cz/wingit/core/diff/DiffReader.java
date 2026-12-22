@@ -23,6 +23,7 @@ import org.eclipse.jgit.treewalk.filter.PathFilter;
 
 import cz.wingit.core.diff.FileVersion.Source;
 import cz.wingit.core.log.CommitFile;
+import cz.wingit.core.log.StashReader;
 import cz.wingit.core.status.ChangeType;
 import cz.wingit.core.status.FileChange;
 import cz.wingit.core.text.RepositoryEncoding;
@@ -86,6 +87,25 @@ public final class DiffReader {
                             .inRevision(parent.getName());
             FileVersion right = fromTree(repository, file.path(), commit.getTree(), Source.COMMIT)
                     .inRevision(commit.getName());
+            return compare(file.path(), left, right);
+        }
+    }
+
+    /**
+     * A file of stash {@code stashId} ({@link cz.wingit.core.log.StashReader#files}): its version in the commit
+     * the stash was made on vs the stashed one; a stashed new file is read from the stash's own commit for them.
+     */
+    public static FileDiff readStash(Repository repository, ObjectId stashId, CommitFile file) throws IOException {
+        try (RevWalk walk = new RevWalk(repository)) {
+            RevCommit stash = walk.parseCommit(stashId);
+            RevCommit base = walk.parseCommit(stash.getParent(0));
+            FileVersion left = fromTree(repository, file.parentPath(), base.getTree(), Source.STASH_BASE)
+                    .inRevision(base.getName());
+            FileVersion right = fromTree(repository, file.path(), stash.getTree(), Source.STASH);
+            RevCommit untracked = StashReader.untracked(walk, stash);
+            if (!right.exists() && untracked != null) {
+                right = fromTree(repository, file.path(), untracked.getTree(), Source.STASH);
+            }
             return compare(file.path(), left, right);
         }
     }

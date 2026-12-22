@@ -1,6 +1,7 @@
 package cz.wingit.core;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.nio.charset.StandardCharsets;
@@ -15,6 +16,9 @@ import org.junit.jupiter.api.io.TempDir;
 
 import cz.wingit.core.cli.GitCli;
 import cz.wingit.core.refs.Stash;
+import cz.wingit.core.diff.FileVersion;
+import cz.wingit.core.diff.FileDiff;
+import cz.wingit.core.log.CommitFile;
 import cz.wingit.core.status.ChangeType;
 import cz.wingit.core.status.FileChange;
 
@@ -172,6 +176,50 @@ class StashTest {
         assertThat(repo.resolve("old.txt")).doesNotExist();
         assertThat(repo.resolve("renamed.txt")).exists();
         assertThat(repo.resolve("added.txt")).hasContent("added\n");
+    }
+
+    @Test
+    void contentsShowTrackedAndNewFilesAgainstTheCommitTheStashWasMadeOn() throws Exception {
+        init();
+        commit("gone.txt", "gone\n", "gone");
+        write("a.txt", "edited\n");
+        Files.delete(repo.resolve("gone.txt"));
+        write("new.txt", "new file\n");
+        write("staged.txt", "staged\n");
+        new GitCli().run(repo, List.of("add", "staged.txt"));
+        git.stash(repo, "wip", true);
+        Stash stash = git.refs(repo).stashes().get(0);
+
+        List<CommitFile> files = git.stashContents(repo, stash);
+
+        assertThat(files).extracting(CommitFile::path, CommitFile::change).containsExactly(
+                tuple("a.txt", ChangeType.MODIFIED), tuple("gone.txt", ChangeType.DELETED),
+                tuple("new.txt", ChangeType.ADDED), tuple("staged.txt", ChangeType.ADDED));
+        FileDiff edited = git.stashFileDiff(repo, stash, files.get(0));
+        assertThat(edited.left().source()).isEqualTo(FileVersion.Source.STASH_BASE);
+        assertThat(edited.left().text()).isEqualTo("base\n");
+        assertThat(edited.left().revision()).isEqualTo(git.recentCommits(repo, 1).get(0).id());
+        assertThat(edited.right().source()).isEqualTo(FileVersion.Source.STASH);
+        assertThat(edited.right().text()).isEqualTo("edited\n");
+        FileDiff gone = git.stashFileDiff(repo, stash, files.get(1));
+        assertThat(gone.left().exists()).isTrue();
+        assertThat(gone.right().exists()).isFalse();
+        FileDiff added = git.stashFileDiff(repo, stash, files.get(2)); // kept apart by Git
+        assertThat(added.left().exists()).isFalse();
+        assertThat(added.right().text()).isEqualTo("new file\n");
+        assertThat(git.stashFileDiff(repo, stash, files.get(3)).right().text()).isEqualTo("staged\n");
+        assertThat(git.status(repo).isClean()).isTrue(); // reading changes nothing
+    }
+
+    @Test
+    void stashWithoutNewFilesHasNoAddedOnes() throws Exception {
+        init();
+        write("a.txt", "edited\n");
+        write("new.txt", "stays\n");
+        git.stash(repo, "wip", false);
+
+        assertThat(git.stashContents(repo, git.refs(repo).stashes().get(0))).extracting(CommitFile::path)
+                .containsExactly("a.txt");
     }
 
     private List<FileChange> changes(String... paths) {

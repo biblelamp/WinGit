@@ -49,8 +49,8 @@ class ContextMenusTest {
         assertThat(items(ContextMenus.tags(action("New"), action("Push"), action("Rename"), action("Delete"))))
                 .containsExactly("New", "Push", "Rename", "Delete");
         assertThat(items(ContextMenus.stashGroup(action("Stash")))).containsExactly("Stash");
-        assertThat(items(ContextMenus.stashes(action("Apply"), action("Pop"), action("Delete"))))
-                .containsExactly("Apply", "Pop", "Delete");
+        assertThat(items(ContextMenus.stashes(action("Show"), action("Apply"), action("Pop"), action("Delete"))))
+                .containsExactly("Show", "---", "Apply", "Pop", "Delete");
     }
 
     @Test

@@ -169,6 +169,7 @@ public final class MainWindow extends JFrame {
         Action renameTag = SelectedTagAction.rename(git, branchesPane, refresh);
         Action deleteTag = SelectedTagAction.delete(git, branchesPane, refresh);
         Action stash = new StashAction(git, repositoriesPane, refresh);
+        Action showStash = SelectedStashAction.show(git, branchesPane, refresh);
         Action applyStash = SelectedStashAction.apply(git, branchesPane, refresh);
         Action popStash = SelectedStashAction.pop(git, branchesPane, refresh);
         Action deleteStash = SelectedStashAction.delete(git, branchesPane, refresh);
@@ -198,7 +199,7 @@ public final class MainWindow extends JFrame {
                         settingsAction(settings)),
                 new MainMenuBar.LocalItems(commit,
                         List.of(stage, unstage, discard, deleteFiles),
-                        List.of(stash, applyStash, popStash, deleteStash)),
+                        List.of(stash, showStash, applyStash, popStash, deleteStash)),
                 new MainMenuBar.BranchItems(newBranch, renameBranch, deleteBranch,
                         merge, abortMerge,
                         ResetAction.forMainWindow("menu.branch.reset", git, repositoriesPane,
@@ -218,7 +219,7 @@ public final class MainWindow extends JFrame {
                 renameBranch, deleteBranch);
         branchesPane.installTagMenu(ContextMenus.tags(newTag, pushTag, renameTag, deleteTag), renameTag, deleteTag);
         branchesPane.installStashMenus(ContextMenus.stashGroup(stash),
-                ContextMenus.stashes(applyStash, popStash, deleteStash), deleteStash);
+                ContextMenus.stashes(showStash, applyStash, popStash, deleteStash), showStash, deleteStash);
         historyPane.installContextMenu(ContextMenus.history(
                 LogAction.onCommit(git, repositoriesPane, this, historyPane::selectedCommit),
                 NewBranchAction.onCommit(git, repositoriesPane, historyPane::selectedCommit, refresh),

@@ -10,7 +10,8 @@ package cz.wingit.core.diff;
  *                system's one; {@code null} when the file does not exist, is binary or too large
  * @param binary  content looks binary (contains NUL bytes)
  * @param tooLarge content exceeds the size limit and was not read
- * @param revision for {@link Source#COMMIT} and {@link Source#PARENT}, the full id of that commit
+ * @param revision for {@link Source#COMMIT}, {@link Source#PARENT} and {@link Source#STASH_BASE}, the full id of that
+ *                 commit
  *                 ({@code null} for the missing parent of a root commit); otherwise {@code null}
  */
 public record FileVersion(Source source, boolean exists, String text, boolean binary, boolean tooLarge,
@@ -23,7 +24,11 @@ public record FileVersion(Source source, boolean exists, String text, boolean bi
         /** A commit shown in the history. */
         COMMIT,
         /** The first parent of the commit shown in the history. */
-        PARENT
+        PARENT,
+        /** The commit a stash was made on: the files before the stashed changes. */
+        STASH_BASE,
+        /** A stash: the changes put aside. */
+        STASH
     }
 
     /** A version without a revision (working tree, index, HEAD). */

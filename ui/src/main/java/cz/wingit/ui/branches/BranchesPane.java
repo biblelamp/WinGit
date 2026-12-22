@@ -74,6 +74,7 @@ public final class BranchesPane extends TitledPane {
     private transient Action tagDelete;
     private transient Action tagRename;
     private transient Action stashDelete;
+    private transient Action stashOpen;
 
     public BranchesPane(GitService git) {
         this(git, new PlaceholderTree(emptyModel()));
@@ -120,6 +121,12 @@ public final class BranchesPane extends TitledPane {
     void switchToSelected() {
         TreePath selection = tree.getSelectionPath();
         if (selection == null || switching || workTree == null || shown == null) {
+            return;
+        }
+        if (selectedStash().isPresent()) {
+            if (stashOpen != null && stashOpen.isEnabled()) {
+                stashOpen.actionPerformed(new ActionEvent(tree, ActionEvent.ACTION_PERFORMED, "openStash"));
+            }
             return;
         }
         Object user = ((DefaultMutableTreeNode) selection.getLastPathComponent()).getUserObject();
@@ -398,8 +405,12 @@ public final class BranchesPane extends TitledPane {
         tagDelete = delete;
     }
 
-    /** Context menus of the Stashes group and of a stash; on a stash the Delete key runs {@code delete}. */
-    public void installStashMenus(JPopupMenu group, JPopupMenu stash, Action delete) {
+    /**
+     * Context menus of the Stashes group and of a stash; on a stash, double-click and Enter run {@code open}, the
+     * Delete key runs {@code delete}.
+     */
+    public void installStashMenus(JPopupMenu group, JPopupMenu stash, Action open, Action delete) {
+        stashOpen = open;
         stashGroupPopup = group;
         stashPopup = stash;
         stashDelete = delete;

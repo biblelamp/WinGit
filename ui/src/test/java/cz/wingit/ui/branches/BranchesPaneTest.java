@@ -9,7 +9,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.atomic.AtomicInteger;
 
+import javax.swing.AbstractAction;
 import javax.swing.Action;
 import javax.swing.JPopupMenu;
 import javax.swing.SwingUtilities;
@@ -327,6 +329,15 @@ class BranchesPaneTest {
         DefaultGitService service = new DefaultGitService(new GitCli());
 
         AtomicReference<BranchesPane> pane = new AtomicReference<>();
+        AtomicInteger opened = new AtomicInteger();
+        Action open = new AbstractAction("Show") {
+            private static final long serialVersionUID = 1L;
+
+            @Override
+            public void actionPerformed(java.awt.event.ActionEvent e) {
+                opened.incrementAndGet();
+            }
+        };
         JPopupMenu groupMenu = new JPopupMenu();
         JPopupMenu stashMenu = new JPopupMenu();
         AtomicReference<SelectedStashAction> apply = new AtomicReference<>();
@@ -335,7 +346,7 @@ class BranchesPaneTest {
             pane.set(new BranchesPane(service));
             apply.set(SelectedStashAction.apply(service, pane.get(), () -> { }));
             delete.set(SelectedStashAction.delete(service, pane.get(), () -> { }));
-            pane.get().installStashMenus(groupMenu, stashMenu, delete.get());
+            pane.get().installStashMenus(groupMenu, stashMenu, open, delete.get());
             pane.get().showRepository(Optional.of(repo));
         });
         // Local, main, Tags (0), Stashes (1)
@@ -349,6 +360,8 @@ class BranchesPaneTest {
             assertThat(pane.get().popupForSelection()).isSameAs(groupMenu);
             pane.get().selectRowForTest("stash@{0}");
             assertThat(pane.get().popupForSelection()).isSameAs(stashMenu);
+            pane.get().switchToSelected(); // double-click or Enter shows the stash, switches nothing
+            assertThat(opened.get()).isEqualTo(1);
             assertThat(pane.get().selectedStash()).hasValueSatisfying(s -> {
                 assertThat(s.index()).isZero();
                 assertThat(s.message()).isEqualTo("wip");

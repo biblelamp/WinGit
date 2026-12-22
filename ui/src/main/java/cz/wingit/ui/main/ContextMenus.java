@@ -62,11 +62,13 @@ final class ContextMenus {
     /**
      * Stashes:
      * <pre>
+     * Show Stashed Changes
+     * ───
      * Apply Stash, Apply and Delete Stash, Delete Stash…
      * </pre>
      */
-    static JPopupMenu stashes(Action apply, Action pop, Action delete) {
-        return PopupMenus.of(apply, pop, delete);
+    static JPopupMenu stashes(Action show, Action apply, Action pop, Action delete) {
+        return PopupMenus.of(show, null, apply, pop, delete);
     }
 
     /**
@@ -99,6 +101,7 @@ final class ContextMenus {
      */
     static JPopupMenu files(Action stage, Action unstage, Action stashSelected, Action discard, Action delete,
                             Action openInEditor, JMenu ignore, Action showInFolder) {
-        return PopupMenus.of(stage, unstage, null, stashSelected, discard, delete, null, openInEditor, ignore, showInFolder);
+        return PopupMenus.of(stage, unstage, null, stashSelected, discard, delete, null, openInEditor, ignore,
+                showInFolder);
     }
 }

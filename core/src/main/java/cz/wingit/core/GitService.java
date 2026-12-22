@@ -621,6 +621,21 @@ public interface GitService {
     boolean stashFiles(Path workTree, List<FileChange> changes, String message);
 
     /**
+     * The files {@code stash} holds, compared with the commit it was made on; stashed new files are
+     * {@link cz.wingit.core.status.ChangeType#ADDED}. Read by the stash's id, so the list may have changed since.
+     *
+     * @throws GitException if the repository or the stash cannot be read
+     */
+    List<CommitFile> stashContents(Path workTree, Stash stash);
+
+    /**
+     * A file of {@link #stashContents}: its version in the commit the stash was made on vs the stashed one.
+     *
+     * @throws GitException if the repository or the stash cannot be read
+     */
+    FileDiff stashFileDiff(Path workTree, Stash stash, CommitFile file);
+
+    /**
      * Brings the changes of {@code stash} back into the working tree ({@code git stash apply}); with
      * {@code drop} the stash is deleted afterwards ({@code git stash pop}), but only if it applied
      * without conflicts. Conflicts stay in the files, to be resolved and staged.

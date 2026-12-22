@@ -54,7 +54,8 @@ public final class CommitReader {
         }
     }
 
-    private static List<CommitFile> files(Repository repository, RevCommit parent, RevCommit commit)
+    /** The files {@code commit} changed compared with {@code parent} ({@code null}: an empty tree). */
+    static List<CommitFile> files(Repository repository, RevCommit parent, RevCommit commit)
             throws IOException {
         try (ObjectReader reader = repository.newObjectReader(); TreeWalk walk = new TreeWalk(reader)) {
             if (parent == null) {

@@ -474,6 +474,12 @@ final class DiffView extends JPanel {
             case COMMIT:
                 source = Messages.format("diff.source.commit", shortId(version.revision()));
                 break;
+            case STASH_BASE:
+                source = Messages.format("diff.source.stashBase", shortId(version.revision()));
+                break;
+            case STASH:
+                source = Messages.get("diff.source.stash");
+                break;
             case PARENT:
                 source = version.revision() == null ? Messages.get("diff.source.noParent")
                         : Messages.format("diff.source.parent", shortId(version.revision()));

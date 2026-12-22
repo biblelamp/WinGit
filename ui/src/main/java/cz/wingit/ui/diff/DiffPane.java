@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.ExecutionException;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 import javax.swing.AbstractAction;
 import javax.swing.Action;
@@ -30,6 +31,7 @@ import cz.wingit.core.log.CommitFile;
 import cz.wingit.core.merge.ConflictFile;
 import cz.wingit.core.merge.ConflictText;
 import cz.wingit.core.merge.MergeState;
+import cz.wingit.core.refs.Stash;
 import cz.wingit.core.status.ChangeType;
 import cz.wingit.core.status.FileChange;
 import cz.wingit.ui.Messages;
@@ -178,20 +180,33 @@ public final class DiffPane extends TitledPane {
      * for none. Call on the EDT.
      */
     public void showCommitFile(String commitId, Optional<CommitFile> commitFile) {
+        Path repo = repository;
+        showRead(commitFile, selected -> git.commitFileDiff(repo, commitId, selected));
+    }
+
+    /**
+     * Shows a file of {@code stash} (the commit it was made on vs the stashed version), or a hint for none. Call
+     * on the EDT.
+     */
+    public void showStashFile(Stash stash, Optional<CommitFile> stashFile) {
+        Path repo = repository;
+        showRead(stashFile, selected -> git.stashFileDiff(repo, stash, selected));
+    }
+
+    private void showRead(Optional<CommitFile> shown, Function<CommitFile, FileDiff> read) {
         if (repository == null) {
             return;
         }
         file = null;
         leaveConflictMode();
-        if (commitFile.isEmpty()) {
+        if (shown.isEmpty()) {
             loader.cancel();
             view.showMessage(Messages.get("diff.placeholder.noFile"));
             return;
         }
         view.showMessage(Messages.get("diff.placeholder.loading"));
-        Path repo = repository;
-        CommitFile selected = commitFile.get();
-        loader.load(() -> git.commitFileDiff(repo, commitId, selected));
+        CommitFile selected = shown.get();
+        loader.load(() -> read.apply(selected));
     }
 
     /** Re-reads the shown file (its content may have changed on disk). Call on the EDT. */
