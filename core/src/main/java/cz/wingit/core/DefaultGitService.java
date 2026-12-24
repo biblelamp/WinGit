@@ -15,6 +15,7 @@ import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -43,6 +44,8 @@ import org.eclipse.jgit.lib.Repository;
 import org.eclipse.jgit.lib.RepositoryState;
 import org.eclipse.jgit.lib.StoredConfig;
 import org.eclipse.jgit.revwalk.RevCommit;
+import org.eclipse.jgit.revwalk.RevSort;
+import org.eclipse.jgit.revwalk.filter.RevFilter;
 import org.eclipse.jgit.revwalk.RevObject;
 import org.eclipse.jgit.revwalk.RevTag;
 import org.eclipse.jgit.revwalk.RevWalk;
@@ -73,6 +76,9 @@ import cz.wingit.core.merge.MergePreview;
 import cz.wingit.core.merge.MergePreviewReader;
 import cz.wingit.core.merge.MergeResult;
 import cz.wingit.core.merge.MergeState;
+import cz.wingit.core.merge.CherryPickCandidates;
+import cz.wingit.core.merge.CherryPickCheck;
+import cz.wingit.core.merge.CherryPickResult;
 import cz.wingit.core.merge.RevertCheck;
 import cz.wingit.core.merge.RevertResult;
 import cz.wingit.core.merge.StashedMerge;
@@ -1205,6 +1211,145 @@ public final class DefaultGitService implements GitService {
             }
             return new RevertResult(conflicts, LocalFailures.busyFiles(e.stderr()));
         }
+    }
+
+    @Override
+    public CherryPickCheck cherryPickCheck(Path workTree, String commit) {
+        requireCommitId(commit);
+        String branch = currentBranch(workTree).orElse(null);
+        CherryPickCheck.State state = readRepository(workTree, r -> {
+            try (RevWalk walk = new RevWalk(r)) {
+                if (r.getRepositoryState() != RepositoryState.SAFE) {
+                    return CherryPickCheck.State.OPERATION_IN_PROGRESS;
+                }
+                RevCommit target = walk.parseCommit(r.resolve(commit + "^{commit}"));
+                boolean merge = target.getParentCount() > 1;
+                ObjectId head = r.resolve(Constants.HEAD);
+                if (head != null && walk.isMergedInto(target, walk.parseCommit(head))) {
+                    return CherryPickCheck.State.ALREADY_IN_BRANCH;
+                }
+                return merge ? CherryPickCheck.State.MERGE_COMMIT : CherryPickCheck.State.POSSIBLE;
+            } catch (IOException e) {
+                throw new GitException("Cannot read commit " + commit + ": " + e.getMessage(), e);
+            }
+        });
+        if (state == CherryPickCheck.State.POSSIBLE && hasStagedChanges(workTree)) {
+            state = CherryPickCheck.State.STAGED_CHANGES;
+        }
+        return new CherryPickCheck(state, branch);
+    }
+
+    @Override
+    public CherryPickResult cherryPick(Path workTree, String commit, boolean commitNow) {
+        // Checked again: what is staged or in progress now would be lost by the aborts below.
+        CherryPickCheck check = cherryPickCheck(workTree, commit);
+        if (check.state() != CherryPickCheck.State.POSSIBLE) {
+            throw new GitException("Cannot cherry-pick " + commit + ": " + check.state());
+        }
+        List<String> args = cherryPickArgs(commit, commitNow);
+        List<String> busyFiles;
+        try {
+            busyFiles = LocalFailures.busyFiles(cli.run(workTree, args).stderr());
+        } catch (GitCommandException e) {
+            List<String> conflicts = conflicts(workTree);
+            if (!conflicts.isEmpty()) {
+                if (!commitNow) {
+                    markCherryPick(workTree, commit);
+                }
+                return new CherryPickResult(false, conflicts, LocalFailures.busyFiles(e.stderr()));
+            }
+            if (mergeState(workTree).filter(s -> s.kind() == MergeState.Kind.CHERRY_PICK).isEmpty()) {
+                throw e; // refused before anything changed
+            }
+            // Applied but not committed: nothing to commit, or the commit failed (no Git user, a hook, ...)
+            boolean nothing = !hasStagedChanges(workTree);
+            abortOperation(workTree, MergeState.Kind.CHERRY_PICK);
+            if (nothing) {
+                return new CherryPickResult(true, List.of(), List.of());
+            }
+            throw e;
+        }
+        if (!commitNow) {
+            markCherryPick(workTree, commit);
+            if (!hasStagedChanges(workTree)) {
+                abortOperation(workTree, MergeState.Kind.CHERRY_PICK); // also removes the prepared message
+                return new CherryPickResult(true, List.of(), busyFiles);
+            }
+        }
+        return new CherryPickResult(false, List.of(), busyFiles);
+    }
+
+    private static List<String> cherryPickArgs(String commit, boolean commitNow) {
+        return commitNow ? List.of("cherry-pick", commit) : List.of("cherry-pick", "--no-commit", commit);
+    }
+
+    @Override
+    public String cherryPickCommand(String commit, boolean commitNow) {
+        return "git " + String.join(" ", cherryPickArgs(commit, commitNow));
+    }
+
+    @Override
+    public CherryPickCandidates cherryPickCandidates(Path workTree, String ref, int limit) {
+        if (ref == null || ref.isEmpty() || ref.startsWith("-")) {
+            throw new IllegalArgumentException("Not a branch: " + ref);
+        }
+        List<CommitInfo> commits = new ArrayList<>();
+        boolean[] more = {false};
+        boolean hasHead = readRepository(workTree, r -> {
+            try (RevWalk walk = new RevWalk(r)) {
+                ObjectId source = r.resolve(ref + "^{commit}");
+                if (source == null) {
+                    throw new GitException("Not a branch or commit: " + ref);
+                }
+                ObjectId head = r.resolve(Constants.HEAD + "^{commit}");
+                walk.sort(RevSort.COMMIT_TIME_DESC);
+                walk.setRevFilter(RevFilter.NO_MERGES);
+                walk.markStart(walk.parseCommit(source));
+                if (head != null) {
+                    walk.markUninteresting(walk.parseCommit(head));
+                }
+                for (RevCommit commit : walk) {
+                    if (commits.size() == limit) {
+                        more[0] = true;
+                        break;
+                    }
+                    List<String> parents = new ArrayList<>(commit.getParentCount());
+                    for (RevCommit parent : commit.getParents()) {
+                        parents.add(parent.getName());
+                    }
+                    commits.add(new CommitInfo(commit.getName(), parents, commit.getShortMessage(),
+                            commit.getAuthorIdent().getName(), commit.getAuthorIdent().getWhenAsInstant(),
+                            List.of(), false));
+                }
+                return head != null;
+            } catch (IOException e) {
+                throw new GitException("Cannot read history of " + ref + ": " + e.getMessage(), e);
+            }
+        });
+        Set<String> copied = new HashSet<>();
+        if (hasHead && !commits.isEmpty()) {
+            // "- <id>": a commit with the same changes is in HEAD already; such commits may also be left out
+            Set<String> notCopied = new HashSet<>();
+            for (String line : cli.run(workTree, List.of("cherry", "HEAD", ref)).stdout().split("\\R")) {
+                if (line.startsWith("+ ")) {
+                    notCopied.add(line.substring(2).strip());
+                }
+            }
+            commits.stream().map(CommitInfo::id).filter(id -> !notCopied.contains(id)).forEach(copied::add);
+        }
+        return new CherryPickCandidates(commits, copied, more[0]);
+    }
+
+    /**
+     * Git does not remember a {@code cherry-pick --no-commit} (unlike a revert). With this ref it is in progress
+     * like one stopped by conflicts: it can be aborted, and continuing it keeps the author and the message.
+     */
+    private void markCherryPick(Path workTree, String commit) {
+        cli.run(workTree, List.of("update-ref", "--no-deref", "CHERRY_PICK_HEAD", commit));
+    }
+
+    private boolean hasStagedChanges(Path workTree) {
+        return status(workTree).changes().stream().anyMatch(c -> c.staged() != null);
     }
 
     private static void requireCommitId(String commit) {

@@ -18,6 +18,7 @@ import cz.wingit.ui.common.LatestLoader;
 import cz.wingit.ui.common.PopupMenus;
 import cz.wingit.ui.common.SplitPanes;
 import cz.wingit.ui.common.WindowLayout;
+import cz.wingit.ui.cherrypick.CherryPickAction;
 import cz.wingit.ui.diff.DiffPane;
 import cz.wingit.ui.diff.DiffWindow;
 import cz.wingit.ui.history.HistoryPane;
@@ -69,6 +70,8 @@ final class LogContent extends JPanel {
         loader = new LatestLoader<>(this::showDetails, this::showError);
         historyPane.addSelectionListener(this::showCommit);
         historyPane.installContextMenu(PopupMenus.of(
+                new CherryPickAction(git, () -> Optional.ofNullable(repository), historyPane::selectedCommit, this,
+                        this::refresh),
                 new RevertAction(git, () -> Optional.ofNullable(repository), historyPane::selectedCommit, this,
                         this::refresh),
                 new ResetAction(Messages.get("history.menu.reset"), git,

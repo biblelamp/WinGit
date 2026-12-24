@@ -37,6 +37,7 @@ import cz.wingit.ui.about.HelpActions;
 import cz.wingit.ui.branches.BranchesPane;
 import cz.wingit.ui.branches.DeleteBranchAction;
 import cz.wingit.ui.branches.MergeAction;
+import cz.wingit.ui.cherrypick.CherryPickAction;
 import cz.wingit.ui.branches.NewBranchAction;
 import cz.wingit.ui.branches.RenameBranchAction;
 import cz.wingit.ui.commit.CommitAction;
@@ -239,6 +240,7 @@ class MainWindowContentTest {
                         new RenameBranchAction(git, new BranchesPane(git), () -> { }),
                         new DeleteBranchAction(git, new BranchesPane(git), () -> { }),
                         MergeAction.merge(git, repositoriesPane, new BranchesPane(git), () -> { }),
+                        CherryPickAction.fromBranch(git, repositoriesPane, new BranchesPane(git), null, () -> { }),
                         MergeAction.abort(git, repositoriesPane, () -> { }),
                         ResetAction.forMainWindow("menu.branch.reset", git, repositoriesPane, Optional::empty,
                                 null, () -> { }),
@@ -272,18 +274,20 @@ class MainWindowContentTest {
         assertThat(branch.getItem(4).getText()).isEqualTo("Merge…");
         assertThat(branch.getItem(4).getAccelerator()).isEqualTo(KeyStroke.getKeyStroke("ctrl shift M"));
         assertThat(branch.getItem(4).isEnabled()).isFalse(); // no repository open
-        assertThat(branch.getItem(5).getText()).isEqualTo("Abort Merge…");
-        assertThat(branch.getItem(6).getAction()).isInstanceOf(ResetAction.class);
-        assertThat(branch.getItem(7)).isNull(); // separator
-        assertThat(branch.getItem(8).getText()).isEqualTo("New Tag…");
-        assertThat(branch.getItem(8).getAccelerator()).isEqualTo(KeyStroke.getKeyStroke("ctrl shift T"));
-        assertThat(branch.getItem(8).isEnabled()).isFalse(); // no repository open
-        assertThat(branch.getItem(9).getText()).isEqualTo("Push Tag");
-        assertThat(branch.getItem(9).isEnabled()).isFalse(); // no tag selected
-        assertThat(branch.getItem(10).getText()).isEqualTo("Rename Tag…");
-        assertThat(branch.getItem(10).isEnabled()).isFalse();
-        assertThat(branch.getItem(11).getText()).isEqualTo("Delete Tag…");
+        assertThat(branch.getItem(5).getText()).isEqualTo("Cherry-Pick…");
+        assertThat(branch.getItem(5).isEnabled()).isFalse(); // no repository open
+        assertThat(branch.getItem(6).getText()).isEqualTo("Abort Merge…");
+        assertThat(branch.getItem(7).getAction()).isInstanceOf(ResetAction.class);
+        assertThat(branch.getItem(8)).isNull(); // separator
+        assertThat(branch.getItem(9).getText()).isEqualTo("New Tag…");
+        assertThat(branch.getItem(9).getAccelerator()).isEqualTo(KeyStroke.getKeyStroke("ctrl shift T"));
+        assertThat(branch.getItem(9).isEnabled()).isFalse(); // no repository open
+        assertThat(branch.getItem(10).getText()).isEqualTo("Push Tag");
+        assertThat(branch.getItem(10).isEnabled()).isFalse(); // no tag selected
+        assertThat(branch.getItem(11).getText()).isEqualTo("Rename Tag…");
         assertThat(branch.getItem(11).isEnabled()).isFalse();
+        assertThat(branch.getItem(12).getText()).isEqualTo("Delete Tag…");
+        assertThat(branch.getItem(12).isEnabled()).isFalse();
         JMenu local = menuBar.getMenu(1);
         assertThat(local.getText()).isEqualTo("Local");
         assertThat(local.getItem(0).getText()).isEqualTo("Commit…");

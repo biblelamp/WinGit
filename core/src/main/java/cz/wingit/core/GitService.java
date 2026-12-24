@@ -19,6 +19,9 @@ import cz.wingit.core.merge.MergeConflicts;
 import cz.wingit.core.merge.MergePreview;
 import cz.wingit.core.merge.MergeResult;
 import cz.wingit.core.merge.MergeState;
+import cz.wingit.core.merge.CherryPickCandidates;
+import cz.wingit.core.merge.CherryPickCheck;
+import cz.wingit.core.merge.CherryPickResult;
 import cz.wingit.core.merge.RevertCheck;
 import cz.wingit.core.merge.RevertResult;
 import cz.wingit.core.merge.StashedMerge;
@@ -494,6 +497,32 @@ public interface GitService {
      * @throws GitCommandException if Git refuses (e.g. local changes in the way, see {@code RemoteFailures})
      */
     RevertResult revert(Path workTree, String commit, boolean merge, boolean commitNow);
+
+    /** Whether {@code commit} (a commit id) can be copied to the checked-out branch now; see {@link #cherryPick}. */
+    CherryPickCheck cherryPickCheck(Path workTree, String commit);
+
+    /**
+     * Copies the changes of {@code commit} (a commit id, not a merge) to the checked-out branch as a new commit
+     * with the same author and message: {@code git cherry-pick}. With {@code commitNow == false}
+     * ({@code --no-commit}) the changes are only staged and the cherry-pick waits to be continued or aborted.
+     * When it fails for another reason than conflicts, everything is put back as it was.
+     *
+     * @throws GitCommandException if Git refuses (e.g. local changes in the way, see {@code RemoteFailures})
+     * @throws GitException        if {@link #cherryPickCheck} does not say it is possible
+     */
+    CherryPickResult cherryPick(Path workTree, String commit, boolean commitNow);
+
+    /**
+     * The commits of {@code ref} (a branch) that are not in the checked-out branch, newest first, at most
+     * {@code limit}, without merge commits; those whose changes the branch already has are marked
+     * ({@code git cherry}).
+     *
+     * @throws GitException if {@code ref} is not a branch or commit
+     */
+    CherryPickCandidates cherryPickCandidates(Path workTree, String ref, int limit);
+
+    /** The Git command {@link #cherryPick} runs for {@code commit}, as shown before it runs. */
+    String cherryPickCommand(String commit, boolean commitNow);
 
     /**
      * Creates the local branch {@code name} at the current commit and, if {@code checkout}, switches

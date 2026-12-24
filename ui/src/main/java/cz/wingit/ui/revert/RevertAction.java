@@ -149,7 +149,8 @@ public final class RevertAction extends AbstractAction {
         return text.toString();
     }
 
-    private static String subject(CommitInfo commit) {
+    /** First line of the commit message, cut to fit a question. */
+    public static String subject(CommitInfo commit) {
         String message = commit.message().strip();
         int line = message.indexOf('\n');
         if (line >= 0) {

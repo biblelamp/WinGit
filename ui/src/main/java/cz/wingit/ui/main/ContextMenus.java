@@ -78,15 +78,15 @@ final class ContextMenus {
      * ───
      * New Branch Here…, New Tag…
      * ───
-     * Revert Commit…, Reset Branch to Here…
+     * Cherry-Pick to Current Branch…, Revert Commit…, Reset Branch to Here…
      * ───
      * Copy Commit ID, Copy Short ID, Copy Message
      * </pre>
      */
-    static JPopupMenu history(Action openLog, Action newBranch, Action newTag, Action revert, Action reset,
-                              Action copyId, Action copyShortId, Action copyMessage) {
-        return PopupMenus.of(openLog, null, newBranch, newTag, null, revert, reset, null, copyId, copyShortId,
-                copyMessage);
+    static JPopupMenu history(Action openLog, Action newBranch, Action newTag, Action cherryPick, Action revert,
+                              Action reset, Action copyId, Action copyShortId, Action copyMessage) {
+        return PopupMenus.of(openLog, null, newBranch, newTag, null, cherryPick, revert, reset, null, copyId,
+                copyShortId, copyMessage);
     }
 
     /**

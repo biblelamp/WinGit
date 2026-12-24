@@ -87,7 +87,8 @@ public final class MergeAction extends AbstractAction {
         repositories.addOpenListener(opened -> setEnabled(opened.isPresent()));
     }
 
-    private static Optional<String> preselected(BranchesPane branches) {
+    /** The branch selected in {@code branches} (local, else remote as {@code remote/branch}), if any. */
+    public static Optional<String> preselected(BranchesPane branches) {
         Optional<String> local = branches.selectedLocalBranch();
         if (local.isPresent()) {
             return local;
@@ -164,7 +165,7 @@ public final class MergeAction extends AbstractAction {
     }
 
     /** The remote branches among {@link #candidates} ({@code remote/branch}). */
-    static Set<String> remoteCandidates(RepositoryRefs refs) {
+    public static Set<String> remoteCandidates(RepositoryRefs refs) {
         Set<String> result = new HashSet<>();
         for (RemoteBranches remote : refs.remotes()) {
             for (String branch : remote.branches()) {
@@ -175,7 +176,7 @@ public final class MergeAction extends AbstractAction {
     }
 
     /** Local branches except the current one, then remote branches ({@code remote/branch}). */
-    static List<String> candidates(RepositoryRefs refs) {
+    public static List<String> candidates(RepositoryRefs refs) {
         List<String> result = new ArrayList<>();
         for (LocalBranch branch : refs.localBranches()) {
             if (!branch.current()) {
@@ -190,7 +191,8 @@ public final class MergeAction extends AbstractAction {
         return result;
     }
 
-    private static String currentName(RepositoryRefs refs) {
+    /** The checked-out branch, else the commit of a detached HEAD. */
+    public static String currentName(RepositoryRefs refs) {
         return refs.localBranches().stream().filter(LocalBranch::current).map(LocalBranch::name).findFirst()
                 .orElse(refs.detachedAt() != null ? refs.detachedAt() : "HEAD");
     }

@@ -38,7 +38,7 @@ public final class MainMenuBar extends JMenuBar {
 
     /** Items of the Branch menu. */
     public record BranchItems(Action newBranch, Action renameBranch, Action deleteBranch,
-                              Action merge, Action abortMerge, Action reset,
+                              Action merge, Action cherryPick, Action abortMerge, Action reset,
                               Action newTag, Action pushTag, Action renameTag, Action deleteTag) {
     }
 
@@ -124,7 +124,7 @@ public final class MainMenuBar extends JMenuBar {
      * <pre>
      * New Branch…, Rename Branch…, Delete Branch…
      * ───
-     * Merge…, Abort Merge…, Reset…
+     * Merge…, Cherry-Pick…, Abort Merge…, Reset…
      * ───
      * New Tag…, Push Tag, Rename Tag…, Delete Tag…
      * </pre>
@@ -137,6 +137,7 @@ public final class MainMenuBar extends JMenuBar {
         menu.add(items.deleteBranch());
         menu.addSeparator();
         menu.add(items.merge());
+        menu.add(items.cherryPick());
         menu.add(items.abortMerge());
         menu.add(items.reset());
         menu.addSeparator();

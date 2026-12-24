@@ -53,6 +53,7 @@ import cz.wingit.ui.history.HistoryPane;
 import cz.wingit.ui.history.CopyCommitAction;
 import cz.wingit.ui.log.LogAction;
 import cz.wingit.ui.gitcommands.GitCommandsAction;
+import cz.wingit.ui.cherrypick.CherryPickAction;
 import cz.wingit.ui.gitcommands.GitCommandsWindow;
 import cz.wingit.ui.lostwork.LostWorkAction;
 import cz.wingit.ui.lostwork.LostWorkWindow;
@@ -201,7 +202,8 @@ public final class MainWindow extends JFrame {
                         List.of(stage, unstage, discard, deleteFiles),
                         List.of(stash, showStash, applyStash, popStash, deleteStash)),
                 new MainMenuBar.BranchItems(newBranch, renameBranch, deleteBranch,
-                        merge, abortMerge,
+                        merge, CherryPickAction.fromBranch(git, repositoriesPane, branchesPane, this, refresh),
+                        abortMerge,
                         ResetAction.forMainWindow("menu.branch.reset", git, repositoriesPane,
                                 historyPane::selectedCommit, this, refresh),
                         newTag, pushTag, renameTag, deleteTag),
@@ -224,6 +226,7 @@ public final class MainWindow extends JFrame {
                 LogAction.onCommit(git, repositoriesPane, this, historyPane::selectedCommit),
                 NewBranchAction.onCommit(git, repositoriesPane, historyPane::selectedCommit, refresh),
                 NewTagAction.onCommit(git, repositoriesPane, historyPane::selectedCommit, refresh),
+                CherryPickAction.forMainWindow(git, repositoriesPane, historyPane::selectedCommit, this, refresh),
                 RevertAction.forMainWindow(git, repositoriesPane, historyPane::selectedCommit, this, refresh),
                 ResetAction.forMainWindow("history.menu.reset", git, repositoriesPane, historyPane::selectedCommit,
                         this, refresh),

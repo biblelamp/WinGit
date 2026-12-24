@@ -28,9 +28,9 @@ class ContextMenusTest {
 
     @Test
     void historyMenuGroupsItems() {
-        assertThat(items(ContextMenus.history(action("Log"), action("Branch"), action("Tag"), action("Revert"),
-                action("Reset"), action("Id"), action("Short"), action("Message"))))
-                .containsExactly("Log", "---", "Branch", "Tag", "---", "Revert", "Reset", "---", "Id", "Short",
+        assertThat(items(ContextMenus.history(action("Log"), action("Branch"), action("Tag"), action("Pick"),
+                action("Revert"), action("Reset"), action("Id"), action("Short"), action("Message"))))
+                .containsExactly("Log", "---", "Branch", "Tag", "---", "Pick", "Revert", "Reset", "---", "Id", "Short",
                         "Message");
     }
 

@@ -42,8 +42,8 @@ clarity for Git newcomers first, power-user features second.
   below them a hint links to the history window with the whole history. A double-click on a
   commit opens the history window with that commit selected. A local branch and its remote
   branch on the same commit share one label; long branch names are shortened. Context menu
-  of a commit: open it in the full history, new branch or tag from it, revert it, reset the
-  branch to it, copy its id, short id or message. Here and in the history window a colored circle
+  of a commit: open it in the full history, new branch or tag from it, copy it to the
+  current branch (cherry-pick), revert it, reset the branch to it, copy its id, short id or message. Here and in the history window a colored circle
   with the initials can stand next to the author's name, or the author's picture from GitHub or
   Gravatar (kept on disk); both are chosen in Settings and off by default (0.6.8).
 - History window (the History toolbar button or a double-click on a commit): the whole history
@@ -85,8 +85,8 @@ clarity for Git newcomers first, power-user features second.
   mark as resolved, open in the text editor (WinGit's own or the chosen one, 0.6.2); a file
   deleted on one side can be kept or deleted.
 - Tags: create, rename (also on the server), delete, push.
-- Stash: save (optionally with new files) or only selected files (0.6.9), view its files and
-  diff in a window of its own (0.6.9), apply, apply and delete, delete.
+- Stash: save (optionally with new files) or only selected files (0.7.0), view its files and
+  diff in a window of its own (0.7.0), apply, apply and delete, delete.
 - File watcher with automatic refresh.
 - Settings dialog (sections listed on the left, one page each): language, theme (system, light,
   dark, contrast dark; "system" follows the light or dark mode of the OS at start), the diff
@@ -119,6 +119,12 @@ clarity for Git newcomers first, power-user features second.
   files another program keeps open (listed, updated once that program is closed).
 - Revert (0.6.0): a new commit that undoes the selected one (for a merge commit what came in
   by the merge); optionally only staged, to look at first; conflicts stop it like a merge.
+- Cherry-pick (0.7.0): copies a commit of another branch to the current one as a new commit
+  with the same author and message. Branch → Cherry-Pick lists the commits of a chosen branch
+  that the current one does not have (commits copied before are marked) with their files; the
+  context menu of a commit in a history does the same for that commit; optionally only staged,
+  to look at first; conflicts stop it like a merge. Merge commits are not copied. When the
+  branch already has the changes, no commit is made.
 - Reset (0.6.0): the checked-out branch to the selected commit, keeping the changes unstaged
   (mixed, the default) or staged (soft), or deleting them (hard: the uncommitted edits it would
   lose are listed and must be confirmed); says which commits leave the branch and warns when it
@@ -148,9 +154,9 @@ Known gaps:
 
 - Conflicts: a place can only be resolved with one side or both; editing the merged lines by
   hand needs an external editor, and the common base version (diff3) is not shown.
-- Rebase is started only by a pull (onto the branch's upstream); rebasing onto another branch,
-  interactive rebase and cherry-pick are not started from WinGit (one that stopped
-  with conflicts can still be continued or aborted).
+- Rebase is started only by a pull (onto the branch's upstream); rebasing onto another branch
+  and interactive rebase are not started from WinGit (one that stopped with conflicts can still
+  be continued or aborted). Cherry-pick copies one commit at a time.
 - WSL repositories: changes made outside WinGit show up when its window gets focus, not at
   once (the file watcher cannot watch `\\wsl.localhost`); reads (JGit) still go over the file share.
 
@@ -193,8 +199,8 @@ Everything without which a newcomer gets stuck or loses work. Complete since 0.5
 2. **Commit actions in history** — ~~show files and diff of a commit~~ done (history
    window); ~~context menu: open in the history window, new branch from the commit, copy
    id / short id / message~~ done; ~~revert and reset (soft / mixed / hard) with explicit
-   warnings~~ done (0.6.0, together with "recover lost work", Phase 2); later: checkout,
-   cherry-pick.
+   warnings~~ done (0.6.0, together with "recover lost work", Phase 2);
+   ~~cherry-pick~~ done (0.7.0); later: checkout.
 3. ~~**History search and filter** — by message, author, hash~~ done (also by branch or tag;
    by path in 0.6.2).
 4. **File history and blame.**
