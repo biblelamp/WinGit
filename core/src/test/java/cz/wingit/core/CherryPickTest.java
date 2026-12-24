@@ -183,6 +183,7 @@ class CherryPickTest {
         git.merge(repo, "side", true);
         commit("f3.txt", "3\n", "three");
         cli.run(repo, List.of("switch", "-q", main));
+        commit("m.txt", "main\n", "main work"); // another parent, so the copy of "one" gets another id
         git.cherryPick(repo, one, true);
 
         CherryPickCandidates all = git.cherryPickCandidates(repo, "feature", 10);

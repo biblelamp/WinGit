@@ -24,7 +24,7 @@ The "Win" in WinGit stands for *window*: a windowed Git client, not a Windows-on
 > **Status:** early but working; I use it every day for my own work. Windows and Linux builds
 > are ready, macOS is planned. The Windows installer and ZIP are not code-signed yet, so Windows
 > may warn before the first start (the Microsoft Store version does not). Next: partial (hunk)
-> staging, checkout and cherry-pick from the history, a built-in three-way merge editor; the full
+> staging, checkout from the history, a built-in three-way merge editor; the full
 > plan is in the [roadmap](ROADMAP.md) ([на русском](ROADMAP.ru.md)).
 
 ## Why WinGit?
@@ -57,7 +57,10 @@ myself while it grows.
   date or a tag; amend the last commit (one already pushed too, with a warning that the branch
   then needs a force push).
 - **Branches, tags and stash:** create, rename, delete, switch; merge and abort a merge;
-  push tags; save and apply stashes. Before a merge, WinGit shows which commits come in,
+  push tags; save and apply stashes, also only the selected files, and look at the files and
+  changes of a stash before applying it. Branch → Cherry-Pick copies one commit of another
+  branch to the current one: it lists the commits the current branch does not have, with the
+  files of each, and marks the ones copied before. Before a merge, WinGit shows which commits come in,
   how the history will look and whether there will be conflicts.
   A local branch shows the remote it tracks and how many commits are to push or pull.
   When uncommitted changes block a switch to another branch, WinGit can stash them, switch and
@@ -91,7 +94,8 @@ myself while it grows.
   a file or folder). A double-click on a branch there switches to it.
   Next to the author's name it can show a colored circle with the initials or the author's
   picture from GitHub or Gravatar; both are off until you turn them on in Settings.
-  From the context menu of a commit: revert it (a new commit that undoes it, safe also for
+  From the context menu of a commit: cherry-pick it to the current branch (commit right away or
+  only prepare the changes), revert it (a new commit that undoes it, safe also for
   pushed commits) or reset the branch to it (keep the changes unstaged or staged, or delete
   them; a hard reset first lists the uncommitted edits it would lose).
 - **Recover lost work:** Repository → Recover Lost Work lists what moved your branches (resets,
