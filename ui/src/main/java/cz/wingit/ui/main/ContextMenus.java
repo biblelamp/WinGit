@@ -96,12 +96,12 @@ final class ContextMenus {
      * ───
      * Stash Selected…, Discard Changes…, Delete…
      * ───
-     * Open in Text Editor, Ignore (to .gitignore) ▸, Show in Explorer
+     * File History, Open in Text Editor, Ignore (to .gitignore) ▸, Show in Explorer
      * </pre>
      */
     static JPopupMenu files(Action stage, Action unstage, Action stashSelected, Action discard, Action delete,
-                            Action openInEditor, JMenu ignore, Action showInFolder) {
-        return PopupMenus.of(stage, unstage, null, stashSelected, discard, delete, null, openInEditor, ignore,
-                showInFolder);
+                            Action fileHistory, Action openInEditor, JMenu ignore, Action showInFolder) {
+        return PopupMenus.of(stage, unstage, null, stashSelected, discard, delete, null, fileHistory, openInEditor,
+                ignore, showInFolder);
     }
 }

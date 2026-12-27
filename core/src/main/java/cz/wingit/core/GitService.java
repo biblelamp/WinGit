@@ -3,8 +3,8 @@ package cz.wingit.core;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.function.Consumer;
 
 import cz.wingit.core.cli.CommandLog;
@@ -104,14 +104,15 @@ public interface GitService {
     HistoryReader openHistory(Path workTree, String revision);
 
     /**
-     * Ids (lower case) of the commits of {@code revision} that changed {@code path}, a file or folder of the
-     * repository (see {@link cz.wingit.core.log.PathHistory}). Reads the whole history: call off the EDT.
+     * The commits of {@code revision} that changed {@code path}, a file or folder of the repository, newest
+     * first: id (lower case) to the path the change was made under, an earlier one for a file before it was
+     * renamed or moved (see {@link cz.wingit.core.log.PathHistory}). Reads the whole history: call off the EDT.
      *
      * @throws IllegalArgumentException if {@code path} is not a path in the repository
      * @throws GitException             if the repository cannot be read
      * @throws GitCancelledException    if the calling thread is interrupted
      */
-    Set<String> commitsChanging(Path workTree, String revision, String path);
+    Map<String, String> commitsChanging(Path workTree, String revision, String path);
 
     /**
      * Metadata, full message and changed files (compared with the first parent) of commit {@code id}.

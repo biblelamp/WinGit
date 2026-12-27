@@ -57,6 +57,20 @@ class CommitFilesPaneTest {
     }
 
     @Test
+    void thePreferredFileIsSelectedIfTheCommitChangedIt() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            CommitFilesPane pane = new CommitFilesPane();
+            pane.showFiles(List.of(ADDED, MODIFIED), java.util.Optional.of("b.txt"));
+            assertThat(pane.selectedFile()).hasValue(MODIFIED);
+            pane.showFiles(List.of(ADDED, MODIFIED), java.util.Optional.of("gone.txt"));
+            assertThat(pane.selectedFile()).hasValue(ADDED);
+            assertThat(pane.selectFile("b.txt")).isTrue();
+            assertThat(pane.selectedFile()).hasValue(MODIFIED);
+            assertThat(pane.selectFile("gone.txt")).isFalse();
+        });
+    }
+
+    @Test
     void windowTitleNamesTheFileAndTheCommit() {
         assertThat(Messages.format("diff.window.commitTitle", "src/a.txt", "1a2b3c4"))
                 .startsWith("src/a.txt (1a2b3c4)");

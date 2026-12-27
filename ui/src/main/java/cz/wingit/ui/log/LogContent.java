@@ -1,10 +1,12 @@
 package cz.wingit.ui.log;
 
 import java.awt.BorderLayout;
+import java.awt.event.ActionEvent;
 import java.nio.file.Path;
 import java.util.Map;
 import java.util.Optional;
 
+import javax.swing.AbstractAction;
 import javax.swing.JComponent;
 import javax.swing.JPanel;
 import javax.swing.JSplitPane;
@@ -81,6 +83,16 @@ final class LogContent extends JPanel {
                 DiffWindow.openCommitFile(this, git, repository, shownCommit, file);
             }
         });
+        // the file of a "File History" (or the path filter) is selected in each commit, under the name it had
+        historyPane.addPathListener(() -> historyPane.pathIn(shownCommit).ifPresent(filesPane::selectFile));
+        filesPane.installContextMenu(PopupMenus.of(new AbstractAction(Messages.get("files.history")) {
+            private static final long serialVersionUID = 1L;
+
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                filesPane.selectedFile().ifPresent(file -> historyPane.showPath(file.path()));
+            }
+        }));
         filesPane.addSelectionListener(file -> {
             if (shownCommit != null) {
                 diffPane.showCommitFile(shownCommit, file);
@@ -109,6 +121,11 @@ final class LogContent extends JPanel {
     void refresh() {
         branchesPane.refresh();
         historyPane.refresh();
+    }
+
+    /** Shows only the commits that changed {@code path} (the path filter). Call on the EDT. */
+    void showPath(String path) {
+        historyPane.showPath(path);
     }
 
     /** Selects a commit in History, once it is read. Call on the EDT. */
@@ -168,7 +185,7 @@ final class LogContent extends JPanel {
 
     private void showDetails(CommitDetails details) {
         detailsPane.showCommit(details);
-        filesPane.showFiles(details.files());
+        filesPane.showFiles(details.files(), historyPane.pathIn(shownCommit));
     }
 
     private void showError(Throwable error) {

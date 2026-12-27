@@ -21,7 +21,7 @@ on:
       version:
         description: 'Version for a test build (e.g. 0.3.0 or 0.3.0-beta.1)'
         required: true
-        default: '0.7.0'
+        default: '0.7.1'
 
 permissions:
   contents: write
@@ -50,11 +50,11 @@ jobs:
             echo "::error::Version '$version' must look like 1.2.3, 1.2.3-beta.1 or 1.2.3-rc.1 (1 to 99)"
             exit 1
           fi
-          # jpackage accepts only numeric versions: 0.7.0-beta.1 -> 0.7.0. So that the packages of
+          # jpackage accepts only numeric versions: 0.7.1-beta.1 -> 0.7.1. So that the packages of
           # betas and of the release still differ and update each other:
-          # - Windows gets a fourth number: beta.1 -> 0.7.0.1, rc.1 -> 0.7.0.101, the release 0.7.0
+          # - Windows gets a fourth number: beta.1 -> 0.7.1.1, rc.1 -> 0.7.1.101, the release 0.7.1
           #   (see app/src/jpackage/windows/main.wxs);
-          # - Linux gets a package release below the 1 of the release: 0.7.0-0.beta.1 < 0.7.0-1.
+          # - Linux gets a package release below the 1 of the release: 0.7.1-0.beta.1 < 0.7.1-1.
           numeric="${BASH_REMATCH[1]}"
           stage="${BASH_REMATCH[4]}"
           number="${BASH_REMATCH[5]}"

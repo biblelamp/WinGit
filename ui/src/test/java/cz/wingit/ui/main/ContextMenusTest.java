@@ -37,9 +37,9 @@ class ContextMenusTest {
     @Test
     void filesMenuHoldsTheIgnoreSubmenu() {
         assertThat(items(ContextMenus.files(action("Stage"), action("Unstage"), action("Stash"), action("Discard"),
-                action("Delete"), action("Edit"), new JMenu("Ignore"), action("Show"))))
-                .containsExactly("Stage", "Unstage", "---", "Stash", "Discard", "Delete", "---", "Edit", "Ignore",
-                        "Show");
+                action("Delete"), action("History"), action("Edit"), new JMenu("Ignore"), action("Show"))))
+                .containsExactly("Stage", "Unstage", "---", "Stash", "Discard", "Delete", "---", "History", "Edit",
+                        "Ignore", "Show");
     }
 
     @Test

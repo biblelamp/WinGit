@@ -105,6 +105,12 @@ final class PathFilterField extends JPanel {
         return field;
     }
 
+    /** Puts {@code path} into the field and passes it on at once (e.g. "File History" of a file). */
+    void setPath(String path) {
+        field.setText(path);
+        apply();
+    }
+
     /** For tests: passes the typed path on without waiting. */
     void applyNow() {
         apply();

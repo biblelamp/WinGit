@@ -51,6 +51,7 @@ import cz.wingit.ui.files.FilesPane;
 import cz.wingit.ui.history.AuthorPictures;
 import cz.wingit.ui.history.HistoryPane;
 import cz.wingit.ui.history.CopyCommitAction;
+import cz.wingit.ui.log.FileHistoryAction;
 import cz.wingit.ui.log.LogAction;
 import cz.wingit.ui.gitcommands.GitCommandsAction;
 import cz.wingit.ui.cherrypick.CherryPickAction;
@@ -235,7 +236,7 @@ public final class MainWindow extends JFrame {
                 CopyCommitAction.message(historyPane::selectedCommit, git, repositoriesPane::openedRepository)));
         filesPane.installContextMenu(ContextMenus.files(stage, unstage,
                 new StashSelectedAction(git, filesPane, refresh), discard, deleteFiles,
-                new OpenInEditorAction(filesPane), new IgnoreMenu(git, filesPane, refresh),
+                new FileHistoryAction(git, filesPane, this), new OpenInEditorAction(filesPane), new IgnoreMenu(git, filesPane, refresh),
                 new ShowInFolderAction(filesPane)), deleteFiles);
         commitAction.setOpenRepositorySettings(repositorySettings::open); // the Git user icon of the commit dialog
         RemoteOperation.setRepositorySettingsOpener(repositorySettings::open); // push or pull without a server

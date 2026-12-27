@@ -35,6 +35,9 @@ WinGit is an early but working version, developed in the open at https://github.
 
 ### What's new in this version
 
+Version 0.7.1:
+- File History in the menu of a changed file opens the history window with only the commits that changed the file, also before it was renamed or moved; in each commit the file is selected under the name it had then. The same item is in the menu of a commit's file in the history window, and the Path filter there follows renames too
+
 Version 0.7.0:
 - Cherry-pick (copying a commit) brings one commit of another branch to the current one, without merging the whole branch; the author and message stay the same. Branch → Cherry-Pick opens a window with the commits of the chosen branch that the current one does not have, and the files of each; commits copied before are marked. In the history, the menu of a commit has Cherry-Pick to Current Branch. The changes can also be only prepared, to look at them before the commit
 - Stash Selected in the menu of changed files puts only the selected files aside, new ones included; the others stay as they are. If other files are staged, WinGit says so first, because Git would put their changes into the stash too
@@ -274,6 +277,9 @@ WinGit — ранняя, но уже рабочая версия; разрабо
 
 ### Что нового в этой версии
 
+Версия 0.7.1:
+- «История файла» в меню изменённого файла открывает окно истории только с коммитами, которые меняли этот файл, в том числе до его переименования или перемещения; в каждом коммите файл выделен под тем именем, которое у него тогда было. Этот же пункт есть в меню файла коммита в окне истории, а фильтр «Путь» там тоже учитывает переименования
+
 Версия 0.7.0:
 - Cherry-pick (копирование коммита) переносит один коммит из другой ветки в текущую, не сливая всю ветку; автор и сообщение остаются прежними. «Ветка → Cherry-pick» открывает окно с коммитами выбранной ветки, которых нет в текущей, и файлами каждого; уже скопированные отмечены. В истории в меню коммита есть «Cherry-pick в текущую ветку». Можно только подготовить изменения и посмотреть их до коммита
 - «Отложить выбранные…» в меню изменённых файлов откладывает только выбранные файлы, в том числе новые; остальные остаются как есть. Если в индексе есть другие файлы, WinGit сначала предупредит: Git отложил бы и их правки
@@ -512,6 +518,9 @@ Požadavky: musí být nainstalován Git pro Windows (https://git-scm.com/downlo
 WinGit je raná, ale funkční verze, vyvíjená otevřeně na https://github.com/biblelamp/WinGit. Hlášení chyb, nápady i pull requesty jsou vítány.
 
 ### Co je nového v této verzi
+
+Verze 0.7.1:
+- Historie souboru v nabídce změněného souboru otevře okno historie jen s commity, které soubor změnily, i před jeho přejmenováním nebo přesunem; v každém commitu je soubor vybraný pod jménem, které tehdy měl. Stejná položka je v nabídce souboru commitu v okně historie a filtr Cesta tam přejmenování také sleduje
 
 Verze 0.7.0:
 - Cherry-pick (kopírování commitu) přenese jeden commit z jiné větve do aktuální, bez sloučení celé větve; autor a zpráva zůstanou stejné. Větev → Cherry-pick otevře okno s commity vybrané větve, které v aktuální nejsou, a soubory každého z nich; už zkopírované jsou označené. V historii má nabídka commitu položku „Cherry-pick do aktuální větve“. Změny lze také jen připravit a před commitem si je prohlédnout

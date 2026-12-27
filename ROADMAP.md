@@ -50,7 +50,8 @@ clarity for Git newcomers first, power-user features second.
   of the current branch, read in portions in the background, so even 100k+ commits show up
   at once; details, changed files and diff of the selected commit; a filter by message,
   author, hash, branch or tag, and one by path (0.6.2: the commits that changed a file or
-  folder, typed or chosen with "…"); a double-click on a branch switches to it; the window
+  folder, typed or chosen with "…"; 0.7.1: a file is followed before it was renamed or moved,
+  and File History in the menu of a file opens the window filtered by it); a double-click on a branch switches to it; the window
   remembers its size, position and pane sizes.
 - Remote: fetch (manual and background), pull (merge or rebase, chosen in Settings or per
   repository; Remote → Pull with Rebase / with Merge does the other way once; a rebase puts
@@ -203,7 +204,8 @@ Everything without which a newcomer gets stuck or loses work. Complete since 0.5
    ~~cherry-pick~~ done (0.7.0); later: checkout.
 3. ~~**History search and filter** — by message, author, hash~~ done (also by branch or tag;
    by path in 0.6.2).
-4. **File history and blame.**
+4. ~~**File history**~~ done (0.7.1: File History in the menu of a file, renames followed);
+   left: blame.
 5. **Compare** — two commits, two branches, branch vs. working tree.
 6. **Remotes** — ~~change or add the origin URL~~ done (Repository Settings); ~~remove
    it~~ done (0.6.2); still to do: other remotes; push with branch and upstream choice;

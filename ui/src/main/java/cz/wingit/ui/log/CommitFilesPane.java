@@ -15,6 +15,7 @@ import java.util.function.Consumer;
 import javax.swing.AbstractAction;
 import javax.swing.Icon;
 import javax.swing.JComponent;
+import javax.swing.JPopupMenu;
 import javax.swing.JTable;
 import javax.swing.KeyStroke;
 import javax.swing.ListSelectionModel;
@@ -74,12 +75,57 @@ public final class CommitFilesPane extends TitledPane {
 
     /** Shows the files of a commit; the first one is selected. Call on the EDT. */
     public void showFiles(List<CommitFile> files) {
+        showFiles(files, Optional.empty());
+    }
+
+    /** Shows the files of a commit with {@code preferred} selected if it is among them, else the first. */
+    public void showFiles(List<CommitFile> files, Optional<String> preferred) {
         model.setFiles(files);
         setTitle(Messages.format("log.files.count", files.size()));
         table.setPlaceholder(Messages.get("log.files.empty"));
-        if (!files.isEmpty()) {
+        if (!files.isEmpty() && !(preferred.isPresent() && selectFile(preferred.get()))) {
             table.setRowSelectionInterval(0, 0);
         }
+    }
+
+    /** Selects the file at {@code path} (its path in the commit); false if the commit did not change it. */
+    public boolean selectFile(String path) {
+        for (int i = 0; i < model.files.size(); i++) {
+            if (model.files.get(i).path().equals(path)) {
+                int row = table.convertRowIndexToView(i);
+                table.setRowSelectionInterval(row, row);
+                table.scrollRectToVisible(table.getCellRect(row, 0, true));
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Shows {@code popup} on a right-click on a file, which gets selected first. */
+    public void installContextMenu(JPopupMenu popup) {
+        table.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mousePressed(MouseEvent e) {
+                maybeShowPopup(e);
+            }
+
+            @Override
+            public void mouseReleased(MouseEvent e) {
+                maybeShowPopup(e);
+            }
+
+            private void maybeShowPopup(MouseEvent e) {
+                if (!e.isPopupTrigger()) {
+                    return;
+                }
+                int row = table.rowAtPoint(e.getPoint());
+                if (row < 0) {
+                    return;
+                }
+                table.setRowSelectionInterval(row, row);
+                popup.show(table, e.getX(), e.getY());
+            }
+        });
     }
 
     /** Notified (on the EDT) with the selected file whenever the selection changes, empty for none. */
@@ -120,7 +166,8 @@ public final class CommitFilesPane extends TitledPane {
         });
     }
 
-    Optional<CommitFile> selectedFile() {
+    /** The selected file; empty if none. */
+    public Optional<CommitFile> selectedFile() {
         int row = table.getSelectedRow();
         return row >= 0 && row < model.getRowCount()
                 ? Optional.of(model.files.get(table.convertRowIndexToModel(row))) : Optional.empty();

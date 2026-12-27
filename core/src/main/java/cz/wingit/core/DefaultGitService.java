@@ -553,7 +553,7 @@ public final class DefaultGitService implements GitService {
     }
 
     @Override
-    public Set<String> commitsChanging(Path workTree, String revision, String path) {
+    public Map<String, String> commitsChanging(Path workTree, String revision, String path) {
         String normalized = PathHistory.normalize(path)
                 .orElseThrow(() -> new IllegalArgumentException("Not a path in the repository: " + path));
         try (Git git = openGit(workTree)) {

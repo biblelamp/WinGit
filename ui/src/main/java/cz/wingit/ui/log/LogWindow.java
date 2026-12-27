@@ -106,18 +106,30 @@ public final class LogWindow extends JFrame {
      * if given; a window already open for the repository is brought to front instead.
      */
     public static void open(Component owner, GitService git, Path repository, Optional<String> commit) {
+        LogWindow window = show(owner, git, repository);
+        commit.ifPresent(window.content::selectCommit);
+    }
+
+    /**
+     * Shows the log of {@code repository} next to {@code owner} with only the commits that changed {@code path}
+     * (a file or folder of the repository; a file's history goes on before it was renamed or moved).
+     */
+    public static void openFileHistory(Component owner, GitService git, Path repository, String path) {
+        show(owner, git, repository).content.showPath(path);
+    }
+
+    /** The window open for {@code repository}, brought to front, or a new one, shown. */
+    private static LogWindow show(Component owner, GitService git, Path repository) {
         for (LogWindow window : OPEN) {
             if (window.repository.equals(repository)) {
-                commit.ifPresent(window.content::selectCommit);
                 if ((window.getExtendedState() & Frame.ICONIFIED) != 0) {
                     window.setExtendedState(window.getExtendedState() & ~Frame.ICONIFIED);
                 }
                 window.toFront();
-                return;
+                return window;
             }
         }
         LogWindow window = new LogWindow(git, repository);
-        commit.ifPresent(window.content::selectCommit);
         // the default size and place; a saved layout replaces them if it is still on a screen
         window.setSize(FrameGeometry.fitToScreen(UIScale.scale(1280), UIScale.scale(820)));
         window.setLocationRelativeTo(owner instanceof Window ? owner
@@ -129,6 +141,7 @@ public final class LogWindow extends JFrame {
         });
         OPEN.add(window);
         window.setVisible(true);
+        return window;
     }
 
     /** Re-reads the repositories of all open windows. */

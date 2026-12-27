@@ -316,6 +316,46 @@ class HistoryPaneTest {
         assertThat(PathFilterField.relative(repo, repo.toFile())).isEmpty();
     }
 
+    @Test
+    void showPathFollowsAFileBeforeItWasRenamedAndTellsItsNameInEachCommit() throws Exception {
+        String text = "one\ntwo\nthree\nfour\nfive\n";
+        String added;
+        String renamed;
+        try (Git git = Git.init().setDirectory(repo.toFile()).setInitialBranch("main").call()) {
+            Files.writeString(repo.resolve("old.txt"), text, StandardCharsets.UTF_8);
+            git.add().addFilepattern("old.txt").call();
+            added = git.commit().setMessage("Add old").setAuthor(IDENT).setCommitter(IDENT).setSign(false).call()
+                    .name();
+            commit(git, "Other file");
+            Files.move(repo.resolve("old.txt"), repo.resolve("new.txt"));
+            git.rm().addFilepattern("old.txt").call();
+            git.add().addFilepattern("new.txt").call();
+            renamed = git.commit().setMessage("Rename").setAuthor(IDENT).setCommitter(IDENT).setSign(false).call()
+                    .name();
+        }
+        AtomicReference<HistoryPane> pane = new AtomicReference<>();
+        AtomicReference<Integer> found = new AtomicReference<>(0);
+        SwingUtilities.invokeAndWait(() -> {
+            pane.set(HistoryPane.fullHistory(new DefaultGitService(new GitCli())));
+            pane.get().addPathListener(() -> found.set(found.get() + 1));
+            pane.get().showRepository(Optional.of(repo));
+        });
+        await(pane.get(), m -> m.size() == 3);
+        awaitIdle(pane.get());
+
+        SwingUtilities.invokeAndWait(() -> pane.get().showPath("new.txt"));
+        List<String> shown = awaitShown(pane.get(), m -> m.size() == 2);
+        assertThat(shown).containsExactly("Rename", "Add old");
+        SwingUtilities.invokeAndWait(() -> {
+            assertThat(pane.get().pathFilter().field().getText()).isEqualTo("new.txt");
+            assertThat(found.get()).isEqualTo(1);
+            assertThat(pane.get().pathIn(renamed)).hasValue("new.txt");
+            assertThat(pane.get().pathIn(added)).hasValue("old.txt");
+            pane.get().pathFilter().field().setText("");
+            assertThat(pane.get().pathIn(added)).isEmpty();
+        });
+    }
+
     private static List<String> awaitShown(HistoryPane pane, Predicate<List<String>> done) throws Exception {
         AtomicReference<List<String>> messages = new AtomicReference<>();
         long deadline = System.currentTimeMillis() + 10_000;

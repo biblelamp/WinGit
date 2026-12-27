@@ -12,6 +12,7 @@ import java.awt.event.MouseEvent;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
@@ -73,7 +74,13 @@ public final class HistoryPane extends TitledPane {
     /** Path filter in the header of a full-history pane; {@code null} in a limited one. */
     private final PathFilterField pathFilter;
     /** Finds the commits that changed {@link #activePath}; {@code null} in a limited pane. */
-    private final transient LatestLoader<Set<String>> pathLoader;
+    private final transient LatestLoader<Map<String, String>> pathLoader;
+    /**
+     * The commits of {@link #activePath}: id to the path the change was made under (an earlier name before a
+     * rename); {@code null} while none is active or they are still looked for.
+     */
+    private transient Map<String, String> pathCommits;
+    private final transient List<Runnable> pathListeners = new ArrayList<>();
     /** The path the commits are filtered by; {@code null} if none. */
     private String activePath;
     /** True while the commits of {@link #activePath} are looked for (the table shows none until then). */
@@ -212,6 +219,29 @@ public final class HistoryPane extends TitledPane {
         }
     }
 
+    /**
+     * Shows only the commits that changed {@code path}, a file or folder of the repository, as if it were typed
+     * into the path filter (full-history pane). Call on the EDT.
+     */
+    public void showPath(String path) {
+        if (pathFilter != null) {
+            pathFilter.setPath(path);
+        }
+    }
+
+    /**
+     * The path commit {@code id} changed the filtered file or folder under: an earlier name if it was before a
+     * rename; empty without a path filter or before its commits are found. Call on the EDT.
+     */
+    public Optional<String> pathIn(String id) {
+        return pathCommits == null || id == null ? Optional.empty() : Optional.ofNullable(pathCommits.get(id));
+    }
+
+    /** Notified (on the EDT) when the commits of the path filter are found, so {@link #pathIn} knows them. */
+    public void addPathListener(Runnable listener) {
+        pathListeners.add(listener);
+    }
+
     /** The path filter changed: {@code path} normalized, empty for none. */
     private void setPath(Optional<String> path) {
         activePath = path.orElse(null);
@@ -224,7 +254,11 @@ public final class HistoryPane extends TitledPane {
      */
     private void searchPath(boolean quiet) {
         pathLoader.cancel();
+        if (!quiet) {
+            pathCommits = null;
+        }
         if (activePath == null || repository == null) {
+            pathCommits = null;
             pathSearching = false;
             changeRows(() -> model.setPathCommits(null));
             updatePlaceholder();
@@ -240,14 +274,17 @@ public final class HistoryPane extends TitledPane {
         pathLoader.load(() -> git.commitsChanging(repo, "HEAD", path));
     }
 
-    private void showPathCommits(Set<String> ids) {
+    private void showPathCommits(Map<String, String> commits) {
         pathSearching = false;
-        changeRows(() -> model.setPathCommits(ids));
+        pathCommits = commits;
+        changeRows(() -> model.setPathCommits(commits.keySet()));
         updatePlaceholder();
+        pathListeners.forEach(Runnable::run);
     }
 
     private void showPathError(Throwable error) {
         pathSearching = false;
+        pathCommits = null;
         changeRows(() -> model.setPathCommits(Set.of()));
         table.setPlaceholder(Messages.format("history.placeholder.pathError", error.getMessage()));
     }
