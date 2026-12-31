@@ -31,7 +31,7 @@
     <section class="block">
       <div class="wrap prose">
         <h1>Zásady ochrany soukromí</h1>
-        <p>Poslední aktualizace: 16. prosince 2026</p>
+        <p>Poslední aktualizace: 31. prosince 2026</p>
         <p><strong>WinGit neshromažďuje, neukládá ani nesdílí žádné osobní údaje.</strong> Nemá uživatelské účty, analytiku, reklamu ani telemetrii. Tyto zásady platí pro desktopovou aplikaci WinGit bez ohledu na způsob instalace (Microsoft Store, instalátor, přenosný archiv nebo balíček pro Linux) a pro tento web.</p>
 
         <h2>Data ve vašem počítači</h2>
@@ -44,7 +44,8 @@
         <p>Odkazy v programu (například v okně O aplikaci) se otevřou v prohlížeči jen po vašem kliknutí.</p>
 
         <h2>Hesla a klíče</h2>
-        <p>WinGit nikdy neukládá hesla, tokeny ani SSH klíče. Přihlášení ke vzdáleným repozitářům zajišťuje váš nainstalovaný Git a jeho pomocníci, jako Git Credential Manager (HTTPS) nebo OpenSSH a Pageant (SSH), podle svých vlastních zásad ochrany soukromí.</p>
+        <p>WinGit nikdy neukládá hesla, tokeny ani SSH klíče. Přihlášení ke vzdáleným repozitářům zajišťuje váš nainstalovaný Git a jeho pomocníci pro přihlašovací údaje, jako Git Credential Manager (HTTPS), nebo OpenSSH a Pageant (SSH), podle svých vlastních zásad ochrany soukromí.</p>
+        <p>Pokud se Git nedokáže přihlásit sám, WinGit se ve vlastním okně zeptá na uživatelské jméno a heslo nebo token k HTTPS repozitáři. Předá je Gitu jen pro tuto jednu operaci, takže putují jen na server tohoto repozitáře; WinGit je drží v paměti jen po tuto dobu a nikdy je nezapisuje na disk ani do protokolu příkazů. Pokud zaškrtnete „Zapamatovat v Git Credential Manageru“, WinGit je předá pomocníkovi Gitu pro přihlašovací údaje, který je ukládá podle svých pravidel; tam je také můžete odstranit.</p>
 
         <h2>Microsoft Store</h2>
         <p>Pokud WinGit získáte z Microsoft Store, stažení, instalaci a aktualizace zajišťuje Microsoft podle <a href="https://privacy.microsoft.com/privacystatement">Prohlášení společnosti Microsoft o zásadách ochrany osobních údajů</a>. Microsoft může vývojáři poskytovat souhrnné statistiky, například počet instalací a hlášení Windows o chybách; neidentifikují žádnou osobu a neobsahují obsah repozitářů.</p>
