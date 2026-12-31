@@ -120,8 +120,9 @@ myself while it grows.
 
 - **Windows:** [Microsoft Store](https://apps.microsoft.com/detail/9n63b9trbd92) — the simplest way:
   no installer warnings, updates come automatically.
-- **Windows, from the command line:** [Chocolatey](https://community.chocolatey.org/packages/wingit) —
-  `choco install wingit` (as administrator); it also installs Git if needed.
+- **Windows, from the command line:** [winget](https://github.com/microsoft/winget-pkgs/tree/master/manifests/b/biblelamp/WinGit) — `winget install biblelamp.WinGit`,
+  or [Chocolatey](https://community.chocolatey.org/packages/wingit) — `choco install wingit`
+  (as administrator); both also install Git if needed.
 
 Every [release](https://github.com/biblelamp/WinGit/releases/latest) also has:
 
