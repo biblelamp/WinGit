@@ -19,7 +19,6 @@ import javax.swing.JPopupMenu;
 import javax.swing.JTable;
 import javax.swing.KeyStroke;
 import javax.swing.ListSelectionModel;
-import javax.swing.SwingUtilities;
 import javax.swing.table.AbstractTableModel;
 import javax.swing.table.DefaultTableCellRenderer;
 
@@ -29,6 +28,7 @@ import cz.wingit.core.log.CommitFile;
 import cz.wingit.core.status.ChangeType;
 import cz.wingit.ui.Messages;
 import cz.wingit.ui.common.Components;
+import cz.wingit.ui.common.DoubleClicks;
 import cz.wingit.ui.common.Icons;
 import cz.wingit.ui.common.PlaceholderTable;
 import cz.wingit.ui.common.TitledPane;
@@ -152,18 +152,9 @@ public final class CommitFilesPane extends TitledPane {
                 selectedFile().ifPresent(listener);
             }
         });
-        table.addMouseListener(new MouseAdapter() {
-            @Override
-            public void mouseClicked(MouseEvent e) {
-                if (e.getClickCount() != 2 || !SwingUtilities.isLeftMouseButton(e)) {
-                    return;
-                }
-                int row = table.rowAtPoint(e.getPoint());
-                if (row >= 0 && row < table.getRowCount()) {
-                    listener.accept(model.files.get(table.convertRowIndexToModel(row)));
-                }
-            }
-        });
+        // Not getClickCount(): a double tap on a touch screen moves too far for AWT to count it.
+        DoubleClicks.install(table, DoubleClicks::tableRow,
+                e -> listener.accept(model.files.get(table.convertRowIndexToModel(DoubleClicks.tableRow(e)))));
     }
 
     /** The selected file; empty if none. */
