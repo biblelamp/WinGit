@@ -35,6 +35,7 @@ import cz.wingit.core.repo.RepositoryList;
 import cz.wingit.ui.Messages;
 import cz.wingit.ui.common.Components;
 import cz.wingit.ui.common.Dialogs;
+import cz.wingit.ui.common.DoubleClicks;
 import cz.wingit.ui.common.PlaceholderList;
 import cz.wingit.ui.common.TitledPane;
 
@@ -389,19 +390,17 @@ public final class RepositoriesPane extends TitledPane {
                 openSelected();
             }
         });
-        list.addMouseListener(new MouseAdapter() {
-            @Override
-            public void mouseClicked(MouseEvent e) {
-                if (e.getClickCount() != 2 || !SwingUtilities.isLeftMouseButton(e)) {
-                    return;
-                }
-                int index = list.locationToIndex(e.getPoint());
-                if (index >= 0 && list.getCellBounds(index, index).contains(e.getPoint())) {
-                    list.setSelectedIndex(index);
-                    openSelected();
-                }
-            }
+        // Not getClickCount(): a double tap on a touch screen moves too far for AWT to count it.
+        DoubleClicks.install(list, this::rowAt, e -> {
+            list.setSelectedIndex(rowAt(e));
+            openSelected();
         });
+    }
+
+    /** Row under the event point, or {@code null} below the last row. */
+    private Integer rowAt(MouseEvent e) {
+        int index = list.locationToIndex(e.getPoint());
+        return index >= 0 && list.getCellBounds(index, index).contains(e.getPoint()) ? index : null;
     }
 
     private int indexOf(Path path) {

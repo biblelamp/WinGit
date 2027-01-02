@@ -40,6 +40,7 @@ import cz.wingit.core.refs.Stash;
 import cz.wingit.ui.Messages;
 import cz.wingit.ui.common.Components;
 import cz.wingit.ui.common.Dialogs;
+import cz.wingit.ui.common.DoubleClicks;
 import cz.wingit.ui.common.LocalProblems;
 import cz.wingit.ui.common.LatestLoader;
 import cz.wingit.ui.common.PlaceholderTree;
@@ -210,15 +211,8 @@ public final class BranchesPane extends TitledPane {
     }
 
     private void installSwitchGestures() {
-        tree.addMouseListener(new MouseAdapter() {
-            @Override
-            public void mouseClicked(MouseEvent e) {
-                if (e.getClickCount() == 2 && SwingUtilities.isLeftMouseButton(e)
-                        && tree.getPathForLocation(e.getX(), e.getY()) != null) {
-                    switchToSelected();
-                }
-            }
-        });
+        // Not getClickCount(): a double tap on a touch screen moves too far for AWT to count it.
+        DoubleClicks.install(tree, e -> tree.getPathForLocation(e.getX(), e.getY()), e -> switchToSelected());
         tree.getInputMap(JComponent.WHEN_FOCUSED).put(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0), "switchBranch");
         tree.getActionMap().put("switchBranch", new AbstractAction() {
             private static final long serialVersionUID = 1L;

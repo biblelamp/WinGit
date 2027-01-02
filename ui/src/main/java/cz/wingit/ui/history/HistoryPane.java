@@ -38,6 +38,7 @@ import cz.wingit.core.GitService;
 import cz.wingit.core.log.CommitInfo;
 import cz.wingit.ui.Messages;
 import cz.wingit.ui.common.Components;
+import cz.wingit.ui.common.DoubleClicks;
 import cz.wingit.ui.common.LatestLoader;
 import cz.wingit.ui.common.PlaceholderTable;
 import cz.wingit.ui.common.SeparatorBorder;
@@ -357,18 +358,8 @@ public final class HistoryPane extends TitledPane {
 
     /** Notified (on the EDT) when the user double-clicks a commit row. */
     public void addOpenListener(Consumer<CommitInfo> listener) {
-        table.addMouseListener(new MouseAdapter() {
-            @Override
-            public void mouseClicked(MouseEvent e) {
-                if (e.getClickCount() != 2 || !SwingUtilities.isLeftMouseButton(e)) {
-                    return;
-                }
-                int row = table.rowAtPoint(e.getPoint());
-                if (row >= 0 && row < model.getRowCount()) {
-                    listener.accept(model.getCommit(row));
-                }
-            }
-        });
+        // Not getClickCount(): a double tap on a touch screen moves too far for AWT to count it.
+        DoubleClicks.install(table, DoubleClicks::tableRow, e -> listener.accept(model.getCommit(DoubleClicks.tableRow(e))));
     }
 
     /**

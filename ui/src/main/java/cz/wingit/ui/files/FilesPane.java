@@ -38,6 +38,7 @@ import cz.wingit.core.status.FileChange;
 import cz.wingit.core.status.RepositoryStatus;
 import cz.wingit.ui.Messages;
 import cz.wingit.ui.common.Components;
+import cz.wingit.ui.common.DoubleClicks;
 import cz.wingit.ui.common.PlaceholderTable;
 import cz.wingit.ui.common.TitledPane;
 
@@ -395,14 +396,8 @@ public final class FilesPane extends TitledPane {
                 notifySelection();
             }
         });
-        table.addMouseListener(new MouseAdapter() {
-            @Override
-            public void mouseClicked(MouseEvent e) {
-                if (SwingUtilities.isLeftMouseButton(e) && e.getClickCount() == 2) {
-                    openRow(table.rowAtPoint(e.getPoint()));
-                }
-            }
-        });
+        // Not getClickCount(): a double tap on a touch screen moves too far for AWT to count it.
+        DoubleClicks.install(table, DoubleClicks::tableRow, e -> openRow(table.rowAtPoint(e.getPoint())));
         table.getColumnModel().getColumn(FileChangeTableModel.NAME).setCellRenderer(new FileNameCellRenderer(model));
         table.getColumnModel().getColumn(FileChangeTableModel.NAME).setPreferredWidth(UIScale.scale(300));
         table.getColumnModel().getColumn(FileChangeTableModel.STATUS).setPreferredWidth(UIScale.scale(160));

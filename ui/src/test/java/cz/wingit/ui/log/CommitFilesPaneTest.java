@@ -85,10 +85,17 @@ class CommitFilesPaneTest {
         throw new AssertionError("no table");
     }
 
+    /** Sends {@code count} left-button releases on the row, 100 ms apart (DoubleClicks counts releases). */
     private static void click(JTable table, int row, int count) {
         java.awt.Rectangle cell = table.getCellRect(row, 0, true);
-        table.dispatchEvent(new MouseEvent(table, MouseEvent.MOUSE_CLICKED, System.currentTimeMillis(),
-                InputEvent.BUTTON1_DOWN_MASK, cell.x + 5, cell.y + cell.height / 2, count, false,
-                MouseEvent.BUTTON1));
+        long when = ++clickSeries * 10_000L;
+        for (int i = 1; i <= count; i++) {
+            table.dispatchEvent(new MouseEvent(table, MouseEvent.MOUSE_RELEASED, when + i * 100L,
+                    InputEvent.BUTTON1_DOWN_MASK, cell.x + 5, cell.y + cell.height / 2, i, false,
+                    MouseEvent.BUTTON1));
+        }
     }
+
+    /** Puts each click() call far apart in time, so two calls never make one double click. */
+    private static long clickSeries;
 }
